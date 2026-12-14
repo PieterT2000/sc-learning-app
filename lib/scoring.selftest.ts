@@ -10,7 +10,7 @@
 import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './scoring';
 import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
-import { containsTriggerPhrase, stripTriggerPhrase } from './triggerPhrase';
+import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector } from './triggerPhrase';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -139,6 +139,16 @@ console.log('saying "I’m done"');
   check('"thy will be done" is left alone', !stripTriggerPhrase('Thy will be done.').found);
   const a = seed[0].answer;
   check('a perfect answer stays Gold', grade(1, stripTriggerPhrase(`${a} I’m done`).text).level === 'gold');
+
+  // Voice samples every 100ms: # is speech, . is quiet.
+  const ends = (samples: string) => {
+    const detect = createPhraseDetector(600, 250);
+    return [...samples].flatMap((c, i) => (detect(c === '#', i * 100) ? [i] : []));
+  };
+  check('a phrase ends after a pause, once', ends('..#####..........').join() === '12', ends('..#####..........'));
+  check('gaps between words do not end it', ends('####...####......').join() === '16', ends('####...####......'));
+  check('each phrase is reported', ends('####......####......').length === 2);
+  check('a click or a cough is ignored', ends('##.........').length === 0);
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);

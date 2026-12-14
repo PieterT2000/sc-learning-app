@@ -16,11 +16,7 @@ import {
 } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { stripTriggerPhrase } from '@/lib/triggerPhrase';
-import {
-  canListenForTrigger,
-  startTriggerListener,
-  type TriggerListener,
-} from '@/lib/triggerListener';
+import { startTriggerListener, type TriggerListener } from '@/lib/triggerListener';
 import { loadSettings, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
@@ -78,10 +74,8 @@ export function HandsFreeMode({
 
   const { record, addFeedback, answers, progress } = useSessionLog();
 
-  // Whether saying "I'm done" finishes an answer: switched on in Settings, and
-  // the browser can listen for it. Turns false if listening fails.
-  const [sayDone, setSayDone] = useState(() => loadSettings().sayDone && canListenForTrigger());
-  const sayDoneRef = useRef(sayDone);
+  // Whether saying "I'm done" finishes an answer (switched on in Settings).
+  const [sayDone] = useState(() => loadSettings().sayDone);
   const listenerRef = useRef<TriggerListener | null>(null);
 
   const activeRef = useRef(false); // false once the session has been torn down
@@ -207,14 +201,8 @@ export function HandsFreeMode({
     recorder.start();
     setPhase('listening');
 
-    if (sayDoneRef.current) {
-      listenerRef.current = startTriggerListener(
-        () => finishCapture('answered'),
-        () => {
-          sayDoneRef.current = false;
-          setSayDone(false);
-        }
-      );
+    if (sayDone) {
+      listenerRef.current = startTriggerListener(stream, mimeType, () => finishCapture('answered'));
     }
 
     vadRef.current = startVoiceActivityMonitor(stream, (rms) => {
@@ -223,6 +211,7 @@ export function HandsFreeMode({
 
       const now = performance.now();
       const speaking = rms > CFG.speechRmsThreshold;
+      listenerRef.current?.sample(speaking, now);
 
       if (speaking) {
         if (!hasSpokenRef.current) {

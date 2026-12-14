@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { loadSettings, saveSettings } from '@/lib/progressStore';
 import { FEEDBACK_LEVELS, DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from '@/lib/feedbackLevels';
 import { LISTEN_WAITS, DEFAULT_LISTEN_WAIT, type ListenWait } from '@/lib/handsFreeConfig';
-import { canListenForTrigger } from '@/lib/triggerListener';
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [feedbackLevel, setFeedbackLevel] = useState<FeedbackLevel>(DEFAULT_FEEDBACK_LEVEL);
@@ -12,7 +11,6 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [listenWait, setListenWait] = useState<ListenWait>(DEFAULT_LISTEN_WAIT);
 
   const [sayDone, setSayDone] = useState(true);
-  const [canListen, setCanListen] = useState(true);
 
   // localStorage is client-only; read after mount to avoid an SSR mismatch.
   useEffect(() => {
@@ -20,7 +18,6 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
     setFeedbackLevel(s.feedbackLevel);
     setListenWait(s.listenWait);
     setSayDone(s.sayDone);
-    setCanListen(canListenForTrigger());
   }, []);
 
   const toggleSayDone = () => {
@@ -72,29 +69,20 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         ))}
       </div>
 
-      {canListen ? (
-        <>
-          <button
-            onClick={toggleSayDone}
-            role="switch"
-            aria-checked={sayDone}
-            className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 px-3.5 py-3 text-left ${
-              sayDone ? 'border-accent bg-accent-soft' : 'border-line bg-white'
-            }`}
-          >
-            <span className="text-sm font-semibold text-ink">Say &ldquo;I&rsquo;m done&rdquo; to finish</span>
-            <span className="text-sm font-semibold text-accent">{sayDone ? 'On' : 'Off'}</span>
-          </button>
-          <p className="mb-8 mt-2 text-xs leading-normal text-muted">
-            Uses your browser&rsquo;s speech recognition to hear those words. In Chrome, that sends
-            the audio to Google.
-          </p>
-        </>
-      ) : (
-        <p className="mb-8 text-xs leading-normal text-muted">
-          This browser can&rsquo;t listen for a spoken &ldquo;I&rsquo;m done&rdquo;, so use the button.
-        </p>
-      )}
+      <button
+        onClick={toggleSayDone}
+        role="switch"
+        aria-checked={sayDone}
+        className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 px-3.5 py-3 text-left ${
+          sayDone ? 'border-accent bg-accent-soft' : 'border-line bg-white'
+        }`}
+      >
+        <span className="text-sm font-semibold text-ink">Say &ldquo;I&rsquo;m done&rdquo; to finish</span>
+        <span className="text-sm font-semibold text-accent">{sayDone ? 'On' : 'Off'}</span>
+      </button>
+      <p className="mb-8 mt-2 text-xs leading-normal text-muted">
+        Say it, then pause. To hear it, what you say is sent for transcription each time you pause.
+      </p>
 
       <div className="mb-1.5 text-xl font-semibold text-ink">Feedback</div>
       <p className="mb-4 text-[13px] leading-normal text-muted">

@@ -1,99 +1,97 @@
 /**
- * Listens for "I'm done" while an answer is being recorded, using the browser's
- * speech recognition alongside the recorder. It only listens for that phrase:
- * the answer itself is still transcribed by Groq (lib/transcribeAudio.ts),
- * which is far better with the catechism's vocabulary.
+ * Listens for "I'm done" while an answer is being recorded.
  *
- * Chrome, Edge and Android Chrome support it (Chrome sends the audio to Google).
- * Firefox doesn't, and Safari is unreliable; there the button still works.
+ * Each time the speaker pauses, what was said since the last pause is sent to
+ * speech-to-text; if it ends with the phrase, the answer is finished. A second
+ * recorder on the same microphone stream cuts those pieces out, so the answer's
+ * own recording is untouched.
+ *
+ * The browser's built-in speech recognition can't be used for this: on Android
+ * it can't share the microphone with a recording.
  */
-import { containsTriggerPhrase } from './triggerPhrase';
+import { createPhraseDetector, stripTriggerPhrase } from './triggerPhrase';
+import { transcribeSnippet } from './transcribeAudio';
+import { extensionForMimeType } from './audioFormat';
 
 export interface TriggerListener {
+  /** Feed every voice-activity sample: is the speaker talking at time `now` (ms)? */
+  sample: (speaking: boolean, now: number) => void;
   stop: () => void;
 }
 
-/** Errors that will only repeat if we start again. */
-const GIVE_UP = new Set([
-  'not-allowed',
-  'service-not-allowed',
-  'audio-capture',
-  'network',
-  'language-not-supported',
-]);
+/** A pause this long ends a phrase. Longer than the gaps between words. */
+const PAUSE_MS = 600;
+/** Sounds shorter than this (a cough, a knock) aren't worth sending. */
+const MIN_SPEECH_MS = 250;
 
-const recognitionCtor = () =>
-  typeof window === 'undefined'
-    ? undefined
-    : (window.SpeechRecognition ?? window.webkitSpeechRecognition);
-
-export function canListenForTrigger(): boolean {
-  return !!recognitionCtor();
-}
-
-/**
- * Calls `onHeard` once, as soon as the phrase turns up. `onUnavailable` is
- * called if recognition turns out not to work here.
- */
+/** Calls `onHeard` once, when a phrase ending in "I'm done" comes back. */
 export function startTriggerListener(
-  onHeard: () => void,
-  onUnavailable: () => void
-): TriggerListener | null {
-  const Recognition = recognitionCtor();
-  if (!Recognition) return null;
-
-  const recognition = new Recognition();
-  recognition.continuous = true;
-  recognition.interimResults = true; // don't wait for the end of the sentence
-  recognition.lang = navigator.language?.startsWith('en') ? navigator.language : 'en-GB';
-
+  stream: MediaStream,
+  mimeType: string,
+  onHeard: () => void
+): TriggerListener {
+  const phraseEnded = createPhraseDetector(PAUSE_MS, MIN_SPEECH_MS);
   let stopped = false;
+  let checking = false;
+  let waiting: Blob | null = null; // the latest phrase, if a check was already running
+
+  const record = () => {
+    const chunks: Blob[] = [];
+    const recorder = new MediaRecorder(stream, {
+      ...(mimeType ? { mimeType } : {}),
+      audioBitsPerSecond: 32_000,
+    });
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
+    recorder.onstop = () => void check(new Blob(chunks, { type: mimeType || 'audio/webm' }));
+    recorder.start();
+    return recorder;
+  };
+
+  let recorder = record();
+
   const stop = () => {
     if (stopped) return;
     stopped = true;
-    try {
-      recognition.abort();
-    } catch {
-      /* already stopped */
-    }
+    waiting = null;
+    recorder.onstop = null;
+    if (recorder.state !== 'inactive') recorder.stop();
   };
 
-  recognition.onresult = (event) => {
+  async function check(phrase: Blob) {
     if (stopped) return;
-    let heard = '';
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      heard += event.results[i][0].transcript;
+    if (checking) {
+      waiting = phrase;
+      return;
     }
-    if (!containsTriggerPhrase(heard)) return;
-    stop();
-    onHeard();
-  };
-
-  recognition.onerror = (event) => {
-    const code = (event as Event & { error?: string }).error;
-    if (stopped || !code || !GIVE_UP.has(code)) return; // 'no-speech' etc: just restart
-    console.warn('Cannot listen for "I\'m done":', code);
-    stop();
-    onUnavailable();
-  };
-
-  // Recognition ends by itself after a quiet spell; keep it going until stopped.
-  recognition.onend = () => {
-    if (stopped) return;
+    checking = true;
     try {
-      recognition.start();
+      const ext = extensionForMimeType(phrase.type);
+      const text = await transcribeSnippet(phrase, `phrase.${ext}`);
+      if (!stopped && stripTriggerPhrase(text).found) {
+        stop();
+        onHeard();
+      }
     } catch (err) {
-      console.warn('Could not restart listening for "I\'m done":', err);
+      // Not fatal: the waiting time and the button still finish the answer.
+      console.warn('Could not check for "I\'m done":', err);
+    } finally {
+      checking = false;
+      const next = waiting;
+      waiting = null;
+      if (next) void check(next);
     }
-  };
-
-  try {
-    recognition.start();
-  } catch (err) {
-    console.warn('Could not listen for "I\'m done":', err);
-    onUnavailable();
-    return null;
   }
 
-  return { stop };
+  return {
+    sample: (speaking, now) => {
+      if (stopped || !phraseEnded(speaking, now)) return;
+      // Start the next piece before stopping this one, so nothing is missed.
+      const finished = recorder;
+      recorder = record();
+      finished.stop();
+    },
+    stop,
+  };
 }
