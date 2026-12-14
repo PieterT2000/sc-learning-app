@@ -25,5 +25,8 @@ jobs:
       - name: Scoring self-tests
         run: npm run test:scoring
 
+      - name: Progress self-tests
+        run: npm run test:progress
+
       - name: Build
         run: npm run build

@@ -1,8 +1,8 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Design tokens — steel-blue accent, warm cards, the
- * diff + score-band palette. Components use these semantic names, not raw hex.
+ * Design tokens: steel-blue accent, warm cards, the diff + answer-level
+ * palette. Components use these semantic names, not raw hex.
  */
 const config: Config = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
@@ -21,7 +21,8 @@ const config: Config = {
           bad: '#c0392b',
           'bad-bg': '#fde8e6',
         },
-        band: { good: '#44aa99', mid: '#b9770e', bad: '#c0392b' },
+        // How well a question has been answered (see lib/scoring.ts).
+        level: { none: '#55524d', bronze: '#a45d2b', silver: '#a9bfd3', gold: '#e0ac10' },
       },
       fontFamily: {
         // next/font (app/layout.tsx) exposes Noto Serif as this CSS variable.

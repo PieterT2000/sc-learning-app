@@ -6,4 +6,4 @@
 - [docs/ideas.md](docs/ideas.md): possible features not yet planned
 - [docs/deployment.md](docs/deployment.md): merging to `main` does not deploy on its own; run `git syncdeploy` after each merge
 
-Before a pull request, run `npx tsc --noEmit`, `npm run test:scoring` and `npm run build` (the same checks as CI).
+Before a pull request, run `npx tsc --noEmit`, `npm run test:scoring`, `npm run test:progress` and `npm run build` (the same checks as CI).

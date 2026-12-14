@@ -14,16 +14,19 @@ The app reads a question aloud, you answer from memory, and it shows which words
 
 **Hands-Free is the main experience.** You start a session, put the phone down, and the app works through the chosen questions without you touching the screen: it reads the question, listens, notices when you've finished, grades the answer and reads the result back. Speak & edit is the alternative for when you're at a screen and want to correct the transcript before it's graded.
 
-**You choose how strict the grading is:**
+**Each answer is graded automatically** to the highest level it reaches:
 
-- **Easy:** every key word must be there. Order and small words don't matter.
-- **Medium:** every key word must be there, in the right order.
-- **Hard:** word for word.
+- **Gold:** word for word.
+- **Silver:** the key words, in order.
+- **Bronze:** every key idea, in any order, with accepted substitutes.
+
+Each question keeps the best grade it has reached.
 
 ## In v1
 
 - Hands-Free sessions, and Speak & edit
-- Easy, Medium and Hard grading, with a word-by-word comparison
+- Gold, Silver and Bronze grading, with a word-by-word comparison
+- Progress for every question, and a summary at the end of each session
 - Choosing which questions a session covers (all, blocks of ten, themes, topics)
 - Spoken feedback after each answer, at a level you choose
 - Typing the answer instead, when the mic or speech-to-text isn't available
@@ -42,7 +45,7 @@ Progress is stored on the device only.
 ## Key choices
 
 - **Groq Whisper large-v3 for speech-to-text.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. When Groq isn't available, the app falls back to typing, not to the browser's speech recognition.
-- **Grading is done by code, not by an AI model.** The same answer always gets the same grade. A Groq language model only puts the Easy and Medium result into natural sentences, and a fixed template is used if that call fails.
+- **Grading is done by code, not by an AI model.** The same answer always gets the same grade. A Groq language model only phrases the feedback for an answer with no grade, and a fixed template is used if that call fails.
 - **Azure neural voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
 - **A web app, not an app-store app.** Shared by link, installed from the browser.
 - **Free tiers throughout.** Groq (2,000 requests a day), Azure Speech F0 (500,000 characters a month) and Vercel.
