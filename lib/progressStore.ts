@@ -1,86 +1,181 @@
+/**
+ * Progress lives in localStorage (Supabase sync is Phase 2 - see
+ * docs/production-roadmap.md). Each question keeps the highest level it has
+ * been answered to (see lib/scoring.ts); a weaker later attempt doesn't take
+ * that away, but is flagged.
+ *
+ * Streak figures are recorded but not shown: the streak and badge UI is hidden
+ * until it's properly designed.
+ */
 import seedQuestions from './seed.json';
 import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from './feedbackLevels';
 import { ALL_SET_ID } from './questionSets';
 import { DEFAULT_LISTEN_WAIT, type ListenWait } from './handsFreeConfig';
+import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './scoring';
 
-const STORAGE_KEY = 'catechism-voice-progress-v1';
+const STORAGE_KEY = 'catechism-voice-progress-v4';
+const LEGACY_STORAGE_KEY = 'catechism-voice-progress-v1';
 const SETTINGS_KEY = 'catechism-voice-settings-v1';
-const MASTERY_THRESHOLD = 90; // score percent at/above which a question counts as "mastered"
+
+/** How a question is marked: not tried, or the best level reached. */
+export type Mark = 'new' | Level;
+
+export const MARK_LABELS: Record<Mark, string> = { new: 'Not tried', ...LEVEL_LABELS };
+export const MARK_BLURBS: Record<Mark, string> = { new: 'Not attempted yet', ...LEVEL_BLURBS };
+export const MARK_RANK: Record<Mark, number> = { new: -1, ...LEVEL_RANK };
+
+export interface QuestionStats {
+  attempts: number;
+  /** Highest level ever reached. */
+  best: Level;
+  /** Level of the most recent attempt. */
+  last: Level;
+  /** ISO timestamp of the most recent attempt (null for data carried over from v1). */
+  lastAt: string | null;
+}
 
 export interface ProgressState {
+  version: 4;
   streak: number;
-  lastCompletedDate: string | null; // YYYY-MM-DD, local date of last full session
-  bestScores: Record<number, number>; // question id -> best score percent ever recorded
+  longestStreak: number;
+  lastCompletedDate: string | null; // YYYY-MM-DD, local date of last finished session
+  sessionsCompleted: number;
+  totalAttempts: number;
+  questions: Record<number, QuestionStats>;
 }
 
-const DEFAULT_STATE: ProgressState = {
-  streak: 0,
-  lastCompletedDate: null,
-  bestScores: {},
-};
-
-function todayKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function emptyState(): ProgressState {
+  return {
+    version: 4,
+    streak: 0,
+    longestStreak: 0,
+    lastCompletedDate: null,
+    sessionsCompleted: 0,
+    totalAttempts: 0,
+    questions: {},
+  };
 }
 
+export function todayKey(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** Whole calendar days from a to b (both YYYY-MM-DD). */
 function daysBetween(a: string, b: string): number {
   const msPerDay = 24 * 60 * 60 * 1000;
-  return Math.round((new Date(b).getTime() - new Date(a).getTime()) / msPerDay);
+  return Math.round((Date.parse(b) - Date.parse(a)) / msPerDay);
+}
+
+/**
+ * v1 stored one 0-100 "best" score per question and not which grading mode it
+ * came from. 90+ is credited as Bronze, the lowest grade, so nobody is
+ * over-credited; anything less counts as no grade.
+ */
+function migrateLegacy(raw: string): ProgressState {
+  const state = emptyState();
+  try {
+    const legacy = JSON.parse(raw) as {
+      streak?: number;
+      lastCompletedDate?: string | null;
+      bestScores?: Record<string, number>;
+    };
+    state.streak = legacy.streak ?? 0;
+    state.longestStreak = state.streak;
+    state.lastCompletedDate = legacy.lastCompletedDate ?? null;
+    for (const [id, score] of Object.entries(legacy.bestScores ?? {})) {
+      const level: Level = Number(score) >= 90 ? 'bronze' : 'none';
+      state.questions[Number(id)] = { attempts: 1, best: level, last: level, lastAt: null };
+      state.totalAttempts += 1;
+    }
+  } catch {
+    // unreadable old data - start fresh
+  }
+  return state;
 }
 
 export function loadProgress(): ProgressState {
-  if (typeof window === 'undefined') return DEFAULT_STATE;
+  if (typeof window === 'undefined') return emptyState();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_STATE;
-    return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+    if (raw) return { ...emptyState(), ...(JSON.parse(raw) as Partial<ProgressState>) };
+    // First run on v4: carry over v1 progress (the v1 key is left in place).
+    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) return migrateLegacy(legacy);
   } catch {
-    return DEFAULT_STATE;
+    // unreadable or blocked storage
   }
+  return emptyState();
 }
 
 function save(state: ProgressState): void {
   if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // storage full or blocked - progress just isn't kept
+  }
 }
 
-/** Call after every scored answer, regardless of session outcome. */
-export function recordAnswer(questionId: number, scorePercent: number): ProgressState {
-  const state = loadProgress();
-  const prevBest = state.bestScores[questionId] ?? 0;
-  if (scorePercent > prevBest) {
-    state.bestScores = { ...state.bestScores, [questionId]: scorePercent };
-    save(state);
-  }
-  return state;
+// --- marks ------------------------------------------------------------------
+
+export function questionMark(state: ProgressState, questionId: number): Mark {
+  return state.questions[questionId]?.best ?? 'new';
 }
 
-/** Call once when a full session (all questions in the batch) finishes. */
-export function recordSessionComplete(): ProgressState {
+/** The most recent attempt fell short of the best one. */
+export function isSlipping(state: ProgressState, questionId: number): boolean {
+  const stats = state.questions[questionId];
+  return !!stats && LEVEL_RANK[stats.last] < LEVEL_RANK[stats.best];
+}
+
+export function getMarkCounts(
+  state: ProgressState,
+  ids: number[] = allQuestions.map((q) => q.id)
+): Record<Mark, number> {
+  const counts: Record<Mark, number> = { new: 0, none: 0, bronze: 0, silver: 0, gold: 0 };
+  for (const id of ids) counts[questionMark(state, id)]++;
+  return counts;
+}
+
+// --- recording --------------------------------------------------------------
+
+/** Call after every graded answer (spoken or typed). */
+export function recordAnswer(questionId: number, level: Level): { before: Mark; after: Mark } {
   const state = loadProgress();
-  const today = todayKey();
+  const prev = state.questions[questionId];
+  const before = questionMark(state, questionId);
+  const best = prev && LEVEL_RANK[prev.best] > LEVEL_RANK[level] ? prev.best : level;
 
-  if (state.lastCompletedDate === today) {
-    // Already logged today - don't double-count a streak for a second session same day.
-    return state;
-  }
-
-  if (state.lastCompletedDate && daysBetween(state.lastCompletedDate, today) === 1) {
-    state.streak += 1;
-  } else {
-    state.streak = 1; // first session ever, or the streak lapsed
-  }
-  state.lastCompletedDate = today;
+  state.questions[questionId] = {
+    attempts: (prev?.attempts ?? 0) + 1,
+    best,
+    last: level,
+    lastAt: new Date().toISOString(),
+  };
+  state.totalAttempts += 1;
   save(state);
-  return state;
+
+  return { before, after: best };
 }
 
-export function getMasteredCount(state: ProgressState): number {
-  return Object.values(state.bestScores).filter((score) => score >= MASTERY_THRESHOLD).length;
+/** Call once when a full session (every question in the set) finishes. */
+export function recordSessionComplete(now: Date = new Date()): void {
+  const state = loadProgress();
+  const today = todayKey(now);
+  state.sessionsCompleted += 1;
+
+  // Several sessions on one day count as one streak day.
+  if (state.lastCompletedDate !== today) {
+    const consecutive =
+      !!state.lastCompletedDate && daysBetween(state.lastCompletedDate, today) === 1;
+    state.streak = consecutive ? state.streak + 1 : 1;
+    state.lastCompletedDate = today;
+  }
+  state.longestStreak = Math.max(state.longestStreak, state.streak);
+  save(state);
 }
 
-// --- settings (kept separate from progress) -----------------------------
+// --- settings (kept separate from progress) ---------------------------------
 
 export interface Settings {
   feedbackLevel: FeedbackLevel;
@@ -120,6 +215,8 @@ export function saveSettings(patch: Partial<Settings>): Settings {
   return next;
 }
 
+// --- questions --------------------------------------------------------------
+
 export interface CatechismQuestion {
   id: number;
   question: string;
@@ -128,10 +225,14 @@ export interface CatechismQuestion {
 
 const allQuestions = seedQuestions as CatechismQuestion[];
 
+export function getAllQuestions(): CatechismQuestion[] {
+  return allQuestions;
+}
+
 /**
  * Returns the questions for a session: every question in the chosen set,
- * rotated to start at the first not-yet-mastered one so you resume roughly
- * where you left off. A session is the whole set now - no fixed cap.
+ * rotated to start where there's most to do - the first without a grade, or
+ * failing that the first below Gold. A session is the whole set.
  *
  * `allowedIds`, when given, restricts the pool to those question ids (the
  * user's chosen question set - see lib/questionSets.ts).
@@ -143,8 +244,10 @@ export function getSessionQuestions(allowedIds?: number[]): CatechismQuestion[] 
   const total = pool.length;
   if (total === 0) return [];
 
-  const startIndex = pool.findIndex((q) => (state.bestScores[q.id] ?? 0) < MASTERY_THRESHOLD);
-  const start = startIndex === -1 ? 0 : startIndex;
+  const rank = (q: CatechismQuestion) => MARK_RANK[questionMark(state, q.id)];
+  let start = pool.findIndex((q) => rank(q) < LEVEL_RANK.bronze);
+  if (start === -1) start = pool.findIndex((q) => rank(q) < LEVEL_RANK.gold);
+  if (start === -1) start = 0;
 
   return pool.map((_, i) => pool[(start + i) % total]);
 }

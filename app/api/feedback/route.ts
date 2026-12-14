@@ -7,23 +7,23 @@ export const runtime = 'nodejs';
 
 const SYSTEM_PROMPT =
   'You give a learner brief, warm feedback on their spoken recitation of a ' +
-  'Westminster Shorter Catechism answer. The verdict (pass / not yet) and the ' +
-  'lists of missing, extra, and out-of-order words have ALREADY been decided by ' +
-  'an exact checker and are authoritative: never contradict them, never re-grade, ' +
-  'never state a percentage or score. Do not add theological commentary or ' +
-  'explain doctrine. In 1-2 plain sentences, tell them how what they said lines ' +
-  'up with the answer and what to fix. If they recited it word for word, lead ' +
-  'by telling them it was word perfect. If they got every key idea in the right ' +
-  'order, give them credit for the order too. Never quote more than about four ' +
-  'missing words; if a large part of the answer is gone, say roughly how much ' +
-  'was missing and tell them to relearn the whole answer, do not list the words. ' +
-  'Address them as "you". Write plain prose only - no markdown, bold, bullet ' +
-  'points, or headings. This will be read aloud, so no lists or symbols.';
+  'Westminster Shorter Catechism answer that is not yet good enough for a ' +
+  'grade. The list of what is missing has ALREADY been decided by an exact ' +
+  'checker and is authoritative: never contradict it, never re-grade, never ' +
+  'state a percentage or score. The app announces the result itself, so do not ' +
+  'repeat it. Do not add theological commentary or explain doctrine. In 1-2 ' +
+  'plain sentences, tell them what to add or fix. Never quote more than about ' +
+  'four missing words; if a large part of the answer is gone, say roughly how ' +
+  'much was missing and tell them to relearn the whole answer, do not list the ' +
+  'words. Never recite the canonical answer; the app reads it out when the ' +
+  'learner wants that. Address them as "you". Write plain prose only - no ' +
+  'markdown, bold, bullet points, or headings. This will be read aloud, so no ' +
+  'lists or symbols.';
 
 /**
- * Phrases the deterministic easy/medium result as natural feedback.
- * Every failure path returns 200 with `{ feedback: null }` so the client
- * falls back to its own template rather than surfacing an error.
+ * Phrases the deterministic result as natural feedback. Every failure path
+ * returns 200 with `{ feedback: null }` so the client falls back to its own
+ * template rather than surfacing an error.
  */
 export async function POST(req: NextRequest) {
   const apiKey = process.env.GROQ_API_KEY;
@@ -32,51 +32,28 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
     const {
-      mode,
       reference,
       transcript,
-      passed,
-      wordPerfect,
-      orderCorrect,
-      missingKeyWords = [],
-      extraKeyWords = [],
-      outOfOrder,
-      keyWordsMatched,
-      keyWordsTotal,
+      ideasCovered,
+      ideasTotal,
+      missingWords = [],
+      negated,
     } = body ?? {};
 
-    if ((mode !== 'easy' && mode !== 'medium') || !reference || typeof transcript !== 'string') {
+    if (!reference || typeof transcript !== 'string') {
       return NextResponse.json({ feedback: null });
     }
 
-    const rubric =
-      mode === 'easy'
-        ? 'Easy mode: only checks that every key idea word is present. Word order and small connecting words do not matter.'
-        : 'Medium mode: checks that every key idea word is present AND in the same order as the answer. Small connecting words do not matter.';
-
     const facts = [
-      rubric,
       `Canonical answer: "${reference}"`,
       `What the learner said: "${transcript || '(nothing was captured)'}"`,
-      `Verdict already decided: ${passed ? 'PASS' : 'NOT YET'}.`,
-      wordPerfect ? 'They recited it word for word, exactly as written.' : null,
-      !wordPerfect && missingKeyWords.length > MAX_LISTED_MISSING
-        ? `A large part of the answer was missing: they had ${keyWordsMatched} of ${keyWordsTotal} key words. Do NOT list the missing words; tell them how much was missing and to relearn the whole answer.`
-        : !wordPerfect && missingKeyWords.length
-          ? `Key words they did not say: ${missingKeyWords.join(', ')}.`
-          : !wordPerfect
-            ? 'They said every key word.'
-            : null,
-      !wordPerfect && extraKeyWords.length
-        ? `Words they added that are not in the answer: ${extraKeyWords.join(', ')}.`
-        : null,
-      !wordPerfect && mode === 'medium'
-        ? outOfOrder
-          ? 'Their key words came in a different order from the answer.'
-          : 'Their key words were in the right order.'
-        : null,
-      !wordPerfect && mode === 'easy' && orderCorrect
-        ? 'They also had the key words in the answer’s order (Easy mode does not require this).'
+      missingWords.length > MAX_LISTED_MISSING
+        ? `A large part of the answer was missing: they covered ${ideasCovered} of ${ideasTotal} key ideas. Do NOT list the missing words; tell them how much was missing and to relearn the whole answer.`
+        : missingWords.length
+          ? `Key words they did not cover: ${missingWords.join(', ')}.`
+          : null,
+      negated
+        ? 'They added a "not" or "never" that is not in the answer, which reverses its meaning.'
         : null,
     ]
       .filter(Boolean)

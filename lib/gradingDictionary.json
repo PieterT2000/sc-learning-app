@@ -1,0 +1,1331 @@
+{
+  "about": "Grading dictionary for Catechism Voice. DRAFT written by Claude for review: please check the theology of every key idea and substitution. Edit this file directly, then run `npm run test:scoring`.",
+  "howGradingUsesThis": [
+    "Gold (word perfect): every word of the answer, in order. Only sameSpelling, sameSpacing, hesitations and a one-letter slip in a hardToHear word are forgiven.",
+    "oldForms and modernNames are forgiven for Silver and Bronze, never for Gold.",
+    "Silver (almost there): the first entry of every \"words\" list, exactly, in the order listed.",
+    "Bronze (getting there): every idea present in any order; any entry in a \"words\" list will do, plus bronzeSynonyms and simple word endings.",
+    "No grade: any idea missing, or a \"not\" / \"never\" added that the answer does not have."
+  ],
+  "howToReview": [
+    "Each question has key \"ideas\". Each idea has \"words\": every list inside it is required.",
+    "In a list, the first entry is the catechism's own wording; the others are accepted for Bronze only.",
+    "Keep the first entries in the order they appear in the answer: Silver checks that order.",
+    "Restating the question (\"The first commandment is...\") is deliberately not an idea, so it is only needed for Gold.",
+    "Set \"reviewed\" to true once a question is checked."
+  ],
+  "sameSpelling": [
+    ["shown", "showed", "shewed"],
+    ["honour", "honor"],
+    ["neighbour", "neighbor"],
+    ["neighbours", "neighbor's", "neighbors"],
+    ["behaviour", "behavior"],
+    ["labour", "labor"],
+    ["endeavour", "endeavor"],
+    ["endeavours", "endeavors"],
+    ["saviour", "savior"],
+    ["practise", "practice"],
+    ["worshipping", "worshiping"],
+    ["judgment", "judgement"],
+    ["acknowledgment", "acknowledgement"],
+    ["toward", "towards"],
+    ["one", "1"],
+    ["two", "2"],
+    ["three", "3"],
+    ["four", "4"],
+    ["six", "6"],
+    ["seven", "7"],
+    ["ten", "10"],
+    ["third", "3rd"],
+    ["fourth", "4th"],
+    ["seventh", "7th"]
+  ],
+  "sameSpacing": [
+    ["for ever", "forever"],
+    ["for evermore", "forevermore"],
+    ["cannot", "can not"],
+    ["every one", "everyone"],
+    ["man servant", "manservant"],
+    ["maid servant", "maidservant"],
+    ["wherein", "where in"],
+    ["whereby", "where by"],
+    ["foreordained", "fore ordained"],
+    ["ingrafting", "in grafting"],
+    ["thereunto", "there unto"],
+    ["godhead", "god head"],
+    ["whatsoever", "what so ever"]
+  ],
+  "oldForms": [
+    ["has", "hath"],
+    ["does", "doth"],
+    ["you", "thou", "thee", "ye"],
+    ["your", "thy", "thine"],
+    ["shall", "shalt"],
+    ["to", "unto"],
+    ["are", "art"],
+    ["which", "who"],
+    ["executes", "executeth"],
+    ["consists", "consisteth"],
+    ["applies", "applieth"],
+    ["continues", "continueth"],
+    ["sees", "seeth"],
+    ["takes", "taketh"],
+    ["makes", "maketh"],
+    ["gives", "giveth"],
+    ["teaches", "teacheth"],
+    ["pardons", "pardoneth"],
+    ["accepts", "accepteth"],
+    ["requires", "requireth"],
+    ["forbids", "forbiddeth"],
+    ["belongs", "belongeth"],
+    ["tends", "tendeth"],
+    ["communicates", "communicateth"],
+    ["deserves", "deserveth"]
+  ],
+  "modernNames": [
+    ["holy ghost", "holy spirit"]
+  ],
+  "hardToHear": ["Scriptures", "Godhead", "foreordained", "whatsoever", "executeth", "providence", "dominion", "preserving", "governing", "covenant", "forbidding", "posterity", "transgression", "conformity", "righteousness", "corruption", "communion", "everlasting", "salvation", "Redeemer", "continueth", "conceived", "exaltation", "consisteth", "humiliation", "intercession", "subduing", "restraining", "partakers", "effectual", "applieth", "enlightening", "justification", "adoption", "sanctification", "imputed", "pardoneth", "accepteth", "perseverance", "conscience", "acquitted", "requireth", "summarily", "comprehended", "bondage", "forbiddeth", "iniquity", "ordinances", "sovereignty", "propriety", "profaning", "guiltless", "hallowed", "recreations", "employments", "idleness", "superiors", "inferiors", "prosperity", "endeavours", "tendeth", "thereunto", "adultery", "chastity", "unchaste", "procuring", "furthering", "prejudicial", "injurious", "discontentment", "inordinate", "affections", "heinous", "aggravations", "deserveth", "communicateth", "Sacraments", "instituted", "sensible", "ingrafting", "engagement", "corporal", "carnal", "nourishment", "discern", "unworthily", "acknowledgment", "petition", "hastened", "competent", "temptation", "ascribing", "testimony"],
+  "bronzeSynonyms": [
+    ["man", "mankind", "humanity", "humankind", "people"],
+    ["redeemer", "saviour"],
+    ["estate", "state", "condition"],
+    ["eternal", "everlasting"],
+    ["wrath", "anger"],
+    ["requires", "demands"],
+    ["forbids", "prohibits"]
+  ],
+  "questions": [
+    {
+      "id": 1,
+      "question": "What is the chief end of man?",
+      "answer": "Man's chief end is to glorify God, and to enjoy him for ever.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "We glorify God", "words": [["glorify", "honour", "praise", "give glory to", "bring glory to"], ["God"]] },
+        { "idea": "We enjoy him", "words": [["enjoy", "delight in"]] },
+        { "idea": "For ever", "words": [["for ever", "eternally", "eternity", "always"]] }
+      ]
+    },
+    {
+      "id": 2,
+      "question": "What rule hath God given to direct us how we may glorify and enjoy him?",
+      "answer": "The Word of God, which is contained in the Scriptures of the Old and New Testaments, is the only rule to direct us how we may glorify and enjoy him.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "The rule is the Word of God", "words": [["Word of God", "Bible", "God's word", "Scripture"]] }
+      ]
+    },
+    {
+      "id": 3,
+      "question": "What do the Scriptures principally teach?",
+      "answer": "The Scriptures principally teach, what man is to believe concerning God, and what duty God requires of man.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "What we are to believe about God", "words": [["believe","learn","understand"], ["God"]] },
+        { "idea": "What duty God requires of us", "words": [["duty", "obligation", "obedience", "requires", "asks", "expects", "wants", "demands"], ["requires", "asks", "expects", "wants", "demands"]] }
+      ]
+    },
+    {
+      "id": 4,
+      "question": "What is God?",
+      "answer": "God is a Spirit, infinite, eternal, and unchangeable, in his being, wisdom, power, holiness, justice, goodness, and truth.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "God is a Spirit", "words": [["Spirit"]] },
+        { "idea": "He is infinite", "words": [["infinite", "limitless", "without limit"]] },
+        { "idea": "He is eternal", "words": [["eternal", "everlasting"]] },
+        { "idea": "He is unchangeable", "words": [["unchangeable", "unchanging", "never changes", "does not change"]] },
+        { "idea": "In his being, wisdom and power", "words": [["being", "existence"], ["wisdom", "wise"], ["power", "powerful"]] },
+        { "idea": "In holiness, justice, goodness and truth", "words": [["holiness", "holy"], ["justice", "just"], ["goodness", "good"], ["truth", "truthfulness", "true"]] }
+      ]
+    },
+    {
+      "id": 5,
+      "question": "Are there more Gods than one?",
+      "answer": "There is but one only, the living and true God.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "There is only one God", "words": [["one", "a single"],["God"]] }
+      ]
+    },
+    {
+      "id": 6,
+      "question": "How many persons are there in the Godhead?",
+      "answer": "There are three persons in the Godhead; the Father, the Son, and the Holy Ghost; and these three are one God, the same in substance, equal in power and glory.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "There are three persons, Father, Son and Holy Ghost", "words": [["three"], ["persons"], ["Father"], ["Son"], ["Holy Ghost", "Holy Spirit", "Spirit"]] },
+        { "idea": "These are one God", "words": [["one"], ["God"]] },
+        { "idea": "The same in substance, equal in power and glory", "words": [["same"], ["substance", "essence", "nature"], ["equal"], ["power"], ["glory"]] }
+      ]
+    },
+    {
+      "id": 7,
+      "question": "What are the decrees of God?",
+      "answer": "The decrees of God are, his eternal purpose, according to the counsel of his will, whereby, for his own glory, he hath foreordained whatsoever comes to pass.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "His eternal purpose", "words": [["eternal", "everlasting"], ["purpose", "plan", "plans"]] },
+        { "idea": "According to the counsel of his will", "words": [["counsel", "wisdom", "decision"], ["will"]] },
+        { "idea": "For his own glory", "words": [["glory"]] },
+        { "idea": "He has foreordained whatever happens", "words": [["foreordained", "ordained", "predetermined", "predestined", "planned", "decided"], ["whatsoever comes to pass", "whatever comes to pass", "whatever happens", "everything that happens", "all that happens", "everything"]] }
+      ]
+    },
+    {
+      "id": 8,
+      "question": "How doth God execute his decrees?",
+      "answer": "God executeth his decrees in the works of creation and providence.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "In creation", "words": [["creation", "creating"]] },
+        { "idea": "In providence", "words": [["providence"]] }
+      ]
+    },
+    {
+      "id": 9,
+      "question": "What is the work of creation?",
+      "answer": "The work of creation is, God's making all things of nothing, by the word of his power, in the space of six days, and all very good.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "God made all things", "words": [["making", "made", "creating", "created"], ["all things", "everything"]] },
+        { "idea": "Out of nothing", "words": [["nothing"]] },
+        { "idea": "By his powerful word", "words": [["word"], ["power", "powerful"]] },
+        { "idea": "In six days", "words": [["six days"]] },
+        { "idea": "All very good", "words": [["very good"]] }
+      ]
+    },
+    {
+      "id": 10,
+      "question": "How did God create man?",
+      "answer": "God created man male and female, after his own image, in knowledge, righteousness, and holiness, with dominion over the creatures.",
+      "reviewed": true,
+      "ideas": [
+        { "idea": "Male and female", "words": [["male"], ["female"]] },
+        { "idea": "In his own image", "words": [["image", "likeness"]] },
+        { "idea": "In knowledge, righteousness and holiness", "words": [["knowledge"], ["righteousness"], ["holiness"]] },
+        { "idea": "With dominion over the creatures", "words": [["dominion", "rule", "authority"], ["creatures", "animals", "creation"]] }
+      ]
+    },
+    {
+      "id": 11,
+      "question": "What are God's works of providence?",
+      "answer": "God's works of providence are, his most holy, wise, and powerful preserving and governing all his creatures, and all their actions.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "His holy, wise and powerful work", "words": [["holy"], ["wise"], ["powerful"]] },
+        { "idea": "Preserving", "words": [["preserving", "sustaining", "upholding", "keeping"]] },
+        { "idea": "Governing", "words": [["governing", "ruling", "controlling"]] },
+        { "idea": "All creatures and all their actions", "words": [["creatures", "creation"], ["actions", "deeds"]] }
+      ]
+    },
+    {
+      "id": 12,
+      "question": "What special act of providence did God exercise toward man in the estate wherein he was created?",
+      "answer": "When God had created man, he entered into a covenant of life with him, upon condition of perfect obedience; forbidding him to eat of the tree of the knowledge of good and evil, upon the pain of death.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A covenant of life", "words": [["covenant", "agreement"], ["life"]] },
+        { "idea": "On condition of perfect obedience", "words": [["perfect"], ["obedience"]] },
+        { "idea": "Not to eat from the tree of the knowledge of good and evil", "words": [["eat"], ["tree"], ["knowledge"], ["good"], ["evil"]] },
+        { "idea": "On pain of death", "words": [["death", "die"]] }
+      ]
+    },
+    {
+      "id": 13,
+      "question": "Did our first parents continue in the estate wherein they were created?",
+      "answer": "Our first parents, being left to the freedom of their own will, fell from the estate wherein they were created, by sinning against God.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Left to their own free will", "words": [["freedom", "free"], ["will"]] },
+        { "idea": "They fell", "words": [["fell", "fall", "fallen"]] },
+        { "idea": "By sinning against God", "words": [["sinning", "sinned", "disobeying", "rebelling"], ["God"]] }
+      ]
+    },
+    {
+      "id": 14,
+      "question": "What is sin?",
+      "answer": "Sin is any want of conformity unto, or transgression of, the law of God.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Any lack of conformity to the law", "words": [["want of conformity", "lack of conformity", "failure to conform", "failure to obey", "not conforming", "not obeying", "not keeping"]] },
+        { "idea": "Or breaking it", "words": [["transgression", "breaking", "disobedience", "disobeying"]] },
+        { "idea": "The law of God", "words": [["law of God", "God's law"]] }
+      ]
+    },
+    {
+      "id": 15,
+      "question": "What was the sin whereby our first parents fell from the estate wherein they were created?",
+      "answer": "The sin whereby our first parents fell from the estate wherein they were created, was their eating the forbidden fruit.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Eating the forbidden fruit", "words": [["eating", "ate"], ["forbidden"], ["fruit"]] }
+      ]
+    },
+    {
+      "id": 16,
+      "question": "Did all mankind fall in Adam's first transgression?",
+      "answer": "The covenant being made with Adam, not only for himself, but for his posterity; all mankind, descending from him by ordinary generation, sinned in him, and fell with him in his first transgression.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "The covenant was made with Adam for his descendants too", "words": [["covenant"], ["Adam"], ["posterity", "descendants", "offspring"]] },
+        { "idea": "All mankind descending from him in the ordinary way", "words": [["all"], ["mankind"], ["descending", "descended"], ["ordinary generation", "natural generation", "natural birth", "ordinary birth"]] },
+        { "idea": "Sinned and fell with him in his first sin", "words": [["sinned"], ["fell"], ["first"], ["transgression", "sin"]] }
+      ]
+    },
+    {
+      "id": 17,
+      "question": "Into what estate did the fall bring mankind?",
+      "answer": "The fall brought mankind into an estate of sin and misery.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "An estate of sin", "words": [["sin"]] },
+        { "idea": "And of misery", "words": [["misery", "suffering"]] }
+      ]
+    },
+    {
+      "id": 18,
+      "question": "Wherein consists the sinfulness of that estate whereinto man fell?",
+      "answer": "The sinfulness of that estate whereinto man fell, consists in the guilt of Adam's first sin, the want of original righteousness, and the corruption of his whole nature, which is commonly called original sin; together with all actual transgressions which proceed from it.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "The guilt of Adam's first sin", "words": [["guilt"], ["Adam's", "Adam"], ["first sin"]] },
+        { "idea": "The lack of original righteousness", "words": [["want", "lack", "loss", "absence"], ["original righteousness"]] },
+        { "idea": "The corruption of the whole nature", "words": [["corruption", "corrupted", "depravity"], ["whole"], ["nature"]] },
+        { "idea": "Called original sin", "words": [["original sin"]] },
+        { "idea": "Together with all actual sins", "words": [["actual"], ["transgressions", "sins"]] }
+      ]
+    },
+    {
+      "id": 19,
+      "question": "What is the misery of that estate whereinto man fell?",
+      "answer": "All mankind, by their fall, lost communion with God, are under his wrath and curse, and so made liable to all miseries in this life, to death itself, and to the pains of hell for ever.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Lost communion with God", "words": [["lost", "lose"], ["communion", "fellowship", "relationship"], ["God"]] },
+        { "idea": "Under his wrath and curse", "words": [["wrath"], ["curse"]] },
+        { "idea": "Liable to the miseries of this life", "words": [["miseries", "suffering"], ["this life"]] },
+        { "idea": "To death", "words": [["death", "die", "dying"]] },
+        { "idea": "And to the pains of hell for ever", "words": [["hell"], ["for ever", "eternally", "eternity"]] }
+      ]
+    },
+    {
+      "id": 20,
+      "question": "Did God leave all mankind to perish in the estate of sin and misery?",
+      "answer": "God having, out of his mere good pleasure, from all eternity, elected some to everlasting life, did enter into a covenant of grace, to deliver them out of the estate of sin and misery, and to bring them into an estate of salvation by a Redeemer.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Out of his mere good pleasure", "words": [["good pleasure"]] },
+        { "idea": "From eternity he elected some to everlasting life", "words": [["eternity", "before time"], ["elected", "chose", "chosen"], ["everlasting life", "eternal life"]] },
+        { "idea": "A covenant of grace", "words": [["covenant of grace"]] },
+        { "idea": "To deliver them from sin and misery", "words": [["deliver", "save", "rescue", "free"], ["sin"], ["misery", "suffering"]] },
+        { "idea": "And bring them to salvation by a Redeemer", "words": [["salvation"], ["Redeemer", "Christ", "Jesus"]] }
+      ]
+    },
+    {
+      "id": 21,
+      "question": "Who is the Redeemer of God's elect?",
+      "answer": "The only Redeemer of God's elect is the Lord Jesus Christ, who, being the eternal Son of God, became man, and so was, and continueth to be, God and man in two distinct natures, and one person, for ever.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "The only Redeemer", "words": [["only"]] },
+        { "idea": "The Lord Jesus Christ", "words": [["Jesus Christ", "Jesus", "Christ"]] },
+        { "idea": "The eternal Son of God", "words": [["eternal"], ["Son of God", "God's Son"]] },
+        { "idea": "He became man", "words": [["became man", "became human", "became a man"]] },
+        { "idea": "God and man in two natures", "words": [["God"], ["man", "human"], ["two"], ["natures"]] },
+        { "idea": "One person for ever", "words": [["one person"], ["for ever", "eternally", "always"]] }
+      ]
+    },
+    {
+      "id": 22,
+      "question": "How did Christ, being the Son of God, become man?",
+      "answer": "Christ, the Son of God, became man, by taking to himself a true body and a reasonable soul, being conceived by the power of the Holy Ghost, in the womb of the Virgin Mary, and born of her, yet without sin.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A true body and a reasonable soul", "words": [["true body", "real body"], ["reasonable soul", "rational soul", "human soul"]] },
+        { "idea": "Conceived by the power of the Holy Ghost", "words": [["conceived"], ["Holy Ghost", "Spirit"]] },
+        { "idea": "In the womb of the Virgin Mary", "words": [["womb"], ["virgin"], ["Mary"]] },
+        { "idea": "Born of her", "words": [["born"]] },
+        { "idea": "Yet without sin", "words": [["without sin", "sinless"]] }
+      ]
+    },
+    {
+      "id": 23,
+      "question": "What offices doth Christ execute as our Redeemer?",
+      "answer": "Christ, as our Redeemer, executeth the offices of a prophet, of a priest, and of a king, both in his estate of humiliation and exaltation.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Prophet, priest and king", "words": [["prophet"], ["priest"], ["king"]] },
+        { "idea": "In both humiliation and exaltation", "words": [["humiliation"], ["exaltation"]] }
+      ]
+    },
+    {
+      "id": 24,
+      "question": "How doth Christ execute the office of a prophet?",
+      "answer": "Christ executeth the office of a prophet, in revealing to us, by his Word and Spirit, the will of God for our salvation.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "By revealing", "words": [["revealing", "reveals", "showing", "teaching"]] },
+        { "idea": "By his Word and Spirit", "words": [["Word"], ["Spirit"]] },
+        { "idea": "The will of God for our salvation", "words": [["will of God", "God's will"], ["salvation"]] }
+      ]
+    },
+    {
+      "id": 25,
+      "question": "How doth Christ execute the office of a priest?",
+      "answer": "Christ executeth the office of a priest, in his once offering up of himself a sacrifice to satisfy divine justice and reconcile us to God, and in making continual intercession for us.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Offering himself once as a sacrifice", "words": [["once"], ["offering", "offered"], ["sacrifice"]] },
+        { "idea": "To satisfy divine justice", "words": [["satisfy"], ["justice"]] },
+        { "idea": "And reconcile us to God", "words": [["reconcile"], ["God"]] },
+        { "idea": "Continual intercession for us", "words": [["continual", "continually", "always"], ["intercession", "intercedes", "interceding"]] }
+      ]
+    },
+    {
+      "id": 26,
+      "question": "How doth Christ execute the office of a king?",
+      "answer": "Christ executeth the office of a king, in subduing us to himself, in ruling and defending us, and in restraining and conquering all his and our enemies.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Subduing us to himself", "words": [["subduing", "subdues"]] },
+        { "idea": "Ruling and defending us", "words": [["ruling", "rules"], ["defending", "defends", "protecting"]] },
+        { "idea": "Restraining and conquering all enemies", "words": [["restraining", "restrains"], ["conquering", "conquers", "defeating"], ["enemies"]] }
+      ]
+    },
+    {
+      "id": 27,
+      "question": "Wherein did Christ's humiliation consist?",
+      "answer": "Christ's humiliation consisted in his being born, and that in a low condition, made under the law, undergoing the miseries of this life, the wrath of God, and the cursed death of the cross; in being buried, and continuing under the power of death for a time.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Born in a low condition", "words": [["born", "birth"], ["low", "humble", "lowly"]] },
+        { "idea": "Made under the law", "words": [["law"]] },
+        { "idea": "Undergoing the miseries of this life", "words": [["miseries", "suffering", "sufferings"]] },
+        { "idea": "The wrath of God", "words": [["wrath"]] },
+        { "idea": "The cursed death of the cross", "words": [["cursed"], ["death"], ["cross"]] },
+        { "idea": "Being buried", "words": [["buried", "burial"]] },
+        { "idea": "Under the power of death for a time", "words": [["power of death"], ["for a time", "for a while", "for a season", "temporarily"]] }
+      ]
+    },
+    {
+      "id": 28,
+      "question": "Wherein consisteth Christ's exaltation?",
+      "answer": "Christ's exaltation consisteth in his rising again from the dead on the third day, in ascending up into heaven, in sitting at the right hand of God the Father, and in coming to judge the world at the last day.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Rising again on the third day", "words": [["rising", "rose", "resurrection", "raised"], ["third day"]] },
+        { "idea": "Ascending into heaven", "words": [["ascending", "ascended", "ascension"], ["heaven"]] },
+        { "idea": "Sitting at the right hand of the Father", "words": [["right hand"], ["Father"]] },
+        { "idea": "Coming to judge the world at the last day", "words": [["judge", "judging"], ["world"], ["last day", "final day"]] }
+      ]
+    },
+    {
+      "id": 29,
+      "question": "How are we made partakers of the redemption purchased by Christ?",
+      "answer": "We are made partakers of the redemption purchased by Christ, by the effectual application of it to us by his Holy Spirit.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "By its effectual application", "words": [["effectual", "effective"], ["application", "applying", "applied"]] },
+        { "idea": "By his Holy Spirit", "words": [["Holy Spirit", "Spirit"]] }
+      ]
+    },
+    {
+      "id": 30,
+      "question": "How doth the Spirit apply to us the redemption purchased by Christ?",
+      "answer": "The Spirit applieth to us the redemption purchased by Christ, by working faith in us, and thereby uniting us to Christ in our effectual calling.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "By working faith in us", "words": [["faith", "belief", "trust"]] },
+        { "idea": "Uniting us to Christ", "words": [["uniting", "unites", "united", "joining"], ["Christ"]] },
+        { "idea": "In our effectual calling", "words": [["effectual calling"]] }
+      ]
+    },
+    {
+      "id": 31,
+      "question": "What is effectual calling?",
+      "answer": "Effectual calling is the work of God's Spirit, whereby convincing us of our sin and misery, enlightening our minds in the knowledge of Christ, and renewing our wills, he doth persuade and enable us to embrace Jesus Christ, freely offered to us in the gospel.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "The work of God's Spirit", "words": [["God's Spirit", "Holy Spirit", "Spirit of God", "Spirit"]] },
+        { "idea": "Convincing us of our sin and misery", "words": [["convincing", "convicting"], ["sin"], ["misery"]] },
+        { "idea": "Enlightening our minds in the knowledge of Christ", "words": [["enlightening"], ["minds", "mind"], ["knowledge"], ["Christ"]] },
+        { "idea": "Renewing our wills", "words": [["renewing"], ["wills", "will"]] },
+        { "idea": "Persuading and enabling us", "words": [["persuade"], ["enable"]] },
+        { "idea": "To embrace Jesus Christ", "words": [["embrace", "receive", "accept"], ["Jesus Christ", "Jesus", "Christ"]] },
+        { "idea": "Freely offered in the gospel", "words": [["freely"], ["offered"], ["gospel", "good news"]] }
+      ]
+    },
+    {
+      "id": 32,
+      "question": "What benefits do they that are effectually called partake of in this life?",
+      "answer": "They that are effectually called do in this life partake of justification, adoption, sanctification, and the several benefits which, in this life, do either accompany or flow from them.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Justification", "words": [["justification"]] },
+        { "idea": "Adoption", "words": [["adoption"]] },
+        { "idea": "Sanctification", "words": [["sanctification"]] },
+        { "idea": "And the benefits that accompany or flow from them", "words": [["benefits", "blessings"], ["accompany", "come with", "go with"], ["flow", "come from"]] }
+      ]
+    },
+    {
+      "id": 33,
+      "question": "What is justification?",
+      "answer": "Justification is an act of God's free grace, wherein he pardoneth all our sins, and accepteth us as righteous in his sight, only for the righteousness of Christ imputed to us, and received by faith alone.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "An act of God's free grace", "words": [["act"], ["free grace", "grace"]] },
+        { "idea": "He pardons all our sins", "words": [["pardoneth", "forgives"], ["all"], ["sins"]] },
+        { "idea": "He accepts us as righteous", "words": [["accepteth", "counts", "declares"], ["righteous"]] },
+        { "idea": "Only for the righteousness of Christ imputed to us", "words": [["righteousness of Christ", "Christ's righteousness"], ["imputed", "credited", "counted", "reckoned"]] },
+        { "idea": "Received by faith alone", "words": [["received"], ["faith alone", "faith only"]] }
+      ]
+    },
+    {
+      "id": 34,
+      "question": "What is adoption?",
+      "answer": "Adoption is an act of God's free grace, whereby we are received into the number, and have a right to all the privileges, of the sons of God.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "An act of God's free grace", "words": [["act"], ["free grace", "grace"]] },
+        { "idea": "We are received into the number", "words": [["received"], ["number", "family"]] },
+        { "idea": "With a right to all the privileges", "words": [["right"], ["privileges", "blessings", "benefits"]] },
+        { "idea": "Of the sons of God", "words": [["sons of God", "children of God", "God's children", "God's sons"]] }
+      ]
+    },
+    {
+      "id": 35,
+      "question": "What is sanctification?",
+      "answer": "Sanctification is the work of God's free grace, whereby we are renewed in the whole man after the image of God, and are enabled more and more to die unto sin, and live unto righteousness.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A work of God's free grace", "words": [["work"], ["free grace", "grace"]] },
+        { "idea": "Renewed in the whole man after God's image", "words": [["renewed"], ["whole"], ["image", "likeness"]] },
+        { "idea": "Enabled more and more to die to sin", "words": [["more and more", "increasingly"], ["die"], ["sin"]] },
+        { "idea": "And live to righteousness", "words": [["live"], ["righteousness"]] }
+      ]
+    },
+    {
+      "id": 36,
+      "question": "What are the benefits which in this life do accompany or flow from justification, adoption, and sanctification?",
+      "answer": "The benefits which in this life do accompany or flow from justification, adoption, and sanctification, are, assurance of God's love, peace of conscience, joy in the Holy Ghost, increase of grace, and perseverance therein to the end.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Assurance of God's love", "words": [["assurance"], ["God's love", "love of God"]] },
+        { "idea": "Peace of conscience", "words": [["peace"], ["conscience"]] },
+        { "idea": "Joy in the Holy Ghost", "words": [["joy"], ["Holy Ghost", "Spirit"]] },
+        { "idea": "Increase of grace", "words": [["increase", "growth"], ["grace"]] },
+        { "idea": "Perseverance to the end", "words": [["perseverance", "persevering", "endurance"], ["end"]] }
+      ]
+    },
+    {
+      "id": 37,
+      "question": "What benefits do believers receive from Christ at death?",
+      "answer": "The souls of believers are, at their death, made perfect in holiness, and do immediately pass into glory; and their bodies, being still united to Christ, do rest in their graves until the resurrection.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Souls made perfect in holiness", "words": [["souls"], ["perfect"], ["holiness", "holy"]] },
+        { "idea": "They pass immediately into glory", "words": [["immediately", "at once", "straight away"], ["glory", "heaven"]] },
+        { "idea": "Their bodies still united to Christ", "words": [["bodies", "body"], ["united", "joined"], ["Christ"]] },
+        { "idea": "Rest in their graves until the resurrection", "words": [["rest", "sleep"], ["graves", "grave"], ["resurrection"]] }
+      ]
+    },
+    {
+      "id": 38,
+      "question": "What benefits do believers receive from Christ at the resurrection?",
+      "answer": "At the resurrection, believers, being raised up to glory, shall be openly acknowledged and acquitted in the day of judgment, and made perfectly blessed in the full enjoying of God to all eternity.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Raised up to glory", "words": [["raised", "rise"], ["glory"]] },
+        { "idea": "Openly acknowledged and acquitted at the judgment", "words": [["openly"], ["acknowledged"], ["acquitted"], ["judgment"]] },
+        { "idea": "Made perfectly blessed", "words": [["perfectly"], ["blessed", "happy"]] },
+        { "idea": "Enjoying God to all eternity", "words": [["enjoying", "enjoyment", "enjoy"], ["God"], ["eternity", "for ever"]] }
+      ]
+    },
+    {
+      "id": 39,
+      "question": "What is the duty which God requireth of man?",
+      "answer": "The duty which God requireth of man, is obedience to his revealed will.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Obedience", "words": [["obedience", "obey", "obeying"]] },
+        { "idea": "To his revealed will", "words": [["revealed"], ["will"]] }
+      ]
+    },
+    {
+      "id": 40,
+      "question": "What did God at first reveal to man for the rule of his obedience?",
+      "answer": "The rule which God at first revealed to man for his obedience, was the moral law.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "The moral law", "words": [["moral law"]] }
+      ]
+    },
+    {
+      "id": 41,
+      "question": "Where is the moral law summarily comprehended?",
+      "answer": "The moral law is summarily comprehended in the ten commandments.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "In the ten commandments", "words": [["ten commandments", "decalogue"]] }
+      ]
+    },
+    {
+      "id": 42,
+      "question": "What is the sum of the ten commandments?",
+      "answer": "The sum of the ten commandments is, to love the Lord our God, with all our heart, with all our soul, with all our strength, and with all our mind; and our neighbor as ourselves.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Love the Lord our God", "words": [["love"], ["Lord"], ["God"]] },
+        { "idea": "With all our heart, soul, strength and mind", "words": [["heart"], ["soul"], ["strength", "might"], ["mind"]] },
+        { "idea": "And our neighbour as ourselves", "words": [["neighbor", "others"], ["ourselves"]] }
+      ]
+    },
+    {
+      "id": 43,
+      "question": "What is the preface to the ten commandments?",
+      "answer": "The preface to the ten commandments is in these words, I am the Lord thy God, which have brought thee out of the land of Egypt, out of the house of bondage.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "I am the Lord your God", "words": [["Lord"], ["God"]] },
+        { "idea": "Who brought you out of Egypt", "words": [["brought", "led"], ["Egypt"]] },
+        { "idea": "Out of the house of bondage", "words": [["house of bondage", "bondage", "slavery"]] }
+      ]
+    },
+    {
+      "id": 44,
+      "question": "What doth the preface to the ten commandments teach us?",
+      "answer": "The preface to the ten commandments teacheth us, that because God is the Lord, and our God, and Redeemer, therefore we are bound to keep all his commandments.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "God is the Lord, our God and Redeemer", "words": [["Lord"], ["God"], ["Redeemer"]] },
+        { "idea": "So we are bound to keep all his commandments", "words": [["bound", "obliged", "must", "should"], ["keep", "obey"], ["all"], ["commandments"]] }
+      ]
+    },
+    {
+      "id": 45,
+      "question": "Which is the first commandment?",
+      "answer": "The first commandment is, Thou shalt have no other gods before me.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "No other gods before me", "words": [["no", "not"], ["other"], ["gods"], ["before me"]] }
+      ]
+    },
+    {
+      "id": 46,
+      "question": "What is required in the first commandment?",
+      "answer": "The first commandment requireth us to know and acknowledge God to be the only true God, and our God, and to worship and glorify him accordingly.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "To know and acknowledge God", "words": [["know"], ["acknowledge", "recognise", "recognize"]] },
+        { "idea": "As the only true God and our God", "words": [["only true God", "one true God"], ["our God"]] },
+        { "idea": "And to worship and glorify him", "words": [["worship"], ["glorify", "honour", "praise"]] }
+      ]
+    },
+    {
+      "id": 47,
+      "question": "What is forbidden in the first commandment?",
+      "answer": "The first commandment forbiddeth the denying, or not worshipping and glorifying, the true God as God, and our God; and the giving of that worship and glory to any other, which is due to him alone.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Denying God", "words": [["denying", "deny", "denial"]] },
+        { "idea": "Or not worshipping and glorifying him", "words": [["not"], ["worshipping", "worship"], ["glorifying", "glorify"]] },
+        { "idea": "As the true God and our God", "words": [["true God"], ["our God"]] },
+        { "idea": "Giving that worship to any other, when it is due to him alone", "words": [["any other", "another", "anyone else", "anything else"], ["due", "belongs"], ["him alone", "him only", "God alone"]] }
+      ]
+    },
+    {
+      "id": 48,
+      "question": "What are we specially taught by these words, \"before me,\" in the first commandment?",
+      "answer": "These words, \"before me,\" in the first commandment teach us, that God, who seeth all things, taketh notice of, and is much displeased with, the sin of having any other God.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "God sees all things", "words": [["seeth"], ["all things", "everything"]] },
+        { "idea": "He takes notice", "words": [["taketh notice", "notices"]] },
+        { "idea": "And is much displeased", "words": [["displeased", "angry", "offended"]] },
+        { "idea": "With the sin of having any other god", "words": [["sin"], ["other God", "another God", "other gods"]] }
+      ]
+    },
+    {
+      "id": 49,
+      "question": "Which is the second commandment?",
+      "answer": "The second commandment is, Thou shalt not make unto thee any graven image, or any likeness of anything that is in heaven above, or that is in the earth beneath, or that is in the water under the earth; thou shalt not bow down thyself to them, nor serve them; for I the Lord thy God am a jealous God, visiting the iniquity of the fathers upon the children unto the third and fourth generation of them that hate me: and showing mercy unto thousands of them that love me, and keep my commandments.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "No graven image or likeness", "words": [["not", "no"], ["graven image", "carved image", "idol", "idols"], ["likeness"]] },
+        { "idea": "Of anything in heaven, earth or water", "words": [["heaven"], ["earth"], ["water"]] },
+        { "idea": "Do not bow down to them or serve them", "words": [["bow"], ["serve"]] },
+        { "idea": "I am a jealous God", "words": [["jealous"]] },
+        { "idea": "Visiting the iniquity of the fathers on the children", "words": [["iniquity", "sin", "sins"], ["fathers", "parents"], ["children"]] },
+        { "idea": "To the third and fourth generation of those who hate me", "words": [["third"], ["fourth"], ["generation"], ["hate"]] },
+        { "idea": "Showing mercy to thousands who love me and keep my commandments", "words": [["mercy"], ["thousands"], ["love"], ["keep", "obey"], ["commandments"]] }
+      ]
+    },
+    {
+      "id": 50,
+      "question": "What is required in the second commandment?",
+      "answer": "The second commandment requireth the receiving, observing, and keeping pure and entire, all such religious worship and ordinances as God hath appointed in his Word.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Receiving, observing and keeping", "words": [["receiving"], ["observing", "following"], ["keeping"]] },
+        { "idea": "Pure and entire", "words": [["pure"], ["entire", "whole", "complete"]] },
+        { "idea": "All religious worship and ordinances", "words": [["worship"], ["ordinances"]] },
+        { "idea": "As God has appointed in his Word", "words": [["appointed", "commanded"], ["Word"]] }
+      ]
+    },
+    {
+      "id": 51,
+      "question": "What is forbidden in the second commandment?",
+      "answer": "The second commandment forbiddeth the worshipping of God by images, or any other way not appointed in his Word.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Worshipping God by images", "words": [["worshipping", "worship"], ["God"], ["images", "idols"]] },
+        { "idea": "Or any other way not appointed in his Word", "words": [["other way", "another way"], ["not appointed", "not commanded"], ["Word"]] }
+      ]
+    },
+    {
+      "id": 52,
+      "question": "What are the reasons annexed to the second commandment?",
+      "answer": "The reasons annexed to the second commandment are, God's sovereignty over us, his propriety in us, and the zeal he hath to his own worship.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "God's sovereignty over us", "words": [["sovereignty", "rule", "authority"]] },
+        { "idea": "His ownership of us", "words": [["propriety", "ownership", "owns"]] },
+        { "idea": "His zeal for his own worship", "words": [["zeal", "jealousy"], ["worship"]] }
+      ]
+    },
+    {
+      "id": 53,
+      "question": "Which is the third commandment?",
+      "answer": "The third commandment is, Thou shalt not take the name of the Lord thy God in vain: for the Lord will not hold him guiltless that taketh his name in vain.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Not to take the Lord's name in vain", "words": [["not"], ["name"], ["in vain"]] },
+        { "idea": "He will not hold such a person guiltless", "words": [["guiltless", "innocent", "unpunished"]] }
+      ]
+    },
+    {
+      "id": 54,
+      "question": "What is required in the third commandment?",
+      "answer": "The third commandment requireth the holy and reverent use of God's names, titles, attributes, ordinances, word, and works.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Holy and reverent use", "words": [["holy"], ["reverent", "respectful"], ["use"]] },
+        { "idea": "Of God's names, titles and attributes", "words": [["names", "name"], ["titles"], ["attributes"]] },
+        { "idea": "And his ordinances, word and works", "words": [["ordinances"], ["word"], ["works"]] }
+      ]
+    },
+    {
+      "id": 55,
+      "question": "What is forbidden in the third commandment?",
+      "answer": "The third commandment forbiddeth all profaning or abusing of anything whereby God maketh himself known.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "All profaning or abusing", "words": [["profaning", "profane"], ["abusing", "abuse", "misusing", "misuse"]] },
+        { "idea": "Of anything by which God makes himself known", "words": [["maketh himself known", "reveals himself"]] }
+      ]
+    },
+    {
+      "id": 56,
+      "question": "What is the reason annexed to the third commandment?",
+      "answer": "The reason annexed to the third commandment is, that however the breakers of this commandment may escape punishment from men, yet the Lord our God will not suffer them to escape his righteous judgment.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Those who break it may escape human punishment", "words": [["breakers", "those who break"], ["escape"], ["punishment"], ["men", "people"]] },
+        { "idea": "But God will not let them escape his righteous judgment", "words": [["not suffer", "not allow", "not let"], ["escape"], ["righteous"], ["judgment"]] }
+      ]
+    },
+    {
+      "id": 57,
+      "question": "Which is the fourth commandment?",
+      "answer": "The fourth commandment is, Remember the Sabbath day, to keep it holy. Six days shalt thou labor, and do all thy work: but the seventh day is the Sabbath of the Lord thy God: in it thou shalt not do any work, thou, nor thy son, nor thy daughter, thy man-servant, nor thy maid-servant, nor thy cattle, nor thy stranger that is within thy gates: for in six days the Lord made heaven and earth, the sea, and all that in them is, and rested the seventh day: wherefore the Lord blessed the Sabbath-day, and hallowed it.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Remember the Sabbath day and keep it holy", "words": [["remember"], ["Sabbath"], ["holy"]] },
+        { "idea": "Six days you shall labour and do your work", "words": [["six days"], ["labor"], ["work"]] },
+        { "idea": "The seventh day is the Sabbath of the Lord", "words": [["seventh day"], ["Sabbath"], ["Lord"]] },
+        { "idea": "On it you shall do no work", "words": [["not"], ["work"]] },
+        { "idea": "You, your family, servants, cattle and the stranger", "words": [["son"], ["daughter"], ["man-servant", "servant"], ["maid-servant", "servant"], ["cattle", "animals", "livestock"], ["stranger", "foreigner", "visitor"]] },
+        { "idea": "In six days the Lord made heaven and earth", "words": [["six days"], ["made"], ["heaven"], ["earth"], ["sea"]] },
+        { "idea": "And rested the seventh day", "words": [["rested"], ["seventh"]] },
+        { "idea": "So the Lord blessed and hallowed it", "words": [["blessed"], ["hallowed", "made it holy", "sanctified"]] }
+      ]
+    },
+    {
+      "id": 58,
+      "question": "What is required in the fourth commandment?",
+      "answer": "The fourth commandment requireth the keeping holy to God such set times as he hath appointed in his Word; expressly one whole day in seven, to be a holy Sabbath to himself.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Keeping holy to God the set times appointed in his Word", "words": [["keeping"], ["holy"], ["set times", "appointed times"], ["appointed", "commanded"], ["Word"]] },
+        { "idea": "One whole day in seven", "words": [["one whole day", "a whole day", "one day"], ["seven"]] },
+        { "idea": "To be a holy Sabbath to himself", "words": [["holy"], ["Sabbath"]] }
+      ]
+    },
+    {
+      "id": 59,
+      "question": "Which day of the seven hath God appointed to be the weekly Sabbath?",
+      "answer": "From the beginning of the world to the resurrection of Christ, God appointed the seventh day of the week to be the weekly Sabbath; and the first day of the week, ever since, to continue to the end of the world, which is the Christian Sabbath.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "From the beginning until Christ's resurrection", "words": [["beginning", "creation"], ["resurrection"]] },
+        { "idea": "It was the seventh day of the week", "words": [["seventh day", "Saturday"]] },
+        { "idea": "Since then, the first day of the week", "words": [["first day", "Sunday"]] },
+        { "idea": "Continuing to the end of the world", "words": [["end of the world"]] },
+        { "idea": "Which is the Christian Sabbath", "words": [["Christian Sabbath"]] }
+      ]
+    },
+    {
+      "id": 60,
+      "question": "How is the Sabbath to be sanctified?",
+      "answer": "The Sabbath is to be sanctified by a holy resting all that day, even from such worldly employments and recreations as are lawful on other days; and spending the whole time in the public and private exercises of God's worship, except so much as is to be taken up in the works of necessity and mercy.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A holy resting all that day", "words": [["holy"], ["resting", "rest"]] },
+        { "idea": "From worldly work and recreations lawful on other days", "words": [["worldly"], ["employments", "work"], ["recreations", "recreation", "leisure"], ["lawful", "allowed"], ["other days"]] },
+        { "idea": "Spending the time in public and private worship", "words": [["public"], ["private"], ["worship"]] },
+        { "idea": "Except works of necessity and mercy", "words": [["necessity"], ["mercy"]] }
+      ]
+    },
+    {
+      "id": 61,
+      "question": "What is forbidden in the fourth commandment?",
+      "answer": "The fourth commandment forbiddeth the omission, or careless performance, of the duties required, and the profaning the day by idleness, or doing that which is in itself sinful, or by unnecessary thoughts, words, or works, about our worldly employments or recreations.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Omitting or carelessly performing the duties", "words": [["omission", "omitting", "neglecting"], ["careless", "carelessly"], ["duties"]] },
+        { "idea": "Profaning the day by idleness", "words": [["profaning"], ["idleness", "laziness"]] },
+        { "idea": "Or doing what is sinful", "words": [["sinful", "sin"]] },
+        { "idea": "Or unnecessary thoughts, words or works about worldly things", "words": [["unnecessary"], ["thoughts"], ["words"], ["works"], ["worldly"], ["employments", "work"], ["recreations", "recreation"]] }
+      ]
+    },
+    {
+      "id": 62,
+      "question": "What are the reasons annexed to the fourth commandment?",
+      "answer": "The reasons annexed to the fourth commandment are, God's allowing us six days of the week for our own employments, his challenging a special propriety in the seventh, his own example, and his blessing the Sabbath day.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "God allows us six days for our own work", "words": [["allowing", "allows", "gives"], ["six days"], ["employments", "work"]] },
+        { "idea": "He claims the seventh as specially his", "words": [["challenging", "claiming", "claims"], ["special"], ["propriety", "ownership", "claim"], ["seventh"]] },
+        { "idea": "His own example", "words": [["example"]] },
+        { "idea": "His blessing the Sabbath day", "words": [["blessing", "blessed"], ["Sabbath"]] }
+      ]
+    },
+    {
+      "id": 63,
+      "question": "Which is the fifth commandment?",
+      "answer": "The fifth commandment is, Honor thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Honour your father and mother", "words": [["honor", "respect"], ["father"], ["mother"]] },
+        { "idea": "That your days may be long", "words": [["days"], ["long"]] },
+        { "idea": "In the land the Lord your God gives you", "words": [["land"], ["Lord"], ["God"], ["giveth"]] }
+      ]
+    },
+    {
+      "id": 64,
+      "question": "What is required in the fifth commandment?",
+      "answer": "The fifth commandment requireth the preserving the honor, and performing the duties, belonging to every one in their several places and relations, as superiors, inferiors, or equals.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Preserving the honour", "words": [["preserving"], ["honor", "respect"]] },
+        { "idea": "Performing the duties", "words": [["performing"], ["duties"]] },
+        { "idea": "Belonging to everyone in their places and relations", "words": [["every one", "each person"], ["places", "positions"], ["relations", "relationships"]] },
+        { "idea": "As superiors, inferiors or equals", "words": [["superiors"], ["inferiors"], ["equals"]] }
+      ]
+    },
+    {
+      "id": 65,
+      "question": "What is forbidden in the fifth commandment?",
+      "answer": "The fifth commandment forbiddeth the neglecting of, or doing anything against, the honor and duty which belongeth to every one in their several places and relations.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Neglecting, or doing anything against", "words": [["neglecting", "neglect"], ["against"]] },
+        { "idea": "The honour and duty owed", "words": [["honor", "respect"], ["duty", "duties"]] },
+        { "idea": "To everyone in their places and relations", "words": [["every one", "each person"], ["places", "positions"], ["relations", "relationships"]] }
+      ]
+    },
+    {
+      "id": 66,
+      "question": "What is the reason annexed to the fifth commandment?",
+      "answer": "The reason annexed to the fifth commandment is, a promise of long life and prosperity (as far as it shall serve for God's glory, and their own good) to all such as keep this commandment.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A promise", "words": [["promise"]] },
+        { "idea": "Of long life and prosperity", "words": [["long life"], ["prosperity"]] },
+        { "idea": "As far as it serves God's glory and their own good", "words": [["God's glory", "glory of God"], ["own good"]] },
+        { "idea": "To all who keep this commandment", "words": [["keep", "obey"], ["commandment"]] }
+      ]
+    },
+    {
+      "id": 67,
+      "question": "Which is the sixth commandment?",
+      "answer": "The sixth commandment is, Thou shalt not kill.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Do not kill", "words": [["not"], ["kill", "murder"]] }
+      ]
+    },
+    {
+      "id": 68,
+      "question": "What is required in the sixth commandment?",
+      "answer": "The sixth commandment requireth all lawful endeavours to preserve our own life, and the life of others.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "All lawful endeavours", "words": [["lawful"], ["endeavours", "efforts"]] },
+        { "idea": "To preserve our own life", "words": [["preserve", "protect"], ["own life"]] },
+        { "idea": "And the life of others", "words": [["life of others", "lives of others", "others"]] }
+      ]
+    },
+    {
+      "id": 69,
+      "question": "What is forbidden in the sixth commandment?",
+      "answer": "The sixth commandment forbiddeth the taking away of our own life, or the life of our neighbor unjustly, or whatsoever tendeth thereunto.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Taking away our own life", "words": [["taking away", "taking"], ["own life"]] },
+        { "idea": "Or our neighbour's life unjustly", "words": [["neighbor", "others"], ["unjustly"]] },
+        { "idea": "Or whatever tends to it", "words": [["whatsoever", "whatever", "anything"], ["tendeth thereunto", "tends to it", "leads to it", "tends towards it"]] }
+      ]
+    },
+    {
+      "id": 70,
+      "question": "What is the seventh commandment?",
+      "answer": "The seventh commandment is, Thou shalt not commit adultery.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Do not commit adultery", "words": [["not"], ["adultery"]] }
+      ]
+    },
+    {
+      "id": 71,
+      "question": "What is required in the seventh commandment?",
+      "answer": "The seventh commandment requireth the preservation of our own and our neighbor's chastity, in heart, speech, and behaviour.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Preserving our own and our neighbour's chastity", "words": [["preservation", "preserving"], ["own"], ["neighbor's", "neighbors", "others"], ["chastity", "purity"]] },
+        { "idea": "In heart, speech and behaviour", "words": [["heart"], ["speech"], ["behaviour", "conduct", "actions"]] }
+      ]
+    },
+    {
+      "id": 72,
+      "question": "What is forbidden in the seventh commandment?",
+      "answer": "The seventh commandment forbiddeth all unchaste thoughts, words, and actions.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "All that is unchaste", "words": [["unchaste", "impure"]] },
+        { "idea": "In thoughts, words and actions", "words": [["thoughts"], ["words"], ["actions", "deeds"]] }
+      ]
+    },
+    {
+      "id": 73,
+      "question": "Which is the eighth commandment?",
+      "answer": "The eighth commandment is, Thou shalt not steal.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Do not steal", "words": [["not"], ["steal"]] }
+      ]
+    },
+    {
+      "id": 74,
+      "question": "What is required in the eighth commandment?",
+      "answer": "The eighth commandment requireth the lawful procuring and furthering the wealth and outward estate of ourselves and others.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Lawfully getting and furthering", "words": [["lawful", "lawfully"], ["procuring", "obtaining", "getting"], ["furthering", "advancing", "increasing"]] },
+        { "idea": "Wealth and outward estate", "words": [["wealth"], ["outward estate", "outward condition", "possessions"]] },
+        { "idea": "Of ourselves and others", "words": [["ourselves"], ["others"]] }
+      ]
+    },
+    {
+      "id": 75,
+      "question": "What is forbidden in the eighth commandment?",
+      "answer": "The eighth commandment forbiddeth whatsoever doth, or may, unjustly hinder our own, or our neighbor's, wealth, or outward estate.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Whatever does or may", "words": [["whatsoever", "whatever", "anything"]] },
+        { "idea": "Unjustly hinder", "words": [["unjustly"], ["hinder", "harm", "damage"]] },
+        { "idea": "Our own or our neighbour's wealth or estate", "words": [["own"], ["neighbor's", "neighbors", "others"], ["wealth"], ["outward estate", "possessions"]] }
+      ]
+    },
+    {
+      "id": 76,
+      "question": "Which is the ninth commandment?",
+      "answer": "The ninth commandment is, Thou shalt not bear false witness against thy neighbor.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Do not bear false witness against your neighbour", "words": [["not"], ["false witness", "false testimony", "lie"], ["neighbor"]] }
+      ]
+    },
+    {
+      "id": 77,
+      "question": "What is required in the ninth commandment?",
+      "answer": "The ninth commandment requireth the maintaining and promoting of truth between man and man, and of our own and our neighbor's good name, especially in witness bearing.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Maintaining and promoting truth", "words": [["maintaining", "keeping", "upholding"], ["promoting"], ["truth"]] },
+        { "idea": "Between man and man", "words": [["man and man", "people", "one another"]] },
+        { "idea": "And our own and our neighbour's good name", "words": [["own"], ["neighbor's", "neighbors", "others"], ["good name", "reputation"]] },
+        { "idea": "Especially in witness bearing", "words": [["especially"], ["witness bearing", "bearing witness", "testimony"]] }
+      ]
+    },
+    {
+      "id": 78,
+      "question": "What is forbidden in the ninth commandment?",
+      "answer": "The ninth commandment forbiddeth whatsoever is prejudicial to truth, or injurious to our own or our neighbor's good name.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Whatever is prejudicial to truth", "words": [["whatsoever", "whatever", "anything"], ["prejudicial", "harmful"], ["truth"]] },
+        { "idea": "Or injurious to our own or our neighbour's good name", "words": [["injurious", "harmful", "damaging"], ["neighbor's", "neighbors", "others"], ["good name", "reputation"]] }
+      ]
+    },
+    {
+      "id": 79,
+      "question": "Which is the tenth commandment?",
+      "answer": "The tenth commandment is, Thou shalt not covet thy neighbor's house, thou shalt not covet thy neighbor's wife, nor his man-servant, nor his maid-servant, nor his ox, nor his ass, nor anything that is thy neighbor's.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Do not covet your neighbour's house or wife", "words": [["not"], ["covet"], ["neighbor's", "neighbors"], ["house"], ["wife"]] },
+        { "idea": "Nor servants, ox, ass or anything that is theirs", "words": [["man-servant", "servant"], ["maid-servant", "servant"], ["ox"], ["ass", "donkey"], ["anything"]] }
+      ]
+    },
+    {
+      "id": 80,
+      "question": "What is required in the tenth commandment?",
+      "answer": "The tenth commandment requireth full contentment with our own condition, with a right and charitable frame of spirit toward our neighbor, and all that is his.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Full contentment with our own condition", "words": [["contentment", "content"], ["condition", "situation", "circumstances"]] },
+        { "idea": "A right and charitable frame of spirit", "words": [["right"], ["charitable", "loving", "generous"], ["spirit", "attitude"]] },
+        { "idea": "Toward our neighbour and all that is his", "words": [["neighbor", "others"], ["all that is his", "everything that is his", "what is his"]] }
+      ]
+    },
+    {
+      "id": 81,
+      "question": "What is forbidden in the tenth commandment?",
+      "answer": "The tenth commandment forbiddeth all discontentment with our own estate, envying or grieving at the good of our neighbor, and all inordinate motions and affections to anything that is his.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Discontentment with our own estate", "words": [["discontentment", "discontent"], ["estate"]] },
+        { "idea": "Envying or grieving at our neighbour's good", "words": [["envying", "envy"], ["grieving", "grief"], ["neighbor", "others"]] },
+        { "idea": "Inordinate motions and affections for what is his", "words": [["inordinate", "excessive"], ["motions", "desires"], ["affections", "feelings"], ["his"]] }
+      ]
+    },
+    {
+      "id": 82,
+      "question": "Is any man able perfectly to keep the commandments of God?",
+      "answer": "No mere man since the fall is able in this life perfectly to keep the commandments of God, but doth daily break them in thought, word, and deed.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "No mere man", "words": [["no", "not", "nobody", "no one", "cannot"], ["mere man", "mere human", "ordinary person"]] },
+        { "idea": "Since the fall can perfectly keep the commandments", "words": [["fall"], ["perfectly"], ["keep", "obey"], ["commandments"]] },
+        { "idea": "But breaks them daily", "words": [["daily", "every day"], ["break", "disobey"]] },
+        { "idea": "In thought, word and deed", "words": [["thought", "thoughts"], ["word", "words"], ["deed", "deeds", "actions"]] }
+      ]
+    },
+    {
+      "id": 83,
+      "question": "Are all transgressions of the law equally heinous?",
+      "answer": "Some sins in themselves, and by reason of several aggravations, are more heinous in the sight of God than others.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Some sins", "words": [["some"], ["sins"]] },
+        { "idea": "In themselves, and because of aggravations", "words": [["in themselves"], ["aggravations", "aggravating circumstances"]] },
+        { "idea": "Are more heinous in God's sight than others", "words": [["more heinous", "worse", "more serious"], ["God"], ["others"]] }
+      ]
+    },
+    {
+      "id": 84,
+      "question": "What doth every sin deserve?",
+      "answer": "Every sin deserveth God's wrath and curse, both in this life, and that which is to come.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Every sin", "words": [["every", "all"], ["sin"]] },
+        { "idea": "Deserves God's wrath and curse", "words": [["deserveth"], ["wrath"], ["curse"]] },
+        { "idea": "In this life and that to come", "words": [["this life"], ["to come", "next", "afterlife", "eternity"]] }
+      ]
+    },
+    {
+      "id": 85,
+      "question": "What doth God require of us, that we may escape his wrath and curse, due to us for sin?",
+      "answer": "To escape the wrath and curse of God, due to us for sin, God requireth of us faith in Jesus Christ, repentance unto life, with the diligent use of all the outward means whereby Christ communicateth to us the benefits of redemption.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Faith in Jesus Christ", "words": [["faith", "belief", "trust"], ["Jesus Christ", "Jesus", "Christ"]] },
+        { "idea": "Repentance unto life", "words": [["repentance", "repent"], ["life"]] },
+        { "idea": "Diligent use of the outward means", "words": [["diligent", "careful"], ["outward means", "means of grace"]] },
+        { "idea": "By which Christ gives us the benefits of redemption", "words": [["benefits", "blessings"], ["redemption"]] }
+      ]
+    },
+    {
+      "id": 86,
+      "question": "What is faith in Jesus Christ?",
+      "answer": "Faith in Jesus Christ is a saving grace, whereby we receive and rest upon him alone for salvation, as he is offered to us in the gospel.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A saving grace", "words": [["saving grace"]] },
+        { "idea": "We receive and rest upon him alone", "words": [["receive", "accept"], ["rest", "trust", "rely"], ["him alone", "him only", "Christ alone"]] },
+        { "idea": "For salvation", "words": [["salvation", "alone to be saved"]] },
+        { "idea": "As he is offered in the gospel", "words": [["offered"], ["gospel", "good news"]] }
+      ]
+    },
+    {
+      "id": 87,
+      "question": "What is repentance unto life?",
+      "answer": "Repentance unto life is a saving grace, whereby a sinner, out of a true sense of his sin, and apprehension of the mercy of God in Christ, doth, with grief and hatred of his sin, turn from it unto God, with full purpose of, and endeavor after, new obedience.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A saving grace", "words": [["saving grace"]] },
+        { "idea": "A true sense of sin", "words": [["true sense", "real sense", "true understanding"], ["sin"]] },
+        { "idea": "And an apprehension of God's mercy in Christ", "words": [["apprehension", "grasp", "understanding"], ["mercy"], ["Christ"]] },
+        { "idea": "With grief and hatred of sin", "words": [["grief", "sorrow"], ["hatred", "hate"]] },
+        { "idea": "Turning from it to God", "words": [["turn", "turns"], ["God"]] },
+        { "idea": "With full purpose of, and endeavour after, new obedience", "words": [["purpose", "intention"], ["endeavor", "striving", "effort"], ["new obedience"]] }
+      ]
+    },
+    {
+      "id": 88,
+      "question": "What are the outward and ordinary means whereby Christ communicateth to us the benefits of redemption?",
+      "answer": "The outward and ordinary means whereby Christ communicateth to us the benefits of redemption are, his ordinances, especially the Word, Sacraments, and prayer; all which are made effectual to the elect for salvation.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "His ordinances", "words": [["ordinances"]] },
+        { "idea": "Especially the Word, sacraments and prayer", "words": [["Word"], ["sacraments"], ["prayer"]] },
+        { "idea": "Made effectual to the elect for salvation", "words": [["effectual", "effective"], ["elect", "chosen"], ["salvation"]] }
+      ]
+    },
+    {
+      "id": 89,
+      "question": "How is the Word made effectual to salvation?",
+      "answer": "The Spirit of God maketh the reading, but especially the preaching, of the Word, an effectual means of convincing and converting sinners, and of building them up in holiness and comfort through faith unto salvation.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "The Spirit of God", "words": [["Spirit of God", "Holy Spirit", "God's Spirit", "Spirit"]] },
+        { "idea": "Makes reading and especially preaching of the Word effective", "words": [["reading"], ["preaching"], ["Word"], ["effectual", "effective"]] },
+        { "idea": "To convince and convert sinners", "words": [["convincing", "convicting"], ["converting"], ["sinners"]] },
+        { "idea": "And build them up in holiness and comfort", "words": [["building"], ["holiness"], ["comfort"]] },
+        { "idea": "Through faith to salvation", "words": [["faith"], ["salvation"]] }
+      ]
+    },
+    {
+      "id": 90,
+      "question": "How is the Word to be read and heard, that it may become effectual to salvation?",
+      "answer": "That the Word may become effectual to salvation, we must attend thereunto with diligence, preparation, and prayer; receive it with faith and love, lay it up in our hearts, and practice it in our lives.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Attend to it with diligence, preparation and prayer", "words": [["attend", "listen"], ["diligence"], ["preparation"], ["prayer"]] },
+        { "idea": "Receive it with faith and love", "words": [["receive", "accept"], ["faith"], ["love"]] },
+        { "idea": "Lay it up in our hearts", "words": [["lay it up", "store it", "treasure it", "keep it"], ["hearts", "heart"]] },
+        { "idea": "Practise it in our lives", "words": [["practice", "apply", "live"], ["lives", "life"]] }
+      ]
+    },
+    {
+      "id": 91,
+      "question": "How do the Sacraments become effectual means of salvation?",
+      "answer": "The Sacraments become effectual means of salvation, not from any virtue in them, or in him that doth administer them; but only by the blessing of Christ, and the working of his Spirit in them that by faith receive them.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Not from any virtue in them or in the minister", "words": [["not"], ["virtue", "power"], ["administer", "administers", "minister"]] },
+        { "idea": "But only by the blessing of Christ", "words": [["blessing"], ["Christ"]] },
+        { "idea": "And the working of his Spirit", "words": [["working"], ["Spirit"]] },
+        { "idea": "In those who receive them by faith", "words": [["faith"], ["receive"]] }
+      ]
+    },
+    {
+      "id": 92,
+      "question": "What is a Sacrament?",
+      "answer": "A Sacrament is a holy ordinance instituted by Christ; wherein, by sensible signs, Christ and the benefits of the new covenant are represented, sealed, and applied to believers.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A holy ordinance", "words": [["holy"], ["ordinance"]] },
+        { "idea": "Instituted by Christ", "words": [["instituted", "established", "appointed"], ["Christ"]] },
+        { "idea": "By sensible signs", "words": [["sensible signs", "visible signs", "physical signs"]] },
+        { "idea": "Christ and the benefits of the new covenant", "words": [["benefits", "blessings"], ["new covenant"]] },
+        { "idea": "Are represented, sealed and applied to believers", "words": [["represented"], ["sealed"], ["applied"], ["believers"]] }
+      ]
+    },
+    {
+      "id": 93,
+      "question": "Which are the Sacraments of the New Testament?",
+      "answer": "The Sacraments of the New Testament are Baptism, and the Lord's Supper.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Baptism", "words": [["Baptism"]] },
+        { "idea": "The Lord's Supper", "words": [["Lord's Supper", "communion"]] }
+      ]
+    },
+    {
+      "id": 94,
+      "question": "What is Baptism?",
+      "answer": "Baptism is a Sacrament, wherein the washing with water, in the name of the Father, and of the Son, and of the Holy Ghost, doth signify and seal our ingrafting into Christ, and partaking of the benefits of the covenant of grace, and our engagement to be the Lord's.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A sacrament", "words": [["sacrament"]] },
+        { "idea": "Washing with water", "words": [["washing"], ["water"]] },
+        { "idea": "In the name of the Father, Son and Holy Ghost", "words": [["Father"], ["Son"], ["Holy Ghost", "Spirit"]] },
+        { "idea": "Signifies and seals our ingrafting into Christ", "words": [["signify"], ["seal"], ["ingrafting", "union", "grafting"], ["Christ"]] },
+        { "idea": "And partaking of the benefits of the covenant of grace", "words": [["benefits", "blessings"], ["covenant of grace"]] },
+        { "idea": "And our engagement to be the Lord's", "words": [["engagement", "commitment", "promise"], ["Lord's"]] }
+      ]
+    },
+    {
+      "id": 95,
+      "question": "To whom is Baptism to be administered?",
+      "answer": "Baptism is not to be administered to any that are out of the visible Church, till they profess their faith in Christ, and obedience to him; but the infants of such as are members of the visible Church are to be baptized.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Not given to those outside the visible Church", "words": [["not"], ["out", "outside"], ["visible Church"]] },
+        { "idea": "Until they profess faith in Christ and obedience", "words": [["profess"], ["faith"], ["Christ"], ["obedience"]] },
+        { "idea": "But the infants of members are to be baptized", "words": [["infants", "babies", "children"], ["members"], ["baptized"]] }
+      ]
+    },
+    {
+      "id": 96,
+      "question": "What is the Lord's Supper?",
+      "answer": "The Lord's Supper is a Sacrament, wherein, by giving and receiving bread and wine, according to Christ's appointment, his death is showed forth; and the worthy receivers are, not after a corporal and carnal manner, but by faith, made partakers of his body and blood, with all his benefits, to their spiritual nourishment and growth in grace.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "A sacrament", "words": [["sacrament"]] },
+        { "idea": "Giving and receiving bread and wine", "words": [["giving"], ["receiving"], ["bread"], ["wine"]] },
+        { "idea": "According to Christ's appointment", "words": [["Christ's appointment", "appointed by Christ", "Christ appointed"]] },
+        { "idea": "His death is shown forth", "words": [["death"], ["showed", "proclaimed"]] },
+        { "idea": "Worthy receivers, not in a bodily way but by faith", "words": [["worthy"], ["receivers"], ["not"], ["corporal", "physical"], ["carnal", "fleshly"], ["faith"]] },
+        { "idea": "Partake of his body and blood with all his benefits", "words": [["body"], ["blood"], ["benefits", "blessings"]] },
+        { "idea": "For spiritual nourishment and growth in grace", "words": [["spiritual nourishment", "nourishment"], ["growth"], ["grace"]] }
+      ]
+    },
+    {
+      "id": 97,
+      "question": "What is required to the worthy receiving of the Lord's Supper?",
+      "answer": "It is required of them that would worthily partake of the Lord's Supper, that they examine themselves, of their knowledge to discern the Lord's body, of their faith to feed upon him, of their repentance, love, and new obedience; lest, coming unworthily, they eat and drink judgment to themselves.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Examine themselves", "words": [["examine"], ["themselves"]] },
+        { "idea": "Their knowledge to discern the Lord's body", "words": [["knowledge"], ["discern"], ["body"]] },
+        { "idea": "Their faith to feed upon him", "words": [["faith"], ["feed"]] },
+        { "idea": "Their repentance, love and new obedience", "words": [["repentance"], ["love"], ["new obedience"]] },
+        { "idea": "Lest coming unworthily they eat and drink judgment", "words": [["unworthily"], ["eat"], ["drink"], ["judgment"]] }
+      ]
+    },
+    {
+      "id": 98,
+      "question": "What is prayer?",
+      "answer": "Prayer is an offering up of our desires unto God, for things agreeable to his will, in the name of Christ, with confession of our sins, and thankful acknowledgment of his mercies.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Offering our desires to God", "words": [["offering"], ["desires"], ["God"]] },
+        { "idea": "For things agreeable to his will", "words": [["agreeable", "according"], ["will"]] },
+        { "idea": "In the name of Christ", "words": [["name of Christ", "Christ's name", "Jesus name"]] },
+        { "idea": "With confession of our sins", "words": [["confession", "confessing"], ["sins"]] },
+        { "idea": "And thankful acknowledgment of his mercies", "words": [["thankful", "thankfully"], ["acknowledgment", "acknowledging"], ["mercies", "mercy"]] }
+      ]
+    },
+    {
+      "id": 99,
+      "question": "What rule hath God given for our direction in prayer?",
+      "answer": "The whole Word of God is of use to direct us in prayer, but the special rule of direction is that form of prayer which Christ taught his disciples, commonly called, The Lord's Prayer.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "The whole Word of God is of use", "words": [["whole"], ["Word of God", "Bible", "God's word"]] },
+        { "idea": "The special rule of direction", "words": [["special"], ["rule", "guide"]] },
+        { "idea": "Is the form Christ taught his disciples", "words": [["Christ", "Jesus"], ["taught"], ["disciples"]] },
+        { "idea": "Called the Lord's Prayer", "words": [["Lord's Prayer", "Our Father"]] }
+      ]
+    },
+    {
+      "id": 100,
+      "question": "What doth the preface of the Lord's Prayer teach us?",
+      "answer": "The preface of the Lord's Prayer, which is, \"Our Father which art in heaven,\" teacheth us to draw near to God with all holy reverence and confidence, as children to a father, able and ready to help us; and that we should pray with and for others.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Draw near to God with reverence and confidence", "words": [["draw near", "come near", "approach"], ["God"], ["reverence"], ["confidence"]] },
+        { "idea": "As children to a father", "words": [["children"], ["father"]] },
+        { "idea": "Who is able and ready to help us", "words": [["able"], ["ready", "willing"], ["help"]] },
+        { "idea": "And pray with and for others", "words": [["pray"], ["others"]] }
+      ]
+    },
+    {
+      "id": 101,
+      "question": "What do we pray for in the first petition?",
+      "answer": "In the first petition, which is, \"Hallowed be thy name,\" we pray, that God would enable us, and others, to glorify him in all that whereby he maketh himself known, and that he would dispose all things to his own glory.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "That God would enable us and others", "words": [["enable", "help"], ["others"]] },
+        { "idea": "To glorify him in all by which he makes himself known", "words": [["glorify", "honour", "praise"], ["maketh himself known", "reveals himself"]] },
+        { "idea": "And dispose all things to his own glory", "words": [["dispose", "arrange", "order"], ["all things", "everything"], ["glory"]] }
+      ]
+    },
+    {
+      "id": 102,
+      "question": "What do we pray for in the second petition?",
+      "answer": "In the second petition, which is, \"Thy kingdom come,\" we pray, that Satan's kingdom may be destroyed; and that the kingdom of grace may be advanced, ourselves and others brought into it, and kept in it; and that the kingdom of glory may be hastened.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Satan's kingdom destroyed", "words": [["Satan's kingdom", "kingdom of Satan"], ["destroyed", "overthrown", "defeated"]] },
+        { "idea": "The kingdom of grace advanced", "words": [["kingdom of grace"], ["advanced", "advance", "spread", "grow"]] },
+        { "idea": "Ourselves and others brought into it and kept in it", "words": [["ourselves"], ["others"], ["brought"], ["kept"]] },
+        { "idea": "The kingdom of glory hastened", "words": [["kingdom of glory"], ["hastened", "hurried", "come soon", "come quickly"]] }
+      ]
+    },
+    {
+      "id": 103,
+      "question": "What do we pray for in the third petition?",
+      "answer": "In the third petition, which is, \"Thy will be done in earth as it is in heaven,\" we pray, that God, by his grace, would make us able and willing to know, obey, and submit to his will in all things, as the angels do in heaven.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "By his grace", "words": [["grace"]] },
+        { "idea": "Make us able and willing", "words": [["able"], ["willing"]] },
+        { "idea": "To know, obey and submit to his will", "words": [["know"], ["obey"], ["submit"], ["will"]] },
+        { "idea": "In all things", "words": [["all things", "everything"]] },
+        { "idea": "As the angels do in heaven", "words": [["angels"], ["heaven"]] }
+      ]
+    },
+    {
+      "id": 104,
+      "question": "What do we pray for in the fourth petition?",
+      "answer": "In the fourth petition, which is, \"Give us this day our daily bread,\" we pray, that of God's free gift we may receive a competent portion of the good things of this life, and enjoy his blessing with them.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Of God's free gift", "words": [["free gift", "gift"]] },
+        { "idea": "A competent portion of good things", "words": [["competent", "sufficient", "enough", "adequate"], ["portion", "share", "amount"], ["good things"]] },
+        { "idea": "Of this life", "words": [["this life"]] },
+        { "idea": "And enjoy his blessing with them", "words": [["enjoy"], ["blessing"]] }
+      ]
+    },
+    {
+      "id": 105,
+      "question": "What do we pray for in the fifth petition?",
+      "answer": "In the fifth petition, which is, \"And forgive us our debts, as we forgive our debtors,\" we pray, that God, for Christ's sake, would freely pardon all our sins; which we are the rather encouraged to ask, because by his grace we are enabled from the heart to forgive others.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "For Christ's sake", "words": [["Christ's sake", "sake of Christ", "because of Christ"]] },
+        { "idea": "God would freely pardon all our sins", "words": [["freely"], ["pardon", "forgive"], ["all"], ["sins"]] },
+        { "idea": "We are encouraged to ask", "words": [["encouraged"], ["ask"]] },
+        { "idea": "Because by his grace we forgive others from the heart", "words": [["grace"], ["heart"], ["forgive"], ["others"]] }
+      ]
+    },
+    {
+      "id": 106,
+      "question": "What do we pray for in the sixth petition?",
+      "answer": "In the sixth petition, which is, \"And lead us not into temptation, but deliver us from evil,\" we pray, that God would either keep us from being tempted to sin, or support and deliver us when we are tempted.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Keep us from being tempted to sin", "words": [["keep", "protect"], ["tempted", "temptation"], ["sin"]] },
+        { "idea": "Or support and deliver us when tempted", "words": [["support", "strengthen", "help"], ["deliver", "rescue"], ["tempted"]] }
+      ]
+    },
+    {
+      "id": 107,
+      "question": "What doth the conclusion of the Lord's Prayer teach us?",
+      "answer": "The conclusion of the Lord's Prayer, which is, \"For thine is the kingdom, and the power, and the glory, for ever. Amen,\" teacheth us to take our encouragement in prayer from God only, and in our prayers to praise him, ascribing kingdom, power, and glory to him; and in testimony of our desire and assurance to be heard, we say, Amen.",
+      "reviewed": false,
+      "ideas": [
+        { "idea": "Take our encouragement in prayer from God only", "words": [["encouragement"], ["God"], ["only", "alone"]] },
+        { "idea": "In our prayers to praise him", "words": [["praise"]] },
+        { "idea": "Ascribing kingdom, power and glory to him", "words": [["ascribing", "giving", "attributing"], ["kingdom"], ["power"], ["glory"]] },
+        { "idea": "As a testimony of our desire and assurance to be heard", "words": [["testimony", "witness", "sign"], ["desire"], ["assurance", "confidence"], ["heard"]] },
+        { "idea": "We say Amen", "words": [["Amen"]] }
+      ]
+    }
+  ]
+}

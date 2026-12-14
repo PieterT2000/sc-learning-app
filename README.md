@@ -21,7 +21,7 @@ The microphone works on `localhost` without HTTPS. A physical phone needs HTTPS;
 
 ### Keys
 
-**Groq (required).** Speech-to-text and the Easy/Medium feedback sentences both go through Groq. Get a free key at <https://console.groq.com/keys> (2,000 requests a day).
+**Groq (required).** Speech-to-text and some feedback sentences go through Groq. Get a free key at <https://console.groq.com/keys> (2,000 requests a day).
 
 ```
 GROQ_API_KEY=gsk_...
@@ -49,6 +49,7 @@ CI runs these on every pull request:
 ```bash
 npx tsc --noEmit
 npm run test:scoring
+npm run test:progress
 npm run build
 ```
 
@@ -72,17 +73,30 @@ The microphone only works over HTTPS. A phone visiting `http://192.168.x.x:3000`
 
 ### Grading
 
-You pick a mode on the Home screen. Grading is done by code in `lib/scoring.ts`, so the same answer always gets the same result.
+There's no difficulty to choose. Each answer gets the highest grade it reaches. Grading is done by code in `lib/scoring.ts`, so the same answer always gets the same result.
 
-- **Easy:** every key word (anything that isn't a small connecting word) must be there. Order and small words don't matter. You get a sentence or two on how your answer differed.
-- **Medium:** every key word must be there, in the answer's order. Small words still don't matter. Also written feedback.
-- **Hard:** word for word, after folding harmless spelling differences onto the answer ("for ever" and "forever", "Holy Spirit" and "Holy Ghost", "3" and "three", punctuation, capitals). You get a percentage and the missing or wrong words.
+| Grade | | What it takes |
+| --- | --- | --- |
+| **Gold** | "Word perfect" | every word of the answer, in order |
+| **Silver** | "Almost there" | the catechism's own key words, in order |
+| **Bronze** | "Getting there" | every key idea, in any order, with accepted substitutes ("the Bible" for "the Word of God") |
+| No grade | | a key idea is missing, or a "not" or "never" was added |
 
-All three show the green/red word-by-word comparison. For Easy and Medium, a small Groq language model (`/api/feedback`) turns the result into natural sentences. If that call fails, a fixed template is used. The grade never depends on the model.
+Gold is strict: "has" for "hath" or "Holy Spirit" for "Holy Ghost" is Silver. It ignores only punctuation, spelling (honour/honor), spacing (for ever/forever), digits, hesitations and a one-letter slip in a hard word.
+
+Every answer shows the green/red word-by-word comparison. Feedback is built from the grader's own result. Only for an answer with no grade does a small Groq language model (`/api/feedback`) phrase what to fix, with a fixed template if that call fails. The grade never depends on the model.
+
+**The grading dictionary** (`lib/gradingDictionary.json`) holds, for all 107 questions, the key ideas, the words each needs, and the substitutes Bronze accepts, plus shared lists of spellings, old word forms and hard-to-hear words. It is still being reviewed (each question has a `reviewed` flag). Edit it directly, then run `npm run test:scoring`, which checks that the catechism wording is in each answer, every substitute is accepted and no idea can be skipped. The hard words for a question are also sent to Whisper as vocabulary hints.
 
 ### Choosing questions
 
-The **Questions** card on Home opens a picker: the whole catechism, a block of ten, one of the seven standard themes, or a narrower topic. Sets are defined in `lib/questionSets.ts`. A session covers the whole set, starting at the first question you haven't mastered.
+The **Questions** card on Home opens a picker: the whole catechism, a block of ten, one of the seven standard themes, or a narrower topic. Sets are defined in `lib/questionSets.ts`. A session covers the whole set, starting at the first question without a grade (or, once all have one, the first below Gold).
+
+### Progress
+
+Each question keeps the best grade it has reached. A weaker attempt later doesn't take that away, but is marked with a dot. A bar with one segment per question shows progress on Home and during a session, and **All questions ›** opens a grid of all 107 by section, with each question's answer and history.
+
+A session ends with a summary: how many answers reached each grade, the answers weakest first (each opens to the word comparison), and a button to practise the ones with no grade.
 
 ### Spoken feedback
 
