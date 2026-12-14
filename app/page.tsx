@@ -3,7 +3,6 @@
 import { useState } from 'react';
 import { HomeScreen, type StudyMode } from '@/components/HomeScreen';
 import { HandsFreeMode } from '@/components/HandsFreeMode';
-import { ManualMode } from '@/components/ManualMode';
 import { ReviewMode } from '@/components/ReviewMode';
 import { SettingsScreen } from '@/components/SettingsScreen';
 import { QuestionSetPicker } from '@/components/QuestionSetPicker';
@@ -18,10 +17,7 @@ import { DEFAULT_LISTEN_WAIT, type ListenWait } from '@/lib/handsFreeConfig';
 import { idsForQuestionSet } from '@/lib/questionSets';
 import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from '@/lib/feedbackLevels';
 
-type View = 'home' | 'hands-free' | 'review' | 'manual' | 'settings' | 'picker';
-
-const devLinkClass =
-  'mt-6 block w-full cursor-pointer border-0 bg-transparent py-3 text-center text-xs text-[#aaa]';
+type View = 'home' | 'hands-free' | 'review' | 'settings' | 'picker';
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
@@ -78,21 +74,6 @@ export default function Home() {
           questions={sessionQuestions}
           onExit={() => setView('home')}
         />
-      )}
-
-      {view === 'manual' && <ManualMode />}
-
-      {/* Small dev-only link to the manual tap-to-record flow, useful for
-          isolating mic/Groq/diff issues from the hands-free VAD logic. */}
-      {view === 'home' && (
-        <button onClick={() => setView('manual')} className={devLinkClass}>
-          Manual mode (dev/testing)
-        </button>
-      )}
-      {view === 'manual' && (
-        <button onClick={() => setView('home')} className={devLinkClass}>
-          ← Back to Home
-        </button>
       )}
     </main>
   );

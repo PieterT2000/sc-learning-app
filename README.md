@@ -107,9 +107,6 @@ Use the `https://*.ngrok-free.app` URL on the phone.
 - **Speak & edit** — tap to speak, tap to stop, fix anything that was misheard in
   the text box, then check it. Pause as long as you like; nothing is scored or
   advanced until you say so.
-- **Manual** (dev) — tap to start/stop recording. Sanity-checks mic + Groq + diff on a
-  device before trusting hands-free. Has an Easy / Medium / Hard toggle to eyeball
-  all three graders on one question.
 - **Hands-Free** — reads the question aloud (Azure `en-GB` neural voice via
   `/api/tts`, browser `speechSynthesis` fallback), listens, and auto-detects when
   you've stopped talking to submit for scoring. How long a pause it allows is set
@@ -169,7 +166,7 @@ What the app says out loud after each attempt is set on the **Settings** screen
 
 ```
 app/
-  page.tsx                     — view switcher (Home / Settings / Picker / Hands-Free / Speak & edit / Manual)
+  page.tsx                     — view switcher (Home / Settings / Picker / Hands-Free / Speak & edit)
   layout.tsx                   — root layout; loads Noto Serif via next/font
   globals.css                  — @tailwind layers
   icon.png / apple-icon.png    — app icon / favicon (generated; see scripts/gen-icons.mjs)
@@ -180,7 +177,6 @@ components/
   HomeScreen.tsx               — mode, answer style and question-set choice, progress
   QuestionSetPicker.tsx        — full-screen menu for choosing the question set
   SettingsScreen.tsx           — waiting time and feedback level (reached via ⚙ from Home)
-  ManualMode.tsx               — tap-to-record flow + mode toggle (dev/testing)
   HandsFreeMode.tsx            — speak → listen → silence → score → read result aloud → loop
   ReviewMode.tsx               — Speak & edit: record → edit the text → check
   DiffResult.tsx               — mode-aware result display (score+diff, or prose+diff)
