@@ -6,7 +6,7 @@
  * until "Check answer", and nothing advances until you say so.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { scoreAnswer, progressPercent, type ScoreResult } from '@/lib/scoring';
+import { gradeAnswer, type Grade } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
 import type { FeedbackLevel } from '@/lib/feedbackLevels';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
@@ -15,11 +15,10 @@ import { speak, abortSpeech } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
-import { recordAnswer, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
-import type { StudyMode } from './HomeScreen';
-
-const MODE_LABELS: Record<StudyMode, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+import { QuestionBar } from './QuestionBar';
 
 type Phase = 'compose' | 'recording' | 'transcribing' | 'result';
 
@@ -30,22 +29,20 @@ const secondaryButton =
 const linkButton = 'mt-2 w-full cursor-pointer border-0 bg-transparent py-3 text-sm text-muted';
 
 export function ReviewMode({
-  mode,
   feedbackLevel,
   questions,
   onExit,
 }: {
-  mode: StudyMode;
   feedbackLevel: FeedbackLevel;
   questions: CatechismQuestion[];
-  onExit: () => void;
+  onExit: (answers: SessionAnswer[], completed: boolean) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>('compose');
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false); // show the text box even while it's empty
   const [submitted, setSubmitted] = useState('');
-  const [result, setResult] = useState<ScoreResult | null>(null);
+  const [result, setResult] = useState<Grade | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [micLevel, setMicLevel] = useState(0);
 
@@ -60,6 +57,7 @@ export function ReviewMode({
   const maxTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   const { acquire: acquireWakeLock } = useWakeLock();
+  const { record, addFeedback, answers, progress } = useSessionLog();
   const question = questions[index];
   const isLast = index >= questions.length - 1;
 
@@ -158,7 +156,11 @@ export function ReviewMode({
   const transcribe = async (blob: Blob, turn: number) => {
     setPhase('transcribing');
     try {
-      const text = (await transcribeAudio(blob, `answer.${extensionForMimeType(blob.type)}`)).trim();
+      const text = (await transcribeAudio(
+        blob,
+        `answer.${extensionForMimeType(blob.type)}`,
+        question.id
+      )).trim();
       if (turn !== turnRef.current) return;
       if (text) setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text));
       else setError('Didn’t catch anything — try again, or type it.');
@@ -179,12 +181,12 @@ export function ReviewMode({
     const speech = speechRef.current;
     const stale = () => turn !== turnRef.current || speech !== speechRef.current;
 
-    const scored = scoreAnswer(mode, question.answer, answer);
+    const scored = gradeAnswer(question, answer);
     setSubmitted(answer);
     setResult(scored);
     setError(null);
     setPhase('result');
-    recordAnswer(question.id, progressPercent(scored));
+    record(question, scored, answer);
 
     const utterances = await resultUtterances(
       scored,
@@ -192,8 +194,9 @@ export function ReviewMode({
       answer,
       feedbackLevel,
       (feedback) => {
+        addFeedback(question.id, feedback);
         if (turn !== turnRef.current) return;
-        setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur));
+        setResult((cur) => (cur ? { ...cur, feedback } : cur));
       }
     );
     for (const u of utterances) {
@@ -208,8 +211,10 @@ export function ReviewMode({
       return;
     }
     recordSessionComplete();
-    onExit();
+    onExit(answers(), true);
   };
+
+  const exit = () => onExit(answers(), false);
 
   const repeatQuestion = () => {
     hush();
@@ -220,7 +225,7 @@ export function ReviewMode({
     return (
       <div>
         <p className="mb-3 text-[15px] text-[#555]">No questions available for this session.</p>
-        <button onClick={onExit} className={linkButton}>
+        <button onClick={exit} className={linkButton}>
           ← Back to Home
         </button>
       </div>
@@ -235,7 +240,10 @@ export function ReviewMode({
         <span>
           Question {index + 1} of {questions.length}
         </span>
-        <span>{MODE_LABELS[mode]} Mode · Speak &amp; edit</span>
+        <span>Speak &amp; edit</span>
+      </div>
+      <div className="mb-4">
+        <QuestionBar ids={questions.map((q) => q.id)} progress={progress} currentId={question.id} />
       </div>
       <div className="mb-2 text-[13px] tracking-[1px] text-muted">QUESTION {question.id}</div>
       <h1 className="mb-6 text-xl font-semibold leading-normal text-ink">{question.question}</h1>
@@ -334,7 +342,7 @@ export function ReviewMode({
           </button>
         )}
         <button
-          onClick={onExit}
+          onClick={exit}
           className="flex-1 cursor-pointer rounded-xl border border-diff-bad bg-transparent px-3 py-3.5 text-sm font-semibold text-diff-bad"
         >
           Exit

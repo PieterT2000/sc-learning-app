@@ -1,23 +1,17 @@
 /**
- * Deterministic checks for the easy / medium / hard grading logic in
- * scoring.ts. No test framework in the prototype - run it directly:
+ * Deterministic checks for the grading logic (scoring.ts) and the grading
+ * dictionary. No test framework in the prototype - run it directly:
  *
  *   npm run test:scoring
  *
  * The hybrid LLM feedback layer (app/api/feedback) is deliberately not
  * exercised here; only the local, authoritative judgment is.
  */
-import { scoreAnswer, briefVerdict, type Mode, type ProseScore, type HardScore } from './scoring';
-import { MAX_LISTED_MISSING } from './scoringConfig';
+import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './scoring';
 import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
+import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
-
-const Q1 = 'Man’s chief end is to glorify God, and to enjoy him for ever.';
-const Q4 =
-  'God is a Spirit, infinite, eternal, and unchangeable, in his being, wisdom, power, holiness, justice, goodness, and truth.';
-const Q6 =
-  'There are three persons in the Godhead; the Father, the Son, and the Holy Ghost; and these three are one God, the same in substance, equal in power and glory.';
 
 let failures = 0;
 function check(name: string, cond: boolean, detail?: unknown) {
@@ -30,127 +24,92 @@ function check(name: string, cond: boolean, detail?: unknown) {
   }
 }
 
-function prose(mode: Extract<Mode, 'easy' | 'medium'>, ref: string, hyp: string): ProseScore {
-  return scoreAnswer(mode, ref, hyp) as ProseScore;
-}
-function hard(ref: string, hyp: string): HardScore {
-  return scoreAnswer('hard', ref, hyp) as HardScore;
+const grade = (id: number, said: string) => gradeAnswer({ id }, said);
+const is = (name: string, id: number, said: string, level: string) => {
+  const g = grade(id, said);
+  check(name, g.level === level, { level: g.level, missing: g.missingWords, negated: g.negated });
+};
+
+console.log('gold: every word');
+is('Q1 "forever", punctuation and apostrophes ignored', 1, 'Mans chief end is to glorify God and to enjoy him forever', 'gold');
+is('Q6 digits for numbers', 6, 'There are 3 persons in the Godhead, the Father, the Son, and the Holy Ghost, and these 3 are one God, the same in substance, equal in power and glory', 'gold');
+is('American spelling and joined words', 63, 'The fifth commandment is, Honour thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee', 'gold');
+is('"um" and a stutter are ignored', 1, "Um, man's chief end is is to glorify God, and to, er, enjoy him for ever", 'gold');
+is('a one-letter slip in a hard word is forgiven', 33, "Justification is an act of God's free grace, wherein he pardoneth all our sins, and accepteth us as righteous in his sight, only for the righteousness of Christ inputed to us, and received by faith alone", 'gold');
+check(
+  'every catechism answer, recited exactly, is Gold',
+  seed.every((q) => grade(q.id, q.answer).level === 'gold'),
+  seed.filter((q) => grade(q.id, q.answer).level !== 'gold').map((q) => q.id)
+);
+
+console.log('not word perfect: old forms and modern names');
+is('"has" for "hath" is Silver, not Gold', 7, 'The decrees of God are his eternal purpose according to the counsel of his will whereby for his own glory he has foreordained whatsoever comes to pass', 'silver');
+is('"Holy Spirit" for "Holy Ghost" is Silver, not Gold', 6, 'There are three persons in the Godhead, the Father, the Son, and the Holy Spirit, and these three are one God, the same in substance, equal in power and glory', 'silver');
+is('"you shall" for "thou shalt" is Silver', 73, 'The eighth commandment is, you shall not steal', 'silver');
+check('old words in the answer are hinted to speech-to-text', hardWordsFor(7).includes('hath') && hardWordsFor(6).includes('holy ghost'), [hardWordsFor(7), hardWordsFor(6)]);
+
+console.log('silver: the catechism’s own words, in order');
+is('Q2 with "the Word of God"', 2, 'The Word of God is our rule', 'silver');
+is('Q1 without restating the question', 1, 'To glorify God and enjoy him for ever', 'silver');
+is('Q45 just the commandment', 45, 'Thou shalt have no other gods before me', 'silver');
+
+console.log('bronze: every idea, any order or accepted words');
+is('Q2 "the Bible" for "the Word of God"', 2, 'The Bible is our rule', 'bronze');
+is('Q3 own words, out of order', 3, 'What duty God requires of man, and what man is to believe concerning God', 'bronze');
+is('Q1 substitutes and word endings', 1, 'Praising God and delighting in him always', 'bronze');
+is('Q14 "not obeying" is an accepted phrase, not a reversal', 14, "Sin is not obeying, or breaking, God's law", 'bronze');
+{
+  const g = grade(2, 'The Bible is our rule');
+  check('the substitute is reported', g.swaps.some((s) => s.expected === 'Word of God' && s.said === 'Bible'), g.swaps);
 }
 
-console.log('hard mode');
+console.log('no grade');
+is('Q3 missing one idea (our duty)', 3, 'The Scriptures teach what man is to believe concerning God', 'none');
+is('Q4 missing one attribute', 4, 'God is a Spirit, infinite, eternal, and unchangeable, in his being, wisdom, power, holiness, justice, and goodness', 'none');
+is('an added "not" turns the meaning round', 1, 'Man’s chief end is not to glorify God and enjoy him for ever', 'none');
+is('nothing said', 1, '', 'none');
 {
-  // "for ever" (answer key) vs "forever" (Whisper) must be a full match,
-  // as must dropped punctuation and casing.
-  const r = hard(Q1, 'Mans chief end is to glorify God and to enjoy him forever');
-  check('Q1 "forever" == "for ever", punctuation ignored -> 100 / exact', r.exact && r.scorePercent === 100, r);
-}
-{
-  const r = hard(Q1, 'Man’s chief end is to glorify God and enjoy him for ever');
-  check('Q1 dropped "to" -> not exact, < 100, names the missing word', !r.exact && r.scorePercent < 100 && r.breakdown.toLowerCase().includes('to'), r);
-}
-{
-  // digits -> number words, "Holy Spirit" -> "Holy Ghost"
-  const spoken =
-    'There are 3 persons in the Godhead, the Father, the Son, and the Holy Spirit, and these 3 are one God, the same in substance, equal in power and glory';
-  const r = hard(Q6, spoken);
-  check('Q6 "3"->"three" and "Holy Spirit"->"Holy Ghost" normalised -> exact', r.exact, r);
+  const g = grade(4, 'God is a Spirit');
+  check('a big miss is summarised, not listed', /key ideas/.test(g.feedback) && !g.feedback.includes('“truth”'), g.feedback);
 }
 
-console.log('easy mode');
+console.log('grading dictionary');
 {
-  // every key word, any order, small words missing -> pass
-  const shuffled = 'truth goodness justice holiness power wisdom being unchangeable eternal infinite Spirit God';
-  const r = prose('easy', Q4, shuffled);
-  check('Q4 all key words, reversed order -> pass, nothing missing', r.passed && r.missingKeyWords.length === 0, r);
-}
-{
-  const partial = 'God is a Spirit, infinite, eternal, in his being, wisdom, power';
-  const r = prose('easy', Q4, partial);
-  check(
-    'Q4 missing unchangeable/holiness/justice/goodness/truth -> fail, all five listed',
-    !r.passed &&
-      ['unchangeable', 'holiness', 'justice', 'goodness', 'truth'].every((w) =>
-        r.missingKeyWords.map((m) => m.toLowerCase()).includes(w)
-      ),
-    r
-  );
-}
-{
-  // small connecting words missing/wrong must never fail easy
-  const r = prose('easy', Q1, 'chief end Man’s glorify God enjoy him forever');
-  check('Q1 no function words at all -> still a pass in easy', r.passed, r);
-}
-{
-  // exact recitation -> credited as word perfect even in easy
-  const r = prose('easy', Q1, 'Mans chief end is to glorify God and to enjoy him forever');
-  check('Q1 recited exactly -> easy pass, wordPerfect, orderCorrect', r.passed && r.wordPerfect && r.orderCorrect, r);
-}
-{
-  // every key word in the answer's order, only a small word dropped
-  const r = prose('easy', Q1, 'Man’s chief end to glorify God and to enjoy him forever');
-  check('Q1 key words in order, "is" dropped -> easy pass, not wordPerfect, orderCorrect', r.passed && !r.wordPerfect && r.orderCorrect, r);
-}
+  const entries = dictionary.questions;
+  check('one entry per question, matching seed.json', entries.length === seed.length && entries.every((e, i) => e.id === seed[i].id && e.question === seed[i].question && e.answer === seed[i].answer));
 
-console.log('medium mode');
-{
-  const inOrder = 'God Spirit infinite eternal unchangeable being wisdom power holiness justice goodness truth';
-  const r = prose('medium', Q4, inOrder);
-  check('Q4 key words in answer order, function words dropped -> pass', r.passed && !r.outOfOrder, r);
-}
-{
-  const shuffled = 'truth goodness justice holiness power wisdom being unchangeable eternal infinite Spirit God';
-  const r = prose('medium', Q4, shuffled);
-  check('Q4 all key words but reversed -> fail, flagged out of order', !r.passed && r.outOfOrder && r.missingKeyWords.length === 0, r);
-}
-{
-  const r = prose('medium', Q1, 'Man’s chief end glorify God enjoy him forever');
-  check('Q1 key words in order, only small words missing -> pass', r.passed, r);
-}
-{
-  const r = prose('medium', Q1, 'Mans chief end is to glorify God and to enjoy him forever');
-  check('Q1 recited exactly -> medium pass, wordPerfect', r.passed && r.wordPerfect, r);
-}
-{
-  const r = prose('medium', Q4, 'truth goodness justice holiness power wisdom being unchangeable eternal infinite Spirit God');
-  check('Q4 all key words reversed -> medium: not wordPerfect, not orderCorrect', !r.wordPerfect && !r.orderCorrect, r);
-}
+  const ownWords = (e: (typeof entries)[number]) => e.ideas.flatMap((i) => i.words.map((w) => w[0]));
+  const bad = entries.filter((e) => !inOrder(ownWords(e), e.answer));
+  check('the catechism wording in each entry is in its answer, in order', bad.length === 0, bad.map((e) => e.id));
 
-console.log('missing-word cap');
-{
-  // Only the first few words of a long answer -> feedback must NOT quote them all
-  const r = prose('easy', Q4, 'God is a Spirit');
-  const quotedTail = r.feedback.includes('"truth"') || r.feedback.includes('"goodness"');
-  check(
-    `Q4 mostly missing (${r.missingKeyWords.length} > ${MAX_LISTED_MISSING}) -> feedback summarises, no long quoted list`,
-    r.missingKeyWords.length > MAX_LISTED_MISSING && !quotedTail && /key idea/i.test(r.feedback),
-    r.feedback
-  );
-}
-{
-  const r = hard(Q4, 'God is a Spirit');
-  check(
-    'Q4 hard, mostly missing -> breakdown gives a count, not every word',
-    /\d+ words/.test(r.breakdown) && !r.breakdown.includes('"truth"'),
-    r.breakdown
-  );
+  const unreachable: string[] = [];
+  const free: string[] = [];
+  for (const e of entries) {
+    const own = ownWords(e);
+    // Every accepted substitute must actually earn at least Bronze in place.
+    let at = 0;
+    for (const idea of e.ideas) {
+      for (const [word, ...others] of idea.words) {
+        for (const other of others) {
+          const said = own.map((w, i) => (i === at ? other : w)).join(', ');
+          if (LEVEL_RANK[grade(e.id, said).level] < LEVEL_RANK.bronze) unreachable.push(`Q${e.id} "${other}" for "${word}"`);
+        }
+        at++;
+      }
+    }
+    // Leaving any one idea out must lose the grade.
+    e.ideas.forEach((_, skip) => {
+      const said = e.ideas.filter((__, i) => i !== skip).flatMap((i) => i.words.map((w) => w[0])).join(', ');
+      if (e.ideas.length > 1 && grade(e.id, said).level !== 'none') free.push(`Q${e.id} "${e.ideas[skip].idea}"`);
+    });
+  }
+  check('every substitute in the dictionary is accepted', unreachable.length === 0, unreachable);
+  check('no idea can be left out and still pass', free.length === 0, free);
+  check('hard words are picked out per question', hardWordsFor(33).includes('imputed') && !hardWordsFor(1).includes('imputed'));
 }
 
 console.log('brief verdict');
-{
-  check('hard exact -> "Word perfect."', briefVerdict(hard(Q1, 'Mans chief end is to glorify God and to enjoy him forever')) === 'Word perfect.', null);
-}
-{
-  const v = briefVerdict(hard(Q4, 'God is a Spirit'));
-  check('hard big miss -> percent + "most of the answer was missing"', /percent/.test(v) && /most of the answer was missing/.test(v), v);
-}
-{
-  const v = briefVerdict(prose('easy', Q1, 'Mans chief end is to glorify God and to enjoy him forever'));
-  check('easy exact -> "Word perfect."', v === 'Word perfect.', v);
-}
-{
-  const v = briefVerdict(prose('easy', Q4, 'God is a Spirit'));
-  check('easy big miss -> "Not quite" + coverage, no quoted words', /^Not quite/.test(v) && !v.includes('"'), v);
-}
+check('names the grade', briefVerdict(grade(1, 'To glorify God and enjoy him for ever')).startsWith('Silver'));
 
 console.log('transcript cleanup');
 {

@@ -1,4 +1,4 @@
-import { briefVerdict, type ScoreResult } from './scoring';
+import { briefVerdict, type Grade } from './scoring';
 import { fetchFeedbackText } from './feedbackClient';
 import {
   feedbackLevelIsFull,
@@ -12,30 +12,30 @@ export interface Utterance {
 }
 
 /**
- * What to say out loud about a scored answer, at the chosen feedback level.
- * For full Easy/Medium feedback this waits for the LLM phrasing (which falls
- * back to the template) and hands it to `onFeedback` so the screen matches.
+ * What to say out loud about a graded answer, at the chosen feedback level.
+ * The grade comes first. Full feedback on an ungraded answer waits for the LLM
+ * phrasing (which falls back to the template) and hands it to `onFeedback` so
+ * the screen matches.
  */
 export async function resultUtterances(
-  scored: ScoreResult,
+  grade: Grade,
   correctAnswer: string,
   answerText: string,
   level: FeedbackLevel,
   onFeedback: (feedback: string) => void
 ): Promise<Utterance[]> {
-  const full = feedbackLevelIsFull(level);
   const utterances: Utterance[] = [];
 
-  if (scored.mode === 'hard') {
-    if (scored.exact) utterances.push({ text: 'Word perfect. One hundred percent.' });
-    else if (full) utterances.push({ text: `${scored.scorePercent} percent. ${scored.breakdown}` });
-    else utterances.push({ text: briefVerdict(scored) });
-  } else if (full) {
-    const feedback = await fetchFeedbackText(scored, correctAnswer, answerText);
-    onFeedback(feedback);
+  utterances.push({ text: briefVerdict(grade) });
+  if (feedbackLevelIsFull(level) && grade.level !== 'gold') {
+    let { feedback } = grade;
+    // For Bronze and Silver the template says exactly what the next grade needs.
+    // The LLM is only asked to explain a miss.
+    if (grade.level === 'none') {
+      feedback = await fetchFeedbackText(grade, correctAnswer, answerText);
+      onFeedback(feedback);
+    }
     utterances.push({ text: feedback });
-  } else {
-    utterances.push({ text: briefVerdict(scored) });
   }
 
   if (feedbackLevelReadsAnswer(level)) {

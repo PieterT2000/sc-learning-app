@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cleanTranscript } from '@/lib/transcriptCleanup';
+import { hardWordsFor } from '@/lib/scoring';
 
 // Using the Node.js runtime (not Edge) for this prototype: it has the most
 // reliable FormData/Blob handling across environments. Swap to `edge` later
@@ -40,7 +41,13 @@ export async function POST(req: NextRequest) {
     const forwardForm = new FormData();
     forwardForm.append('file', audio, filename);
     forwardForm.append('model', 'whisper-large-v3');
-    forwardForm.append('prompt', ARCHAIC_PROMPT);
+    // Lean Whisper towards the old or unusual words of this answer. Only
+    // those words, never the answer itself, or it would "hear" a right answer.
+    const hints = hardWordsFor(Number(incoming.get('questionId')));
+    forwardForm.append(
+      'prompt',
+      hints.length ? `${ARCHAIC_PROMPT} Vocabulary: ${hints.join(', ')}.` : ARCHAIC_PROMPT
+    );
     // verbose_json splits the text into segments, so silence hallucinations can be dropped.
     forwardForm.append('response_format', 'verbose_json');
     forwardForm.append('language', 'en');

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { scoreAnswer, progressPercent, type ScoreResult } from '@/lib/scoring';
+import { gradeAnswer, type Grade } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
 import { FEEDBACK_LEVELS, type FeedbackLevel } from '@/lib/feedbackLevels';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
@@ -15,21 +15,10 @@ import {
   type ListenWait,
 } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
-import { recordAnswer, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
-import type { StudyMode } from './HomeScreen';
-
-const MODE_LABELS: Record<StudyMode, string> = {
-  easy: 'Easy Mode',
-  medium: 'Medium Mode',
-  hard: 'Hard Mode',
-};
-
-const MODE_META: Record<StudyMode, { icon: string; blurb: string }> = {
-  easy: { icon: '📖', blurb: 'key ideas, any order' },
-  medium: { icon: '📚', blurb: 'key ideas, in order' },
-  hard: { icon: '⚔️', blurb: 'every word, exactly' },
-};
+import { QuestionBar } from './QuestionBar';
 
 // How many questions to spell out on the start-screen overview before
 // collapsing the rest into a "+ N more" line.
@@ -48,23 +37,21 @@ type Phase =
   | 'complete';
 
 export function HandsFreeMode({
-  mode,
   feedbackLevel,
   listenWait,
   questions,
   onExit,
 }: {
-  mode: StudyMode;
   feedbackLevel: FeedbackLevel;
   listenWait: ListenWait;
   questions: CatechismQuestion[];
-  onExit: (completed: boolean) => void;
+  onExit: (answers: SessionAnswer[], completed: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
   const [index, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState('');
-  const [result, setResult] = useState<ScoreResult | null>(null);
+  const [result, setResult] = useState<Grade | null>(null);
   const [micLevel, setMicLevel] = useState(0);
   const [typedAnswer, setTypedAnswer] = useState('');
   // Persistent (session-long) fallback notice, separate from the transient `error`.
@@ -83,7 +70,10 @@ export function HandsFreeMode({
 
   const { acquire: acquireWakeLock, release: releaseWakeLock } = useWakeLock();
 
+  const { record, addFeedback, answers, progress } = useSessionLog();
+
   const activeRef = useRef(false); // false once the session has been torn down
+  const completedRef = useRef(false); // every question in the set has been answered
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
@@ -132,21 +122,17 @@ export function HandsFreeMode({
     });
   }, []);
 
-  const endSession = useCallback(
-    (reason?: string, completed = false) => {
-      activeRef.current = false;
-      abortSpeech();
-      releaseWakeLock();
-      teardownAudio();
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      setPhase('off');
-      setMicLevel(0);
-      if (reason) setError(reason);
-      onExit(completed);
-    },
-    [teardownAudio, releaseWakeLock, onExit]
-  );
+  const endSession = useCallback(() => {
+    activeRef.current = false;
+    abortSpeech();
+    releaseWakeLock();
+    teardownAudio();
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setPhase('off');
+    setMicLevel(0);
+    onExit(answers(), completedRef.current);
+  }, [teardownAudio, releaseWakeLock, onExit, answers]);
 
   // Safety net if the user navigates away or switches modes mid-session.
   useEffect(() => {
@@ -278,13 +264,13 @@ export function HandsFreeMode({
   // Everything downstream of "we have a scored answer" - shared by the spoken
   // path (handleAnswer) and the typed fallback (submitTypedAnswer).
   const presentResult = useCallback(
-    async (scored: ScoreResult, answerText: string) => {
+    async (scored: Grade, answerText: string) => {
       const q = questions[currentIndexRef.current];
       setTranscript(answerText);
       setResult(scored);
       setPhase('result');
 
-      recordAnswer(q.id, progressPercent(scored));
+      record(q, scored, answerText);
 
       // Read the result aloud (hands-free is meant to work with the screen
       // off), following the chosen feedback level. Any of it can be cut short
@@ -296,8 +282,10 @@ export function HandsFreeMode({
         q.answer,
         answerText,
         feedbackLevel,
-        (feedback) =>
-          setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur))
+        (feedback) => {
+          addFeedback(q.id, feedback);
+          setResult((cur) => (cur ? { ...cur, feedback } : cur));
+        }
       );
       if (!activeRef.current) return;
 
@@ -318,8 +306,9 @@ export function HandsFreeMode({
       } else {
         setPhase('complete');
         recordSessionComplete();
+        completedRef.current = true;
         if (!wasSkipped) await speak("That's this session's questions done. Nicely done.");
-        endSession(undefined, true);
+        if (activeRef.current) endSession(); // Exit may already have done it
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
@@ -334,7 +323,7 @@ export function HandsFreeMode({
       const blob = new Blob(chunksRef.current, { type: mimeType });
       const ext = extensionForMimeType(mimeType);
 
-      const text = await transcribeAudio(blob, `answer.${ext}`);
+      const text = await transcribeAudio(blob, `answer.${ext}`, q.id);
       if (!activeRef.current) return;
 
       // Groq reached but returned nothing usable - treat as a miss.
@@ -344,7 +333,7 @@ export function HandsFreeMode({
       }
 
       noAnswerCountRef.current = 0;
-      await presentResult(scoreAnswer(mode, q.answer, text), text);
+      await presentResult(gradeAnswer(q, text), text);
     } catch (err) {
       console.error(err);
       if (!activeRef.current) return;
@@ -357,7 +346,7 @@ export function HandsFreeMode({
       setPhase('typing');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentResult, handleNoAnswer, questions, mode]);
+  }, [presentResult, handleNoAnswer, questions]);
 
   const startSession = useCallback(async () => {
     setError(null);
@@ -398,8 +387,8 @@ export function HandsFreeMode({
     const q = questions[currentIndexRef.current];
     setError(null);
     noAnswerCountRef.current = 0;
-    await presentResult(scoreAnswer(mode, q.answer, typed), typed);
-  }, [typedAnswer, questions, mode, presentResult]);
+    await presentResult(gradeAnswer(q, typed), typed);
+  }, [typedAnswer, questions, presentResult]);
 
   const retryRecording = useCallback(() => {
     if (!streamRef.current) return;
@@ -442,7 +431,7 @@ export function HandsFreeMode({
     return (
       <div>
         <p className={cls.status}>No questions available for this session.</p>
-        <button onClick={() => onExit(false)} className={cls.backLink}>
+        <button onClick={() => onExit([], false)} className={cls.backLink}>
           ← Back to Home
         </button>
       </div>
@@ -487,9 +476,9 @@ export function HandsFreeMode({
               </span>
             </div>
             <div className="mb-2.5 flex gap-3">
-              <span className={cls.overviewKey}>DIFFICULTY</span>
+              <span className={cls.overviewKey}>GRADING</span>
               <span className={cls.overviewVal}>
-                {MODE_META[mode].icon} {MODE_LABELS[mode]} — {MODE_META[mode].blurb}
+                Each answer earns Bronze, Silver or Gold, by how close you get.
               </span>
             </div>
             <div className="flex gap-3">
@@ -533,7 +522,7 @@ export function HandsFreeMode({
           <button onClick={startSession} className={cls.primaryButton}>
             Start Listening
           </button>
-          <button onClick={() => onExit(false)} className={cls.backLink}>
+          <button onClick={() => onExit([], false)} className={cls.backLink}>
             ← Back to Home
           </button>
         </div>
@@ -545,7 +534,14 @@ export function HandsFreeMode({
             <span>
               Question {index + 1} of {questions.length}
             </span>
-            <span>{MODE_LABELS[mode]}</span>
+            <span>Hands-free</span>
+          </div>
+          <div className="mb-4">
+            <QuestionBar
+              ids={questions.map((q) => q.id)}
+              progress={progress}
+              currentId={question.id}
+            />
           </div>
           <div className={cls.sectionLabel}>QUESTION {question.id}</div>
           <h1 className="mb-6 text-xl font-semibold leading-normal text-ink">{question.question}</h1>
@@ -627,7 +623,7 @@ export function HandsFreeMode({
                 Repeat Question
               </button>
             )}
-            <button onClick={() => endSession()} className={cls.exitButton}>
+            <button onClick={endSession} className={cls.exitButton}>
               Exit
             </button>
           </div>
