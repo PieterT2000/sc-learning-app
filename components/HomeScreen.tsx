@@ -4,12 +4,15 @@ import { useEffect, useState } from 'react';
 import {
   loadProgress,
   loadSettings,
-  getMasteredCount,
+  getStatusCounts,
   getTotalQuestions,
+  MODE_NAMES,
   saveSettings,
+  STATUS_LABELS,
   type AnswerStyle,
   type ProgressState,
 } from '@/lib/progressStore';
+import { STATUS_ORDER, STATUS_STYLE } from './statusStyles';
 import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from '@/lib/feedbackLevels';
 import { questionSetById, questionSetSize, ALL_SET_ID } from '@/lib/questionSets';
 
@@ -32,6 +35,7 @@ export function HomeScreen({
   onBeginSession,
   onOpenSettings,
   onOpenPicker,
+  onOpenProgress,
 }: {
   onBeginSession: (
     mode: StudyMode,
@@ -41,6 +45,7 @@ export function HomeScreen({
   ) => void;
   onOpenSettings: () => void;
   onOpenPicker: () => void;
+  onOpenProgress: (mode: StudyMode) => void;
 }) {
   const [mode, setMode] = useState<StudyMode>('easy');
   const [feedbackLevel, setFeedbackLevel] = useState<FeedbackLevel>(DEFAULT_FEEDBACK_LEVEL);
@@ -57,16 +62,23 @@ export function HomeScreen({
     setFeedbackLevel(s.feedbackLevel);
     setQuestionSetId(s.questionSetId);
     setAnswerStyle(s.answerStyle);
+    setMode(s.studyMode);
   }, []);
+
+  const chooseMode = (m: StudyMode) => {
+    setMode(m);
+    saveSettings({ studyMode: m });
+  };
 
   const chooseStyle = (style: AnswerStyle) => {
     setAnswerStyle(style);
     saveSettings({ answerStyle: style });
   };
 
-  const mastered = progress ? getMasteredCount(progress) : 0;
   const total = getTotalQuestions();
-  const progressPct = total > 0 ? Math.round((mastered / total) * 100) : 0;
+  const counts = progress
+    ? getStatusCounts(progress, mode)
+    : { new: total, learning: 0, familiar: 0, mastered: 0 };
 
   const chosenSet = questionSetById(questionSetId);
   const setSize = questionSetSize(questionSetId);
@@ -95,7 +107,7 @@ export function HomeScreen({
           return (
             <button
               key={m.id}
-              onClick={() => setMode(m.id)}
+              onClick={() => chooseMode(m.id)}
               className={`flex-1 cursor-pointer rounded-xl border-2 p-3 text-center ${
                 active ? 'border-accent bg-accent-soft' : 'border-line bg-white'
               }`}
@@ -143,15 +155,33 @@ export function HomeScreen({
       </button>
 
       <div className="mt-5">
-        <div className={sectionLabel}>PROGRESS</div>
-        <div className="h-2 overflow-hidden rounded bg-[#eee]">
-          <div
-            className="h-full rounded bg-accent transition-[width] duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
+        <div className="flex items-baseline justify-between">
+          <div className={sectionLabel}>PROGRESS · {MODE_NAMES[mode].toUpperCase()}</div>
+          <button
+            onClick={() => onOpenProgress(mode)}
+            className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-accent"
+          >
+            All questions ›
+          </button>
         </div>
-        <div className="mt-1 text-xs text-muted">
-          {mastered} of {total} mastered
+        <div className="flex h-2.5 overflow-hidden rounded bg-[#eee]">
+          {STATUS_ORDER.filter((st) => st !== 'new').map((st) =>
+            counts[st] > 0 ? (
+              <span
+                key={st}
+                className={`h-full ${STATUS_STYLE[st].bar} transition-[width] duration-300`}
+                style={{ width: `${(counts[st] / total) * 100}%` }}
+              />
+            ) : null
+          )}
+        </div>
+        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+          {STATUS_ORDER.map((st) => (
+            <span key={st} className="inline-flex items-center gap-1">
+              <span className={`inline-block h-2 w-2 rounded-full ${STATUS_STYLE[st].dot}`} />
+              {counts[st]} {STATUS_LABELS[st].toLowerCase()}
+            </span>
+          ))}
         </div>
       </div>
 

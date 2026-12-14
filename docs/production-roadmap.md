@@ -22,7 +22,8 @@ deployed, with a real fallback chain. What works end-to-end:
 | **Failure handling** | ✅ no-mic / Groq-down / repeated misses all fall back to type-the-answer (PR #8) |
 | Three grading modes | ⚠️ Easy / **Medium** / Hard — design wants Easy / **Learning** / Hard |
 | Word-level visual diff | ✅ `lib/wordDiff.ts` + chip UI matching the wireframe |
-| Streaks / mastery / badges | ⚠️ streak and badges hidden until built properly; mastery is a single 0–100 track, not per-mode |
+| Per-mode mastery, progress screen, session summary | ✅ "90%+ in 3 sessions", per mode, in `localStorage` |
+| Streaks / badges | ⚠️ hidden until built properly (streak is still recorded) |
 | Question selection | ✅ **bonus** — 46 named sets (number blocks + WSC themes/topics), not in the design |
 | Wireframe-aligned UI, Noto Serif, Tailwind | ✅ (PR #5) |
 | App icon / favicon | ✅ (PR #9) |
@@ -32,7 +33,6 @@ What the design doc calls for that **does not exist yet**:
 
 - **PWA** — not installable; no manifest, service worker, or offline shell (next up)
 - **Persistence, auth, cross-device sync** — no Supabase, no accounts (Phase 2)
-- **Per-mode mastery** — Easy vs Hard tracked independently, "90%+ in 3 sessions"
 - **"Why This Matters" reflections** — parked (decision 6)
 - **Learning mode** — whispered prompts on a stall (Phase 5)
 - **Groups + leaderboards** — the social layer (Phase 5)
@@ -140,7 +140,7 @@ honest about failure.
 - [ ] Supabase Auth: anonymous session, upgrade via magic link / Google
 - [ ] Row-level security on every user-scoped table
 - [ ] Refactor `progressStore.ts` into a storage interface: `localStorage` when logged out, write-through to Supabase when logged in, reconcile local → remote on sign-in
-- [ ] Per-mode mastery: Easy and Hard tracked independently; "90%+ in 3 sessions" (design §"Mastery Definition")
+- [x] Per-mode mastery: tracked independently; "90%+ in 3 sessions" (design §"Mastery Definition") — built early, `localStorage` only
 
 ### Phase 3 — Formation content (PARKED — revisit after Phase 2)
 

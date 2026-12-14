@@ -6,7 +6,7 @@
  * until "Check answer", and nothing advances until you say so.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { scoreAnswer, progressPercent, type ScoreResult } from '@/lib/scoring';
+import { scoreAnswer, type ScoreResult } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
 import type { FeedbackLevel } from '@/lib/feedbackLevels';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
@@ -15,7 +15,8 @@ import { speak, abortSpeech } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
-import { recordAnswer, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
 import type { StudyMode } from './HomeScreen';
 
@@ -38,7 +39,7 @@ export function ReviewMode({
   mode: StudyMode;
   feedbackLevel: FeedbackLevel;
   questions: CatechismQuestion[];
-  onExit: () => void;
+  onExit: (answers: SessionAnswer[], completed: boolean) => void;
 }) {
   const [index, setIndex] = useState(0);
   const [phase, setPhase] = useState<Phase>('compose');
@@ -60,6 +61,7 @@ export function ReviewMode({
   const maxTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   const { acquire: acquireWakeLock } = useWakeLock();
+  const { record, addFeedback, answers } = useSessionLog(mode);
   const question = questions[index];
   const isLast = index >= questions.length - 1;
 
@@ -184,7 +186,7 @@ export function ReviewMode({
     setResult(scored);
     setError(null);
     setPhase('result');
-    recordAnswer(question.id, progressPercent(scored));
+    record(question, scored, answer);
 
     const utterances = await resultUtterances(
       scored,
@@ -192,6 +194,7 @@ export function ReviewMode({
       answer,
       feedbackLevel,
       (feedback) => {
+        addFeedback(question.id, feedback);
         if (turn !== turnRef.current) return;
         setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur));
       }
@@ -208,8 +211,10 @@ export function ReviewMode({
       return;
     }
     recordSessionComplete();
-    onExit();
+    onExit(answers(), true);
   };
+
+  const exit = () => onExit(answers(), false);
 
   const repeatQuestion = () => {
     hush();
@@ -220,7 +225,7 @@ export function ReviewMode({
     return (
       <div>
         <p className="mb-3 text-[15px] text-[#555]">No questions available for this session.</p>
-        <button onClick={onExit} className={linkButton}>
+        <button onClick={exit} className={linkButton}>
           ← Back to Home
         </button>
       </div>
@@ -334,7 +339,7 @@ export function ReviewMode({
           </button>
         )}
         <button
-          onClick={onExit}
+          onClick={exit}
           className="flex-1 cursor-pointer rounded-xl border border-diff-bad bg-transparent px-3 py-3.5 text-sm font-semibold text-diff-bad"
         >
           Exit

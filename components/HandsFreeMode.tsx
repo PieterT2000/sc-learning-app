@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { scoreAnswer, progressPercent, type ScoreResult } from '@/lib/scoring';
+import { scoreAnswer, type ScoreResult } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
 import { FEEDBACK_LEVELS, type FeedbackLevel } from '@/lib/feedbackLevels';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
@@ -15,7 +15,8 @@ import {
   type ListenWait,
 } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
-import { recordAnswer, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
 import type { StudyMode } from './HomeScreen';
 
@@ -58,7 +59,7 @@ export function HandsFreeMode({
   feedbackLevel: FeedbackLevel;
   listenWait: ListenWait;
   questions: CatechismQuestion[];
-  onExit: (completed: boolean) => void;
+  onExit: (answers: SessionAnswer[], completed: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
   const [index, setIndex] = useState(0);
@@ -83,7 +84,10 @@ export function HandsFreeMode({
 
   const { acquire: acquireWakeLock, release: releaseWakeLock } = useWakeLock();
 
+  const { record, addFeedback, answers } = useSessionLog(mode);
+
   const activeRef = useRef(false); // false once the session has been torn down
+  const completedRef = useRef(false); // every question in the set has been answered
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
@@ -132,21 +136,17 @@ export function HandsFreeMode({
     });
   }, []);
 
-  const endSession = useCallback(
-    (reason?: string, completed = false) => {
-      activeRef.current = false;
-      abortSpeech();
-      releaseWakeLock();
-      teardownAudio();
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-      setPhase('off');
-      setMicLevel(0);
-      if (reason) setError(reason);
-      onExit(completed);
-    },
-    [teardownAudio, releaseWakeLock, onExit]
-  );
+  const endSession = useCallback(() => {
+    activeRef.current = false;
+    abortSpeech();
+    releaseWakeLock();
+    teardownAudio();
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+    setPhase('off');
+    setMicLevel(0);
+    onExit(answers(), completedRef.current);
+  }, [teardownAudio, releaseWakeLock, onExit, answers]);
 
   // Safety net if the user navigates away or switches modes mid-session.
   useEffect(() => {
@@ -284,7 +284,7 @@ export function HandsFreeMode({
       setResult(scored);
       setPhase('result');
 
-      recordAnswer(q.id, progressPercent(scored));
+      record(q, scored, answerText);
 
       // Read the result aloud (hands-free is meant to work with the screen
       // off), following the chosen feedback level. Any of it can be cut short
@@ -296,8 +296,10 @@ export function HandsFreeMode({
         q.answer,
         answerText,
         feedbackLevel,
-        (feedback) =>
-          setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur))
+        (feedback) => {
+          addFeedback(q.id, feedback);
+          setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur));
+        }
       );
       if (!activeRef.current) return;
 
@@ -318,8 +320,9 @@ export function HandsFreeMode({
       } else {
         setPhase('complete');
         recordSessionComplete();
+        completedRef.current = true;
         if (!wasSkipped) await speak("That's this session's questions done. Nicely done.");
-        endSession(undefined, true);
+        if (activeRef.current) endSession(); // Exit may already have done it
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
@@ -442,7 +445,7 @@ export function HandsFreeMode({
     return (
       <div>
         <p className={cls.status}>No questions available for this session.</p>
-        <button onClick={() => onExit(false)} className={cls.backLink}>
+        <button onClick={() => onExit([], false)} className={cls.backLink}>
           ← Back to Home
         </button>
       </div>
@@ -533,7 +536,7 @@ export function HandsFreeMode({
           <button onClick={startSession} className={cls.primaryButton}>
             Start Listening
           </button>
-          <button onClick={() => onExit(false)} className={cls.backLink}>
+          <button onClick={() => onExit([], false)} className={cls.backLink}>
             ← Back to Home
           </button>
         </div>
@@ -627,7 +630,7 @@ export function HandsFreeMode({
                 Repeat Question
               </button>
             )}
-            <button onClick={() => endSession()} className={cls.exitButton}>
+            <button onClick={endSession} className={cls.exitButton}>
               Exit
             </button>
           </div>

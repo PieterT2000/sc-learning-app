@@ -75,10 +75,11 @@ with the browser's built-in voice. With it, a smooth `en-GB` neural voice:
 **falls back to `speechSynthesis` on any error**, so a wrong key or an exhausted
 quota just reverts to the browser voice — it never breaks a session.
 
-### Running the grader checks
+### Running the checks
 
 ```bash
 npm run test:scoring
+npm run test:progress
 ```
 
 ## Testing on a physical phone
@@ -154,8 +155,21 @@ The **QUESTIONS** card on Home opens a picker (`components/QuestionSetPicker.tsx
 the whole catechism, a block of ten, one of the seven standard WSC themes, or a
 finer topic. Sets are contiguous id ranges in `lib/questionSets.ts`; the choice
 is remembered in `localStorage`. A session runs the **whole** chosen set —
-there's no fixed length — starting at the first not-yet-mastered question so you
-resume roughly where you left off.
+there's no fixed length — starting at the first question not yet mastered in the
+chosen mode, so you resume roughly where you left off.
+
+### Progress and session summary
+
+Each grading mode is tracked separately: a question is **mastered** in a mode
+after scoring 90%+ in **3 separate sessions** (design doc, "Mastery Definition").
+Until then it is *not tried*, *learning* or *familiar*. Home shows the split for
+the chosen mode; **All questions ›** opens a grid of all 107 by section, where
+each question shows its answer and history, and a section can be picked to
+practise. Progress from earlier builds is carried into Easy.
+
+A session ends on a **summary**: what to revisit (weakest first), each answer
+expandable to the word comparison, and a button to practise just the misses. It
+also appears after an early exit, if anything was answered.
 
 ### Feedback level
 
@@ -166,7 +180,7 @@ What the app says out loud after each attempt is set on the **Settings** screen
 
 ```
 app/
-  page.tsx                     — view switcher (Home / Settings / Picker / Hands-Free / Speak & edit)
+  page.tsx                     — view switcher (Home, the two session screens, summary, progress, settings, picker)
   layout.tsx                   — root layout; loads Noto Serif via next/font
   globals.css                  — @tailwind layers
   icon.png / apple-icon.png    — app icon / favicon (generated; see scripts/gen-icons.mjs)
@@ -180,10 +194,15 @@ components/
   HandsFreeMode.tsx            — speak → listen → silence → score → read result aloud → loop
   ReviewMode.tsx               — Speak & edit: record → edit the text → check
   DiffResult.tsx               — mode-aware result display (score+diff, or prose+diff)
+  SessionSummary.tsx           — end-of-session review
+  ProgressScreen.tsx           — per-mode mastery grid and question detail
+  statusStyles.ts              — colours for the four mastery states
 lib/
   scoring.ts                   — the Easy/Medium/Hard grader + brief verdict (deterministic)
   scoringConfig.ts             — function-word list, STT equivalence rules, list cap, LLM model
   scoring.selftest.ts          — `npm run test:scoring` checks for the grader
+  progress.selftest.ts         — `npm run test:progress` checks for mastery and migration
+  useSessionLog.ts             — collects a session's answers and records them
   feedbackLevels.ts            — the four spoken feedback levels
   questionSets.ts              — named question collections (number ranges + WSC themes)
   wordDiff.ts                  — word-level diff-match-patch wrapper (Hard mode)
@@ -210,8 +229,6 @@ tools/
 
 ## Known gaps
 
-- Progress is a single 0–100 mastery track, not the per-mode mastery the design
-  doc describes (Phase 2).
 - No persistence beyond `localStorage`; no accounts or cross-device sync (Phase 2).
 - No PWA / offline handling yet (Phase 1). Groq/mic failures fall back to typing.
 - `FUNCTION_WORDS` / `NORMALISE_RULES` in `lib/scoringConfig.ts` and the silence
@@ -219,7 +236,7 @@ tools/
   tuned against real recitations.
 - The design doc's "Learning" mode (whispered prompts on a stall) and the "Why
   This Matters" reflections are not built yet.
-- Streaks and badges are not shown. A finished session is still counted in
+- Streaks and badges are not shown. Streaks are still recorded in
   `localStorage`, ready for when they're built properly.
 
 ## The Groq speech test
