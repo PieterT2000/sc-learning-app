@@ -2,37 +2,12 @@
 
 **Live:** <https://sc-learning-app.vercel.app/>
 
-A voice-first web app for memorizing the **Westminster Shorter Catechism** (107
-Q&As, public domain, 1647). The app speaks a question aloud, you answer from
-memory, and you get back a **word-by-word colour-coded diff** of exactly what you
-got right and what you missed — a mirror, not a scorecard.
+A web app for memorising the **Westminster Shorter Catechism** by reciting it aloud. The app reads a question, you answer from memory, and it shows a word-by-word comparison of what you got right and what you missed. Hands-Free mode runs a whole session without touching the screen, so you can practise while walking, driving or doing chores.
 
-Existing catechism apps are digital flashcards: read a question, tap to reveal.
-But *catechesis* means "to teach by sounding down" — it was an oral tradition for
-1,500+ years before it was ever put on a card. This project brings that back:
-true hands-free recitation you can do while walking, doing dishes, or commuting.
-
-Three ideas no existing app combines:
-
-1. **Voice-first** — the app speaks the question (TTS), you speak the answer (STT).
-2. **Visual diff feedback** — word-level green/red diff, not pass/fail.
-3. **Formation over gamification** — the point is growing deeper into the
-   content, not a leaderboard.
-
-See [`docs/design.md`](docs/design.md) for the full design,
-[`docs/wireframe.html`](docs/wireframe.html) for the interactive wireframe of the
-Home → Listening → Diff flow, and [`docs/production-roadmap.md`](docs/production-roadmap.md)
-for the plan to take this to production.
-
-## Status
-
-Deployed to Vercel (link above); auto-deploys on merge to `main`. The core loop —
-record → transcribe → diff → score — works end-to-end on real phones, in three
-grading modes, with hands-free sessions, question selection, and a
-type-the-answer fallback when the mic or Groq is unavailable. Still to do:
-the **PWA shell** (installable / offline), and **Supabase persistence +
-anonymous-first auth** for cross-device sync. Tracked in
-[`docs/production-roadmap.md`](docs/production-roadmap.md).
+- [docs/scope.md](docs/scope.md): the aim, what's in v1, what comes after
+- [docs/roadmap.md](docs/roadmap.md): open work
+- [docs/ideas.md](docs/ideas.md): possible features not yet planned
+- [docs/deployment.md](docs/deployment.md): how the live site is deployed
 
 ## Quickstart
 
@@ -42,205 +17,89 @@ cp .env.example .env.local   # then add your keys (below)
 npm run dev                  # http://localhost:3000
 ```
 
-`getUserMedia` (microphone) works on `localhost` without HTTPS, so this runs out
-of the box. Testing on a physical phone needs a secure context — see
-[Testing on a phone](#testing-on-a-physical-phone).
+The microphone works on `localhost` without HTTPS. A physical phone needs HTTPS; see [Testing on a phone](#testing-on-a-phone).
 
 ### Keys
 
-**Groq (required for scoring)** — the STT and the Easy/Medium feedback phrasing
-both go through Groq. Get a free key at <https://console.groq.com/keys> (free
-tier: 2,000 requests/day).
+**Groq (required).** Speech-to-text and the Easy/Medium feedback sentences both go through Groq. Get a free key at <https://console.groq.com/keys> (2,000 requests a day).
 
 ```
 GROQ_API_KEY=gsk_...
 ```
 
-**Azure AI Speech (optional — nicer TTS voice)** — without it, the app speaks
-with the browser's built-in voice. With it, a smooth `en-GB` neural voice:
+**Azure AI Speech (optional).** Without it, the app reads aloud with the browser's built-in voice. With it, it uses an `en-GB` neural voice.
 
-1. In the [Azure portal](https://portal.azure.com), create a **Speech** resource
-   on the **F0 / free** tier (500,000 characters/month, no expiry).
-2. From **Keys and Endpoint**, copy a key and the region/location.
-3. Add to `.env.local`:
+1. In the [Azure portal](https://portal.azure.com), create a **Speech** resource on the **F0 / free** tier (500,000 characters a month).
+2. From **Keys and Endpoint**, copy a key and the region.
+3. Add them to `.env.local`:
 
    ```
    AZURE_SPEECH_KEY=<your key>
    AZURE_SPEECH_REGION=uksouth          # or AZURE_SPEECH_ENDPOINT=<the endpoint URL>
-   AZURE_SPEECH_VOICE=en-GB-OllieMultilingualNeural   # optional
-   AZURE_SPEECH_RATE_BOOST=25           # optional; % points added to the speaking rate
+   AZURE_SPEECH_VOICE=en-GB-SoniaNeural # optional
+   AZURE_SPEECH_RATE_BOOST=18           # optional; percentage points added to the speaking rate
    ```
 
-`/api/tts` renders speech server-side and returns MP3; `lib/tts.ts` plays it and
-**falls back to `speechSynthesis` on any error**, so a wrong key or an exhausted
-quota just reverts to the browser voice — it never breaks a session.
+If Azure fails for any reason (wrong key, quota used up), the app switches to the browser's voice and the session carries on.
 
-### Running the grader checks
+### Checks
+
+CI runs these on every pull request:
 
 ```bash
+npx tsc --noEmit
 npm run test:scoring
+npm run build
 ```
 
-## Testing on a physical phone
+## Testing on a phone
 
-**`getUserMedia` requires a secure context.** A phone hitting your laptop's IP
-over plain `http://192.168.x.x:3000` fails silently — no mic prompt at all on
-iOS Safari. Two options:
+The microphone only works over HTTPS. A phone visiting `http://192.168.x.x:3000` gets no mic prompt at all on iOS Safari. Either:
 
-**A — Next.js experimental HTTPS (self-signed cert):**
-```bash
-npm run dev:https
-```
-Visit `https://<your-laptop-ip>:3000` on the phone and tap through the cert
-warning ("Advanced" → "Proceed").
-
-**B — ngrok (if the cert prompt gives iOS trouble):**
-```bash
-npx ngrok http 3000
-```
-Use the `https://*.ngrok-free.app` URL on the phone.
+- run `npm run dev:https` and open `https://<your-laptop-ip>:3000` on the phone, accepting the certificate warning, or
+- run `npx ngrok http 3000` and use the `https://*.ngrok-free.app` URL.
 
 ## How it works
 
 ### Ways to answer
 
-- **Speak & edit** — tap to speak, tap to stop, fix anything that was misheard in
-  the text box, then check it. Pause as long as you like; nothing is scored or
-  advanced until you say so.
-- **Hands-Free** — reads the question aloud (Azure `en-GB` neural voice via
-  `/api/tts`, browser `speechSynthesis` fallback), listens, and auto-detects when
-  you've stopped talking to submit for scoring. How long a pause it allows is set
-  under **Settings → Waiting time**: 3, 10 (default) or 30 seconds, or wait
-  forever until you tap **I'm done**. Loops through the whole chosen
-  question set with no taps and no need to look at the screen. Holds a **screen
-  wake lock** so a slow recitation isn't cut off by the display sleeping; a
-  **Next question →** button skips the spoken feedback.
+- **Hands-Free** reads the question aloud, listens, and submits your answer when you stop talking. How long a pause it allows is set under **Settings → Waiting time**: 3, 10 (default) or 30 seconds, or no limit until you tap **I'm done**. It works through the whole chosen set of questions, keeps the screen on, and has a **Next question →** button to skip the spoken feedback.
+- **Speak & edit** lets you tap to speak, tap to stop, fix anything misheard in the text box, then check it. Nothing is graded until you say so.
 
-  **Fallbacks.** If the mic is denied, or `/api/transcribe` (Groq) is
-  unreachable, or two attempts in a row catch nothing, the session drops to a
-  **type-the-answer** box for that question (or the rest of the session) — the
-  question is still read aloud and the diff/scoring are identical. A hung
-  `speechSynthesis` can't stall the loop (there's a watchdog). We deliberately
-  do *not* auto-switch to the browser's `SpeechRecognition` for scoring — it's
-  poor on archaic vocabulary, which is the whole reason Groq was chosen.
+**When the mic or Groq isn't available.** If mic permission is denied, Groq can't be reached, or two attempts in a row catch nothing, the session switches to a type-the-answer box. The question is still read aloud, and grading is the same. The app does not fall back to the browser's speech recognition, because it gets archaic words wrong.
 
-  **Silence.** Whisper invents stock subtitle phrases in long pauses
-  ("Subtitles by the Amara.org community"); `lib/transcriptCleanup.ts` removes
-  them before scoring.
+**Silence.** Whisper sometimes invents phrases during long pauses ("Subtitles by the Amara.org community"). `lib/transcriptCleanup.ts` removes them before grading.
 
-### Three grading modes
+### Grading
 
-Picked on the Home screen; the grader (`lib/scoring.ts`) is fully deterministic
-in every mode — pass/fail and which key ideas are missing / extra / out of order.
+You pick a mode on the Home screen. Grading is done by code in `lib/scoring.ts`, so the same answer always gets the same result.
 
-- **Easy** — every *key* word (anything not a small connecting word) must be
-  present. Order and small words don't matter. No percentage — a sentence or two
-  explaining how your answer differed.
-- **Medium** — every key word must be present *and in the answer's order*. Small
-  words still don't matter. Also written feedback, no percentage.
-- **Hard** — exact word-for-word, after a light normalisation pass that folds
-  harmless Groq Whisper spelling choices onto the answer key ("for ever" ↔
-  "forever", "Holy Spirit" ↔ "Holy Ghost", "3" ↔ "three", punctuation, casing).
-  You get a percentage plus a one-line breakdown of the missing/incorrect words.
+- **Easy:** every key word (anything that isn't a small connecting word) must be there. Order and small words don't matter. You get a sentence or two on how your answer differed.
+- **Medium:** every key word must be there, in the answer's order. Small words still don't matter. Also written feedback.
+- **Hard:** word for word, after folding harmless spelling differences onto the answer ("for ever" and "forever", "Holy Spirit" and "Holy Ghost", "3" and "three", punctuation, capitals). You get a percentage and the missing or wrong words.
 
-All three show the green/red word-by-word comparison. The Easy/Medium explanation
-is **hybrid**: the deterministic result is handed to a small Groq LLM
-(`/api/feedback`) purely to phrase it naturally, with a templated fallback if
-that call fails or the key is unset — the grade never depends on the model.
+All three show the green/red word-by-word comparison. For Easy and Medium, a small Groq language model (`/api/feedback`) turns the result into natural sentences. If that call fails, a fixed template is used. The grade never depends on the model.
 
-### Choosing what a session covers
+### Choosing questions
 
-The **QUESTIONS** card on Home opens a picker (`components/QuestionSetPicker.tsx`):
-the whole catechism, a block of ten, one of the seven standard WSC themes, or a
-finer topic. Sets are contiguous id ranges in `lib/questionSets.ts`; the choice
-is remembered in `localStorage`. A session runs the **whole** chosen set —
-there's no fixed length — starting at the first not-yet-mastered question so you
-resume roughly where you left off.
+The **Questions** card on Home opens a picker: the whole catechism, a block of ten, one of the seven standard themes, or a narrower topic. Sets are defined in `lib/questionSets.ts`. A session covers the whole set, starting at the first question you haven't mastered.
 
-### Feedback level
+### Spoken feedback
 
-What the app says out loud after each attempt is set on the **Settings** screen
-(⚙ from Home) — Brief / Full / Say answer / Full + answer (`lib/feedbackLevels.ts`).
+What the app says after each answer is set under **Settings**: Brief, Full, Say answer, or Full + answer (`lib/feedbackLevels.ts`).
 
 ## Project layout
 
 ```
-app/
-  page.tsx                     — view switcher (Home / Settings / Picker / Hands-Free / Speak & edit)
-  layout.tsx                   — root layout; loads Noto Serif via next/font
-  globals.css                  — @tailwind layers
-  icon.png / apple-icon.png    — app icon / favicon (generated; see scripts/gen-icons.mjs)
-  api/transcribe/route.ts      — proxies audio to Groq Whisper large-v3
-  api/feedback/route.ts        — phrases the Easy/Medium result via a Groq LLM
-  api/tts/route.ts             — renders speech with Azure AI Speech (optional; en-GB neural voice)
-components/
-  HomeScreen.tsx               — mode, answer style and question-set choice, progress
-  QuestionSetPicker.tsx        — full-screen menu for choosing the question set
-  SettingsScreen.tsx           — waiting time and feedback level (reached via ⚙ from Home)
-  HandsFreeMode.tsx            — speak → listen → silence → score → read result aloud → loop
-  ReviewMode.tsx               — Speak & edit: record → edit the text → check
-  DiffResult.tsx               — mode-aware result display (score+diff, or prose+diff)
-lib/
-  scoring.ts                   — the Easy/Medium/Hard grader + brief verdict (deterministic)
-  scoringConfig.ts             — function-word list, STT equivalence rules, list cap, LLM model
-  scoring.selftest.ts          — `npm run test:scoring` checks for the grader
-  feedbackLevels.ts            — the four spoken feedback levels
-  questionSets.ts              — named question collections (number ranges + WSC themes)
-  wordDiff.ts                  — word-level diff-match-patch wrapper (Hard mode)
-  feedbackClient.ts            — calls /api/feedback, falls back to the template
-  audioFormat.ts               — cross-browser MediaRecorder mime-type detection
-  transcribeAudio.ts           — client for the /api/transcribe route
-  tts.ts                       — speaks text: Azure /api/tts first, browser speechSynthesis fallback
-  voiceActivity.ts             — Web Audio amplitude monitor (silence detection)
-  transcriptCleanup.ts         — drops Whisper's silence hallucinations
-  resultSpeech.ts              — what to say out loud about a scored answer
-  useWakeLock.ts               — keeps the screen on during a session
-  handsFreeConfig.ts           — waiting-time options and silence-detection thresholds
-  progressStore.ts             — localStorage progress + settings
-  seed.json                    — all 107 WSC questions (public domain, 1647)
-assets/brand/
-  icon-source.jpg              — full-res app icon; `node scripts/gen-icons.mjs` regenerates app/*.png
-docs/
-  design.md                    — full design: problem, premises, architecture, data model, modes
-  production-roadmap.md         — phased plan from here to a deployed v1
-  wireframe.html                — interactive wireframe of the three-screen core flow
-tools/
-  groq-speech-test/            — standalone Bun page that validated Groq Whisper on archaic English
+app/          pages, layout, icons
+app/api/      transcribe (Groq Whisper), feedback (Groq language model), tts (Azure Speech)
+components/   one component per screen; HandsFreeMode.tsx is the Hands-Free session loop
+lib/          grading, speech, silence detection, progress storage, question sets
+lib/seed.json all 107 questions and answers
+scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.jpg
+docs/         scope, roadmap, deployment, ideas
 ```
 
-## Known gaps
+## Licence and content
 
-- Progress is a single 0–100 mastery track, not the per-mode mastery the design
-  doc describes (Phase 2).
-- No persistence beyond `localStorage`; no accounts or cross-device sync (Phase 2).
-- No PWA / offline handling yet (Phase 1). Groq/mic failures fall back to typing.
-- `FUNCTION_WORDS` / `NORMALISE_RULES` in `lib/scoringConfig.ts` and the silence
-  thresholds in `lib/handsFreeConfig.ts` are hand-picked starting points, not
-  tuned against real recitations.
-- The design doc's "Learning" mode (whispered prompts on a stall) and the "Why
-  This Matters" reflections are not built yet.
-- Streaks and badges are not shown. A finished session is still counted in
-  `localStorage`, ready for when they're built properly.
-
-## The Groq speech test
-
-[`tools/groq-speech-test/`](tools/groq-speech-test/) is a single-page harness
-that predates the app. It records real recitations of WSC answers, sends them to
-Groq with and without the archaic-vocabulary prompt, and shows the transcript
-plus round-trip latency — the evidence behind the premise that Groq Whisper
-Large v3 is accurate enough on archaic English.
-
-```bash
-cd tools/groq-speech-test
-GROQ_API_KEY=gsk_... bun run server.js   # http://localhost:3847
-```
-
-Requires [Bun](https://bun.sh).
-
-## License / content
-
-The Westminster Shorter Catechism text (1647) is public domain. The 107 Q&As in
-[`lib/seed.json`](lib/seed.json) were parsed programmatically from
-[thewestminsterstandard.org](https://thewestminsterstandard.org/westminster-shorter-catechism/)
-rather than transcribed by hand, to minimize the risk of a wrong word in the
-answer key.
+The Westminster Shorter Catechism (1647) is public domain. The 107 questions and answers in [`lib/seed.json`](lib/seed.json) were parsed from [thewestminsterstandard.org](https://thewestminsterstandard.org/westminster-shorter-catechism/) by script rather than typed by hand, to reduce the risk of a wrong word in the answer key.
