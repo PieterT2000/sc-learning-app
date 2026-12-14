@@ -292,3 +292,14 @@ export function briefVerdict(result: ScoreResult): string {
   const ratio = result.keyWordsTotal ? result.keyWordsMatched / result.keyWordsTotal : 0;
   return `Not quite — ${coverageWord(ratio)}.`;
 }
+
+/**
+ * Progress is a single 0-100 track (see progressStore.ts). Hard records its
+ * score; in the prose modes a pass counts as 100 and a near-miss is held just
+ * below the mastery threshold so it never counts as mastered.
+ */
+export function progressPercent(result: ScoreResult): number {
+  if (result.mode === 'hard') return result.scorePercent;
+  if (result.passed) return 100;
+  return Math.min(89, Math.round((result.keyWordsMatched / Math.max(1, result.keyWordsTotal)) * 100));
+}

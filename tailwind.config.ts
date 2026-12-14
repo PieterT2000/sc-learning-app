@@ -22,7 +22,6 @@ const config: Config = {
           'bad-bg': '#fde8e6',
         },
         band: { good: '#44aa99', mid: '#b9770e', bad: '#c0392b' },
-        badge: { earned: '#d4a853', empty: '#e8dfd0' },
       },
       fontFamily: {
         // next/font (app/layout.tsx) exposes Noto Serif as this CSS variable.

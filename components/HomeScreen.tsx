@@ -6,7 +6,8 @@ import {
   loadSettings,
   getMasteredCount,
   getTotalQuestions,
-  getBadges,
+  saveSettings,
+  type AnswerStyle,
   type ProgressState,
 } from '@/lib/progressStore';
 import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from '@/lib/feedbackLevels';
@@ -20,6 +21,11 @@ const MODES: Array<{ id: StudyMode; icon: string; label: string; description: st
   { id: 'hard', icon: '⚔️', label: 'Hard', description: 'Every word' },
 ];
 
+const ANSWER_STYLES: Array<{ id: AnswerStyle; label: string; description: string }> = [
+  { id: 'hands-free', label: 'Hands-free', description: 'Listens, then checks by itself' },
+  { id: 'review', label: 'Speak & edit', description: 'Fix the text before checking' },
+];
+
 const sectionLabel = 'mb-1.5 text-xs font-semibold tracking-[1px] text-muted';
 
 export function HomeScreen({
@@ -27,7 +33,12 @@ export function HomeScreen({
   onOpenSettings,
   onOpenPicker,
 }: {
-  onBeginSession: (mode: StudyMode, feedbackLevel: FeedbackLevel, questionSetId: string) => void;
+  onBeginSession: (
+    mode: StudyMode,
+    feedbackLevel: FeedbackLevel,
+    questionSetId: string,
+    answerStyle: AnswerStyle
+  ) => void;
   onOpenSettings: () => void;
   onOpenPicker: () => void;
 }) {
@@ -35,6 +46,7 @@ export function HomeScreen({
   const [feedbackLevel, setFeedbackLevel] = useState<FeedbackLevel>(DEFAULT_FEEDBACK_LEVEL);
   const [questionSetId, setQuestionSetId] = useState<string>(ALL_SET_ID);
   const [progress, setProgress] = useState<ProgressState | null>(null);
+  const [answerStyle, setAnswerStyle] = useState<AnswerStyle>('hands-free');
 
   // Read from localStorage only on the client, after mount, to avoid an
   // SSR/client markup mismatch (Next.js prerenders this page; localStorage
@@ -44,13 +56,17 @@ export function HomeScreen({
     const s = loadSettings();
     setFeedbackLevel(s.feedbackLevel);
     setQuestionSetId(s.questionSetId);
+    setAnswerStyle(s.answerStyle);
   }, []);
+
+  const chooseStyle = (style: AnswerStyle) => {
+    setAnswerStyle(style);
+    saveSettings({ answerStyle: style });
+  };
 
   const mastered = progress ? getMasteredCount(progress) : 0;
   const total = getTotalQuestions();
   const progressPct = total > 0 ? Math.round((mastered / total) * 100) : 0;
-  const badges = progress ? getBadges(progress) : [];
-  const nextBadge = badges.find((b) => !b.earned);
 
   const chosenSet = questionSetById(questionSetId);
   const setSize = questionSetSize(questionSetId);
@@ -92,6 +108,23 @@ export function HomeScreen({
         })}
       </div>
 
+      <div className={sectionLabel}>HOW YOU ANSWER</div>
+      <div className="mb-4 mt-2 flex gap-2">
+        {ANSWER_STYLES.map((a) => (
+          <button
+            key={a.id}
+            onClick={() => chooseStyle(a.id)}
+            aria-pressed={a.id === answerStyle}
+            className={`flex-1 cursor-pointer rounded-xl border-2 p-3 text-center ${
+              a.id === answerStyle ? 'border-accent bg-accent-soft' : 'border-line bg-white'
+            }`}
+          >
+            <div className="text-sm font-semibold">{a.label}</div>
+            <div className="mt-1 text-[11px] text-muted">{a.description}</div>
+          </button>
+        ))}
+      </div>
+
       <div className={sectionLabel}>QUESTIONS</div>
       <button
         onClick={onOpenPicker}
@@ -109,31 +142,6 @@ export function HomeScreen({
         )}
       </button>
 
-      <div className="my-4 flex items-center gap-3 rounded-xl bg-card p-4">
-        <div className="text-[28px] font-bold text-accent">{progress?.streak ?? 0}</div>
-        <div>
-          <div className="text-[13px] font-semibold text-[#333]">Day streak</div>
-          <div className="text-[13px] text-[#666]">
-            {nextBadge ? `Keep going for the ${nextBadge.emoji} badge` : 'All badges earned!'}
-          </div>
-        </div>
-      </div>
-
-      <div className={sectionLabel}>BADGES</div>
-      <div className="flex gap-2">
-        {badges.map((b) => (
-          <div
-            key={b.label}
-            title={b.label}
-            className={`flex h-8 w-8 items-center justify-center rounded-full text-sm ${
-              b.earned ? 'bg-badge-earned' : 'bg-badge-empty'
-            }`}
-          >
-            {b.emoji}
-          </div>
-        ))}
-      </div>
-
       <div className="mt-5">
         <div className={sectionLabel}>PROGRESS</div>
         <div className="h-2 overflow-hidden rounded bg-[#eee]">
@@ -148,7 +156,7 @@ export function HomeScreen({
       </div>
 
       <button
-        onClick={() => onBeginSession(mode, feedbackLevel, questionSetId)}
+        onClick={() => onBeginSession(mode, feedbackLevel, questionSetId, answerStyle)}
         className="mt-8 w-full cursor-pointer rounded-2xl border-0 bg-accent py-[18px] text-[17px] font-semibold tracking-[0.3px] text-white"
       >
         Begin Session

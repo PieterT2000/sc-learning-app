@@ -17,7 +17,7 @@ Three ideas no existing app combines:
 1. **Voice-first** — the app speaks the question (TTS), you speak the answer (STT).
 2. **Visual diff feedback** — word-level green/red diff, not pass/fail.
 3. **Formation over gamification** — the point is growing deeper into the
-   content, not a leaderboard. Streaks and badges exist but are secondary.
+   content, not a leaderboard.
 
 See [`docs/design.md`](docs/design.md) for the full design,
 [`docs/wireframe.html`](docs/wireframe.html) for the interactive wireframe of the
@@ -102,14 +102,16 @@ Use the `https://*.ngrok-free.app` URL on the phone.
 
 ## How it works
 
-### Two input modes
+### Ways to answer
 
-- **Manual** — tap to start/stop recording. Sanity-checks mic + Groq + diff on a
-  device before trusting hands-free. Has an Easy / Medium / Hard toggle to eyeball
-  all three graders on one question.
+- **Speak & edit** — tap to speak, tap to stop, fix anything that was misheard in
+  the text box, then check it. Pause as long as you like; nothing is scored or
+  advanced until you say so.
 - **Hands-Free** — reads the question aloud (Azure `en-GB` neural voice via
   `/api/tts`, browser `speechSynthesis` fallback), listens, and auto-detects when
-  you've stopped talking to submit for scoring. Loops through the whole chosen
+  you've stopped talking to submit for scoring. How long a pause it allows is set
+  under **Settings → Waiting time**: 3, 10 (default) or 30 seconds, or wait
+  forever until you tap **I'm done**. Loops through the whole chosen
   question set with no taps and no need to look at the screen. Holds a **screen
   wake lock** so a slow recitation isn't cut off by the display sleeping; a
   **Next question →** button skips the spoken feedback.
@@ -121,6 +123,10 @@ Use the `https://*.ngrok-free.app` URL on the phone.
   `speechSynthesis` can't stall the loop (there's a watchdog). We deliberately
   do *not* auto-switch to the browser's `SpeechRecognition` for scoring — it's
   poor on archaic vocabulary, which is the whole reason Groq was chosen.
+
+  **Silence.** Whisper invents stock subtitle phrases in long pauses
+  ("Subtitles by the Amara.org community"); `lib/transcriptCleanup.ts` removes
+  them before scoring.
 
 ### Three grading modes
 
@@ -160,7 +166,7 @@ What the app says out loud after each attempt is set on the **Settings** screen
 
 ```
 app/
-  page.tsx                     — view switcher (Home / Settings / Picker / Hands-Free / Manual)
+  page.tsx                     — view switcher (Home / Settings / Picker / Hands-Free / Speak & edit)
   layout.tsx                   — root layout; loads Noto Serif via next/font
   globals.css                  — @tailwind layers
   icon.png / apple-icon.png    — app icon / favicon (generated; see scripts/gen-icons.mjs)
@@ -168,17 +174,17 @@ app/
   api/feedback/route.ts        — phrases the Easy/Medium result via a Groq LLM
   api/tts/route.ts             — renders speech with Azure AI Speech (optional; en-GB neural voice)
 components/
-  HomeScreen.tsx               — mode + question-set choice, streak, badges, progress
+  HomeScreen.tsx               — mode, answer style and question-set choice, progress
   QuestionSetPicker.tsx        — full-screen menu for choosing the question set
-  SettingsScreen.tsx           — feedback-level selector (reached via ⚙ from Home)
-  ManualMode.tsx               — tap-to-record flow + mode toggle (dev/testing)
+  SettingsScreen.tsx           — waiting time and feedback level (reached via ⚙ from Home)
   HandsFreeMode.tsx            — speak → listen → silence → score → read result aloud → loop
+  ReviewMode.tsx               — Speak & edit: record → edit the text → check
   DiffResult.tsx               — mode-aware result display (score+diff, or prose+diff)
 lib/
   scoring.ts                   — the Easy/Medium/Hard grader + brief verdict (deterministic)
   scoringConfig.ts             — function-word list, STT equivalence rules, list cap, LLM model
   scoring.selftest.ts          — `npm run test:scoring` checks for the grader
-  feedbackLevels.ts            — the four hands-free feedback levels
+  feedbackLevels.ts            — the four spoken feedback levels
   questionSets.ts              — named question collections (number ranges + WSC themes)
   wordDiff.ts                  — word-level diff-match-patch wrapper (Hard mode)
   feedbackClient.ts            — calls /api/feedback, falls back to the template
@@ -186,12 +192,12 @@ lib/
   transcribeAudio.ts           — client for the /api/transcribe route
   tts.ts                       — speaks text: Azure /api/tts first, browser speechSynthesis fallback
   voiceActivity.ts             — Web Audio amplitude monitor (silence detection)
-  liveCaption.ts               — on-device live captions (SpeechRecognition), display-only
-  handsFreeConfig.ts           — tunable silence-detection thresholds
-  progressStore.ts             — localStorage streak/mastery/badges + session batching
+  transcriptCleanup.ts         — drops Whisper's silence hallucinations
+  resultSpeech.ts              — what to say out loud about a scored answer
+  useWakeLock.ts               — keeps the screen on during a session
+  handsFreeConfig.ts           — waiting-time options and silence-detection thresholds
+  progressStore.ts             — localStorage progress + settings
   seed.json                    — all 107 WSC questions (public domain, 1647)
-types/
-  speech.d.ts                  — ambient types for the non-standard SpeechRecognition API
 assets/brand/
   icon-source.jpg              — full-res app icon; `node scripts/gen-icons.mjs` regenerates app/*.png
 docs/
@@ -213,7 +219,8 @@ tools/
   tuned against real recitations.
 - The design doc's "Learning" mode (whispered prompts on a stall) and the "Why
   This Matters" reflections are not built yet.
-- Badge thresholds in `lib/progressStore.ts` are placeholder numbers.
+- Streaks and badges are not shown. A finished session is still counted in
+  `localStorage`, ready for when they're built properly.
 
 ## The Groq speech test
 

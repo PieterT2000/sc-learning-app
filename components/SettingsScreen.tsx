@@ -3,14 +3,24 @@
 import { useEffect, useState } from 'react';
 import { loadSettings, saveSettings } from '@/lib/progressStore';
 import { FEEDBACK_LEVELS, DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from '@/lib/feedbackLevels';
+import { LISTEN_WAITS, DEFAULT_LISTEN_WAIT, type ListenWait } from '@/lib/handsFreeConfig';
 
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [feedbackLevel, setFeedbackLevel] = useState<FeedbackLevel>(DEFAULT_FEEDBACK_LEVEL);
 
+  const [listenWait, setListenWait] = useState<ListenWait>(DEFAULT_LISTEN_WAIT);
+
   // localStorage is client-only; read after mount to avoid an SSR mismatch.
   useEffect(() => {
-    setFeedbackLevel(loadSettings().feedbackLevel);
+    const s = loadSettings();
+    setFeedbackLevel(s.feedbackLevel);
+    setListenWait(s.listenWait);
   }, []);
+
+  const chooseWait = (wait: ListenWait) => {
+    setListenWait(wait);
+    saveSettings({ listenWait: wait });
+  };
 
   const choose = (level: FeedbackLevel) => {
     setFeedbackLevel(level);
@@ -29,9 +39,31 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         <span>Settings</span>
       </div>
 
+      <div className="mb-1.5 text-xl font-semibold text-ink">Waiting time</div>
+      <p className="mb-4 text-[13px] leading-normal text-muted">
+        Hands-free mode only: how long you can be quiet before it stops listening and
+        checks your answer. You can always tap &ldquo;I&rsquo;m done&rdquo; sooner.
+      </p>
+
+      <div className="mb-8 flex flex-col gap-2">
+        {LISTEN_WAITS.map((w) => (
+          <button
+            key={w.id}
+            onClick={() => chooseWait(w.id)}
+            aria-pressed={w.id === listenWait}
+            className={`flex cursor-pointer flex-col gap-[3px] rounded-xl border-2 px-3.5 py-3 text-left ${
+              w.id === listenWait ? 'border-accent bg-accent-soft' : 'border-line bg-white'
+            }`}
+          >
+            <span className="text-sm font-semibold text-ink">{w.label}</span>
+            <span className="text-xs text-muted">{w.blurb}</span>
+          </button>
+        ))}
+      </div>
+
       <div className="mb-1.5 text-xl font-semibold text-ink">Feedback</div>
       <p className="mb-4 text-[13px] leading-normal text-muted">
-        How much the app says out loud after each attempt in hands-free mode. The
+        How much the app says out loud after each attempt. The
         on-screen result &mdash; verdict and green/red word comparison &mdash; is always
         shown regardless.
       </p>
@@ -54,8 +86,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         })}
       </div>
       <p className="mt-3 text-xs leading-normal text-[#aaa]">
-        In hands-free mode, say &ldquo;next question&rdquo; while feedback is playing to
-        skip the rest.
+        Tap &ldquo;Next question&rdquo; while feedback is playing to skip the rest.
       </p>
 
       <button

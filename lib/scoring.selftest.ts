@@ -9,6 +9,9 @@
  */
 import { scoreAnswer, briefVerdict, type Mode, type ProseScore, type HardScore } from './scoring';
 import { MAX_LISTED_MISSING } from './scoringConfig';
+import { cleanTranscript } from './transcriptCleanup';
+import { listenTimings } from './handsFreeConfig';
+import seed from './seed.json';
 
 const Q1 = 'Man’s chief end is to glorify God, and to enjoy him for ever.';
 const Q4 =
@@ -147,6 +150,23 @@ console.log('brief verdict');
 {
   const v = briefVerdict(prose('easy', Q4, 'God is a Spirit'));
   check('easy big miss -> "Not quite" + coverage, no quoted words', /^Not quite/.test(v) && !v.includes('"'), v);
+}
+
+console.log('transcript cleanup');
+{
+  const seg = (...t: string[]) => cleanTranscript({ segments: t.map((text) => ({ text })) });
+  const v = seg(' The word of God.', ' Subtitles by the Amara.org community', ' Thank you.');
+  check('silence hallucinations after real speech are dropped', v === 'The word of God.', v);
+  const s = cleanTranscript({ text: 'Subtitles by the Amara.org community' });
+  check('silence only -> empty transcript', s === '', s);
+  const lost = seed.filter((q) => q.answer.split(/(?<=[.;:,])\s+/).some((part) => seg(part) === ''));
+  check('no part of any catechism answer is ever dropped', lost.length === 0, lost.map((q) => q.id));
+}
+console.log('listening wait');
+{
+  check('forever never stops on silence', listenTimings('forever').trailingSilenceMs === null && listenTimings('forever').noSpeechMs === null);
+  check('3s wait still allows 10s to start answering', listenTimings('3').trailingSilenceMs === 3000 && listenTimings('3').noSpeechMs === 10000);
+  check('30s wait applies before the first word too', listenTimings('30').noSpeechMs === 30000);
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);
