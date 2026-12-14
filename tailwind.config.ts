@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Design tokens from docs/wireframe.html — steel-blue accent, warm cards, the
+ * Design tokens — steel-blue accent, warm cards, the
  * diff + score-band palette. Components use these semantic names, not raw hex.
  */
 const config: Config = {

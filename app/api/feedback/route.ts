@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { FEEDBACK_MODEL, MAX_LISTED_MISSING } from '@/lib/scoringConfig';
 
 // Node runtime to match /api/transcribe - same reasoning (reliable fetch +
-// FormData, and the design doc's Edge migration can happen later for both).
+// FormData; both can move to Edge later).
 export const runtime = 'nodejs';
 
 const SYSTEM_PROMPT =

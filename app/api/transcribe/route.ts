@@ -3,7 +3,7 @@ import { cleanTranscript } from '@/lib/transcriptCleanup';
 
 // Using the Node.js runtime (not Edge) for this prototype: it has the most
 // reliable FormData/Blob handling across environments. Swap to `edge` later
-// if you want the lower cold-start latency the design doc calls for -
+// if you want lower cold-start latency -
 // the logic below doesn't depend on the runtime.
 export const runtime = 'nodejs';
 

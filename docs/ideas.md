@@ -1,0 +1,11 @@
+# Ideas
+
+Possible features that aren't in the [roadmap](roadmap.md) yet.
+
+## Speed achievement
+
+An achievement for reciting a whole answer correctly in under 3 seconds.
+
+## Tap a word to correct it
+
+In Speak & edit, tap a word in the transcribed answer to see a few similar-sounding words, and tap one to replace it. This is a quick way to fix words the transcription got wrong.
