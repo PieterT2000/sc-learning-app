@@ -1,8 +1,8 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Design tokens from docs/wireframe.html — steel-blue accent, warm cards, the
- * diff + answer-level palette. Components use these semantic names, not raw hex.
+ * Design tokens: steel-blue accent, warm cards, the diff + answer-level
+ * palette. Components use these semantic names, not raw hex.
  */
 const config: Config = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
