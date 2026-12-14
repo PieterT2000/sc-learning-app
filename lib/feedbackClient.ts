@@ -3,10 +3,10 @@ import type { Grade } from './scoring';
 const FEEDBACK_TIMEOUT_MS = 7000;
 
 /**
- * Hybrid feedback: the deterministic engine has already decided the level and
- * exactly what's missing or added. This asks the server to phrase those same
- * facts as a natural sentence or two via a Groq LLM, so hands-free mode has
- * something worth reading aloud.
+ * Hybrid feedback for an answer with no grade: the deterministic engine has
+ * already decided exactly what's missing. This asks the server to phrase those
+ * same facts as a natural sentence or two via a Groq LLM, so hands-free mode
+ * has something worth reading aloud.
  *
  * Any failure (no API key, network, rate limit, timeout, malformed response)
  * falls back to `grade.feedback`, the deterministic template - the caller
@@ -26,14 +26,12 @@ export async function fetchFeedbackText(
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
       body: JSON.stringify({
-        level: grade.level,
         reference,
         transcript,
-        missingKeyWords: grade.missingKeyWords,
-        extraKeyWords: grade.extraKeyWords,
-        keyWordsMatched: grade.keyWordsMatched,
-        keyWordsTotal: grade.keyWordsTotal,
-        wordChanges: grade.wordChanges,
+        ideasCovered: grade.ideasCovered,
+        ideasTotal: grade.ideasTotal,
+        missingWords: grade.missingWords,
+        negated: grade.negated,
       }),
     });
     if (!res.ok) return grade.feedback;

@@ -31,7 +31,7 @@ function practisedLabel(iso: string | null): string {
 
 /** Questions answered to any level. */
 function completedCount(counts: ReturnType<typeof getMarkCounts>): number {
-  return counts.easy + counts.medium + counts.hard;
+  return counts.bronze + counts.silver + counts.gold;
 }
 
 export function ProgressScreen({

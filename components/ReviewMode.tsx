@@ -156,7 +156,11 @@ export function ReviewMode({
   const transcribe = async (blob: Blob, turn: number) => {
     setPhase('transcribing');
     try {
-      const text = (await transcribeAudio(blob, `answer.${extensionForMimeType(blob.type)}`)).trim();
+      const text = (await transcribeAudio(
+        blob,
+        `answer.${extensionForMimeType(blob.type)}`,
+        question.id
+      )).trim();
       if (turn !== turnRef.current) return;
       if (text) setDraft((d) => (d.trim() ? `${d.trim()} ${text}` : text));
       else setError('Didn’t catch anything — try again, or type it.');
@@ -177,7 +181,7 @@ export function ReviewMode({
     const speech = speechRef.current;
     const stale = () => turn !== turnRef.current || speech !== speechRef.current;
 
-    const scored = gradeAnswer(question.answer, answer);
+    const scored = gradeAnswer(question, answer);
     setSubmitted(answer);
     setResult(scored);
     setError(null);

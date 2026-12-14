@@ -64,7 +64,7 @@ export function HomeScreen({
   const allIds = getAllQuestions().map((q) => q.id);
   const counts = progress
     ? getMarkCounts(progress)
-    : { new: total, none: 0, easy: 0, medium: 0, hard: 0 };
+    : { new: total, none: 0, bronze: 0, silver: 0, gold: 0 };
 
   const chosenSet = questionSetById(questionSetId);
   const setSize = questionSetSize(questionSetId);

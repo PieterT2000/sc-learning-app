@@ -13,7 +13,7 @@ import { ALL_SET_ID } from './questionSets';
 import { DEFAULT_LISTEN_WAIT, type ListenWait } from './handsFreeConfig';
 import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './scoring';
 
-const STORAGE_KEY = 'catechism-voice-progress-v3';
+const STORAGE_KEY = 'catechism-voice-progress-v4';
 const LEGACY_STORAGE_KEY = 'catechism-voice-progress-v1';
 const SETTINGS_KEY = 'catechism-voice-settings-v1';
 
@@ -35,7 +35,7 @@ export interface QuestionStats {
 }
 
 export interface ProgressState {
-  version: 3;
+  version: 4;
   streak: number;
   longestStreak: number;
   lastCompletedDate: string | null; // YYYY-MM-DD, local date of last finished session
@@ -46,7 +46,7 @@ export interface ProgressState {
 
 function emptyState(): ProgressState {
   return {
-    version: 3,
+    version: 4,
     streak: 0,
     longestStreak: 0,
     lastCompletedDate: null,
@@ -68,8 +68,8 @@ function daysBetween(a: string, b: string): number {
 
 /**
  * v1 stored one 0-100 "best" score per question and not which grading mode it
- * came from. 90+ is credited as Easy, the lowest level, so nobody is
- * over-credited; anything less counts as not yet.
+ * came from. 90+ is credited as Bronze, the lowest grade, so nobody is
+ * over-credited; anything less counts as no grade.
  */
 function migrateLegacy(raw: string): ProgressState {
   const state = emptyState();
@@ -83,7 +83,7 @@ function migrateLegacy(raw: string): ProgressState {
     state.longestStreak = state.streak;
     state.lastCompletedDate = legacy.lastCompletedDate ?? null;
     for (const [id, score] of Object.entries(legacy.bestScores ?? {})) {
-      const level: Level = Number(score) >= 90 ? 'easy' : 'none';
+      const level: Level = Number(score) >= 90 ? 'bronze' : 'none';
       state.questions[Number(id)] = { attempts: 1, best: level, last: level, lastAt: null };
       state.totalAttempts += 1;
     }
@@ -98,7 +98,7 @@ export function loadProgress(): ProgressState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) return { ...emptyState(), ...(JSON.parse(raw) as Partial<ProgressState>) };
-    // First run on v3: carry over v1 progress (the v1 key is left in place).
+    // First run on v4: carry over v1 progress (the v1 key is left in place).
     const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacy) return migrateLegacy(legacy);
   } catch {
@@ -132,7 +132,7 @@ export function getMarkCounts(
   state: ProgressState,
   ids: number[] = allQuestions.map((q) => q.id)
 ): Record<Mark, number> {
-  const counts: Record<Mark, number> = { new: 0, none: 0, easy: 0, medium: 0, hard: 0 };
+  const counts: Record<Mark, number> = { new: 0, none: 0, bronze: 0, silver: 0, gold: 0 };
   for (const id of ids) counts[questionMark(state, id)]++;
   return counts;
 }
@@ -231,8 +231,8 @@ export function getAllQuestions(): CatechismQuestion[] {
 
 /**
  * Returns the questions for a session: every question in the chosen set,
- * rotated to start where there's most to do - the first not yet answered to
- * any level, or failing that the first below Hard. A session is the whole set.
+ * rotated to start where there's most to do - the first without a grade, or
+ * failing that the first below Gold. A session is the whole set.
  *
  * `allowedIds`, when given, restricts the pool to those question ids (the
  * user's chosen question set - see lib/questionSets.ts).
@@ -245,8 +245,8 @@ export function getSessionQuestions(allowedIds?: number[]): CatechismQuestion[] 
   if (total === 0) return [];
 
   const rank = (q: CatechismQuestion) => MARK_RANK[questionMark(state, q.id)];
-  let start = pool.findIndex((q) => rank(q) < LEVEL_RANK.easy);
-  if (start === -1) start = pool.findIndex((q) => rank(q) < LEVEL_RANK.hard);
+  let start = pool.findIndex((q) => rank(q) < LEVEL_RANK.bronze);
+  if (start === -1) start = pool.findIndex((q) => rank(q) < LEVEL_RANK.gold);
   if (start === -1) start = 0;
 
   return pool.map((_, i) => pool[(start + i) % total]);

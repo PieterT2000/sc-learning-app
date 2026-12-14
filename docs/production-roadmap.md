@@ -20,9 +20,9 @@ deployed, with a real fallback chain. What works end-to-end:
 | Hands-free full session loop, screen untouched | ✅ screen wake lock, spoken feedback, Next-question button, adjustable waiting time (3 / 10 / 30 s / forever) |
 | Speak & edit (not hands-free) | ✅ added from user testing — record, correct the text, then check |
 | **Failure handling** | ✅ no-mic / Groq-down / repeated misses all fall back to type-the-answer (PR #8) |
-| Grading | ✅ automatic: each answer earns Easy / Medium / Hard (user testing replaced choosing a mode) |
+| Grading | ✅ automatic: each answer earns Bronze / Silver / Gold (user testing replaced choosing a mode). **Grading dictionary needs developer review** |
 | Word-level visual diff | ✅ `lib/wordDiff.ts` + chip UI matching the wireframe |
-| Question marks, progress screen, session summary | ✅ best level per question, in `localStorage` |
+| Question marks, progress screen, session summary | ✅ best grade per question, in `localStorage` |
 | Streaks / badges | ⚠️ hidden until built properly (streak is still recorded) |
 | Question selection | ✅ **bonus** — 46 named sets (number blocks + WSC themes/topics), not in the design |
 | Wireframe-aligned UI, Noto Serif, Tailwind | ✅ (PR #5) |
@@ -141,7 +141,7 @@ honest about failure.
 - [ ] Supabase Auth: anonymous session, upgrade via magic link / Google
 - [ ] Row-level security on every user-scoped table
 - [ ] Refactor `progressStore.ts` into a storage interface: `localStorage` when logged out, write-through to Supabase when logged in, reconcile local → remote on sign-in
-- [x] Progress per question: the best level reached (replaces the design's per-mode "90%+ in 3 sessions") — `localStorage` only
+- [x] Progress per question: the best grade reached (replaces the design's per-mode "90%+ in 3 sessions") — `localStorage` only
 
 ### Phase 3 — Formation content (PARKED — revisit after Phase 2)
 

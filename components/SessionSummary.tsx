@@ -7,7 +7,7 @@ import type { SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
 import { MARK_STYLE } from './markStyles';
 
-const LEVELS: readonly Level[] = ['hard', 'medium', 'easy', 'none'];
+const LEVELS: readonly Level[] = ['gold', 'silver', 'bronze', 'none'];
 
 export function SessionSummary({
   answers,
@@ -32,9 +32,10 @@ export function SessionSummary({
     (a) => a.after !== 'none' && MARK_RANK[a.after] > MARK_RANK[a.before]
   );
 
-  // Offer the red ones first; with none of those, whatever is short of Hard.
-  const red = ordered.filter((a) => a.result.level === 'none');
-  const toRevisit = red.length > 0 ? red : ordered.filter((a) => a.result.level !== 'hard');
+  // Offer the ungraded ones first; with none of those, whatever is short of Gold.
+  const ungraded = ordered.filter((a) => a.result.level === 'none');
+  const toRevisit =
+    ungraded.length > 0 ? ungraded : ordered.filter((a) => a.result.level !== 'gold');
 
   return (
     <div>
@@ -115,7 +116,7 @@ export function SessionSummary({
           onClick={() => onPractiseAgain(toRevisit.map((a) => a.question.id))}
           className="mt-6 w-full cursor-pointer rounded-2xl border-0 bg-accent py-4 text-base font-semibold text-white"
         >
-          Practise the {toRevisit.length} {red.length > 0 ? 'marked red' : 'below Hard'}
+          Practise the {toRevisit.length} {ungraded.length > 0 ? 'with no grade' : 'below Gold'}
         </button>
       )}
       <button

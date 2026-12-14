@@ -323,7 +323,7 @@ export function HandsFreeMode({
       const blob = new Blob(chunksRef.current, { type: mimeType });
       const ext = extensionForMimeType(mimeType);
 
-      const text = await transcribeAudio(blob, `answer.${ext}`);
+      const text = await transcribeAudio(blob, `answer.${ext}`, q.id);
       if (!activeRef.current) return;
 
       // Groq reached but returned nothing usable - treat as a miss.
@@ -333,7 +333,7 @@ export function HandsFreeMode({
       }
 
       noAnswerCountRef.current = 0;
-      await presentResult(gradeAnswer(q.answer, text), text);
+      await presentResult(gradeAnswer(q, text), text);
     } catch (err) {
       console.error(err);
       if (!activeRef.current) return;
@@ -387,7 +387,7 @@ export function HandsFreeMode({
     const q = questions[currentIndexRef.current];
     setError(null);
     noAnswerCountRef.current = 0;
-    await presentResult(gradeAnswer(q.answer, typed), typed);
+    await presentResult(gradeAnswer(q, typed), typed);
   }, [typedAnswer, questions, presentResult]);
 
   const retryRecording = useCallback(() => {
@@ -478,7 +478,7 @@ export function HandsFreeMode({
             <div className="mb-2.5 flex gap-3">
               <span className={cls.overviewKey}>GRADING</span>
               <span className={cls.overviewVal}>
-                Each answer earns Easy, Medium or Hard, by how close you get.
+                Each answer earns Bronze, Silver or Gold, by how close you get.
               </span>
             </div>
             <div className="flex gap-3">

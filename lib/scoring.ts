@@ -1,49 +1,58 @@
 /**
- * Grades a spoken or typed answer. There's no difficulty to choose up front:
- * every answer is marked with the highest level it reaches.
+ * Grades a spoken or typed answer against the grading dictionary
+ * (gradingDictionary.json). Every answer gets the highest grade it reaches:
  *
- *   hard   - every word, exactly, in order
- *   medium - every key word, in the answer's order
- *   easy   - every key word, in any order
- *   none   - key words missing
- *
- * "Key words" are everything not listed in FUNCTION_WORDS (scoringConfig.ts).
+ *   gold   - "Word perfect": every word of the answer, in order
+ *   silver - "Almost there": the catechism's own key words, in order
+ *   bronze - "Getting there": every key idea, in any order and any accepted words
+ *   none   - a key idea is missing
  */
+import dictionary from './gradingDictionary.json';
 import { wordLevelDiff } from './wordDiff';
-import { FUNCTION_WORDS, NORMALISE_RULES, MAX_LISTED_MISSING } from './scoringConfig';
+import { SKIPPED_IN_BRONZE, NEGATIONS, FILLERS, MAX_LISTED_MISSING } from './scoringConfig';
 
-export type Level = 'none' | 'easy' | 'medium' | 'hard';
+export type Level = 'none' | 'bronze' | 'silver' | 'gold';
 
-export const LEVEL_RANK: Record<Level, number> = { none: 0, easy: 1, medium: 2, hard: 3 };
+export const LEVEL_RANK: Record<Level, number> = { none: 0, bronze: 1, silver: 2, gold: 3 };
 
 export const LEVEL_LABELS: Record<Level, string> = {
-  none: 'Not yet',
-  easy: 'Easy',
-  medium: 'Medium',
-  hard: 'Hard',
+  none: 'No grade',
+  bronze: 'Bronze',
+  silver: 'Silver',
+  gold: 'Gold',
 };
 
 export const LEVEL_BLURBS: Record<Level, string> = {
-  none: 'Key words missing',
-  easy: 'Every key word, any order',
-  medium: 'Every key word, in order',
-  hard: 'Every word exactly',
+  none: 'A key idea is missing',
+  bronze: 'Getting there',
+  silver: 'Almost there',
+  gold: 'Word perfect',
 };
+
+export interface Idea {
+  idea: string;
+  /** Each list is required. First entry is the catechism's wording; the rest count for Bronze. */
+  words: string[][];
+}
 
 export type WordOp = -1 | 0 | 1; // -1 missing, 0 correct, 1 extra
 
 export interface Grade {
   level: Level;
-  /** Reference key words not spoken at all (display form, de-duplicated). */
-  missingKeyWords: string[];
-  /** Content words the speaker added that aren't in the answer. */
-  extraKeyWords: string[];
-  keyWordsTotal: number;
-  keyWordsMatched: number;
+  ideasCovered: number;
+  ideasTotal: number;
+  /** Required words with no acceptable match at all. */
+  missingWords: string[];
+  /** Where an accepted substitute was used instead of the catechism's word. */
+  swaps: Array<{ expected: string; said: string }>;
+  /** Every one of the catechism's key words was said, but not in its order. */
+  outOfOrder: boolean;
+  /** A "not" or "never" was added, which turns the meaning round. */
+  negated: boolean;
+  /** What kept it from word-perfect, e.g. 'missing "is"; added "the"'. Empty at Gold. */
+  wordChanges: string;
   /** Word-level green/red diff against the answer. */
   diffs: Array<{ op: WordOp; word: string }>;
-  /** What kept it from word-perfect, e.g. 'missing "is"; added "the"'. Empty at Hard. */
-  wordChanges: string;
   /**
    * Human-readable explanation. `gradeAnswer` fills this with a deterministic
    * template; the hybrid feedback layer (lib/feedbackClient.ts) may replace it
@@ -52,173 +61,235 @@ export interface Grade {
   feedback: string;
 }
 
-// --- helpers ----------------------------------------------------------------
+// --- words ------------------------------------------------------------------
 
-/** Phrase-level rewrites that absorb harmless Groq Whisper spelling choices. */
-export function normalise(text: string): string {
-  let out = text ?? '';
-  for (const { pattern, replace } of NORMALISE_RULES) out = out.replace(pattern, replace);
-  return out.replace(/\s+/g, ' ').trim();
+const strip = (raw: string) => raw.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const SAME_WORD = new Map<string, string>();
+for (const [main, ...others] of dictionary.sameWord) {
+  for (const other of others) SAME_WORD.set(strip(other), strip(main));
 }
 
-function tokens(text: string): string[] {
-  return text.trim().split(/\s+/).filter(Boolean);
+const SAME_PHRASE = dictionary.samePhrase.map(([main, ...others]) => ({
+  pattern: new RegExp(`\\b(?:${others.join('|')})\\b`, 'gi'),
+  main,
+}));
+
+const HARD_TO_HEAR = new Set(dictionary.hardToHear.map(strip));
+
+/** The key two words are compared by: case, punctuation and old forms ignored. */
+function wordKey(raw: string): string {
+  const key = strip(raw);
+  return SAME_WORD.get(key) ?? key;
 }
 
-/** Lowercased, punctuation-stripped form used for matching. */
-function matchKey(raw: string): string {
-  return raw.toLowerCase().replace(/[^a-z0-9]/g, '');
-}
-
-/** Trim edge punctuation for display but keep internal apostrophes/hyphens. */
-function displayWord(raw: string): string {
-  return raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
-}
-
-interface KeyWord {
+interface Word {
+  raw: string;
   key: string;
-  display: string;
 }
 
-/** Tokens that aren't in FUNCTION_WORDS, in order. */
-function contentWords(text: string): KeyWord[] {
-  const out: KeyWord[] = [];
-  for (const t of tokens(text)) {
-    const key = matchKey(t);
-    if (!key || FUNCTION_WORDS.has(key)) continue;
-    out.push({ key, display: displayWord(t) });
-  }
-  return out;
+function toWords(text: string): Word[] {
+  let out = (text ?? '').replace(/-/g, ' ').replace(/&/g, ' and ');
+  for (const { pattern, main } of SAME_PHRASE) out = out.replace(pattern, main);
+  return out
+    .split(/\s+/)
+    .map((raw) => ({ raw, key: wordKey(raw) }))
+    .filter((w) => w.key);
 }
 
-function dedupeByKey(words: KeyWord[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const w of words) {
-    if (seen.has(w.key)) continue;
-    seen.add(w.key);
-    out.push(w.display);
-  }
-  return out;
+/** Whether a and b differ by no more than one letter added, dropped or changed. */
+function oneLetterApart(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const skipA = a.length >= b.length ? 1 : 0;
+  const skipB = b.length >= a.length ? 1 : 0;
+  return a.slice(i + skipA) === b.slice(i + skipB);
 }
+
+/**
+ * Tidy what was said before comparing it: drop "um" and stutters, and forgive
+ * a one-letter slip in the old or unusual words speech-to-text struggles with.
+ */
+function tidy(said: Word[], answer: Word[]): Word[] {
+  const answerKeys = new Set(answer.map((w) => w.key));
+  const difficult = answer.filter((w) => w.key.length >= 6 && HARD_TO_HEAR.has(w.key));
+  return said
+    .filter((w) => !FILLERS.has(w.key))
+    .map((w) =>
+      answerKeys.has(w.key) ? w : (difficult.find((d) => oneLetterApart(w.key, d.key)) ?? w)
+    )
+    .filter((w, i, all) => i === 0 || w.key !== all[i - 1].key);
+}
+
+// --- loose (Bronze) matching ------------------------------------------------
+
+/** Crude word-ending removal, applied to both sides so only equality matters. */
+function stem(key: string): string {
+  let s = key;
+  const ending = s.match(/(ing|eth|ed|es|s)$/);
+  if (ending && s.length - ending[0].length >= 3) s = s.slice(0, -ending[0].length);
+  if (s.length > 3) s = s.replace(/e$/, '');
+  return s.replace(/y$/, 'i').replace(/([b-df-hj-np-tv-z])\1$/, '$1');
+}
+
+const SYNONYM = new Map<string, string>();
+for (const group of dictionary.bronzeSynonyms) {
+  for (const word of group) SYNONYM.set(stem(wordKey(word)), stem(wordKey(group[0])));
+}
+
+const looseKey = (key: string) => SYNONYM.get(stem(key)) ?? stem(key);
+const looseKeys = (words: Word[]) =>
+  words.filter((w) => !SKIPPED_IN_BRONZE.has(w.key)).map((w) => looseKey(w.key));
+
+/** Index just past the first run of `needle` in `hay` at or after `from`, else -1. */
+function find(hay: string[], needle: string[], from = 0): number {
+  if (needle.length === 0) return -1;
+  for (let i = from; i + needle.length <= hay.length; i++) {
+    if (needle.every((k, j) => hay[i + j] === k)) return i + needle.length;
+  }
+  return -1;
+}
+
+/** Whether the phrases turn up in `text` one after another, in this order. */
+export function inOrder(phrases: string[], text: string): boolean {
+  const hay = toWords(text).map((w) => w.key);
+  let at = 0;
+  for (const phrase of phrases) {
+    at = find(hay, toWords(phrase).map((w) => w.key), at);
+    if (at === -1) return false;
+  }
+  return true;
+}
+
+// --- grading ----------------------------------------------------------------
+
+const ENTRIES = new Map(dictionary.questions.map((q) => [q.id, q]));
+
+/** The old or unusual words in a question's answer, to prime speech-to-text with. */
+export function hardWordsFor(questionId: number): string[] {
+  const entry = ENTRIES.get(questionId);
+  if (!entry) return [];
+  const said = new Set(toWords(entry.answer).map((w) => w.key));
+  return dictionary.hardToHear.filter((w) => said.has(wordKey(w)));
+}
+
+const countNegations = (words: Word[]) => words.filter((w) => NEGATIONS.has(w.key)).length;
 
 function quoteList(words: string[]): string {
-  return words.map((w) => `"${w}"`).join(', ');
+  return words.map((w) => `“${w}”`).join(', ');
 }
 
-/** 'missing "a", "b"' up to the cap, then 'missing 9 words (from "a" on)'. */
+/** 'missing “a”, “b”' up to the cap, then 'missing 9 words (from “a” on)'. */
 function listOrCount(verb: string, words: string[]): string {
   if (words.length <= MAX_LISTED_MISSING) return `${verb} ${quoteList(words)}`;
   return `${verb} ${words.length} words (from ${quoteList([words[0]])} on)`;
 }
 
-/** Whether every one of refKeys turns up in hypKeys in the same order. */
-function inOrder(refKeys: string[], hypKeys: string[]): boolean {
-  let i = 0;
-  for (const h of hypKeys) {
-    if (i < refKeys.length && h === refKeys[i]) i++;
-  }
-  return i === refKeys.length;
-}
+const trimEdges = (raw: string) => raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
 
-// --- grading ----------------------------------------------------------------
+export function gradeAnswer(question: { id: number }, spoken: string): Grade {
+  const entry = ENTRIES.get(question.id);
+  if (!entry) throw new Error(`No grading entry for question ${question.id}`);
+  const ideas: Idea[] = entry.ideas;
 
-export function gradeAnswer(reference: string, hypothesis: string): Grade {
-  const ref = normalise(reference);
-  const hyp = normalise(hypothesis);
+  const answer = toWords(entry.answer);
+  const said = tidy(toWords(spoken), answer);
 
-  const refWords = contentWords(ref);
-  const hypWords = contentWords(hyp);
-  const refSet = new Set(refWords.map((w) => w.key));
-  const hypSet = new Set(hypWords.map((w) => w.key));
-
-  const missingKeyWords = dedupeByKey(refWords.filter((w) => !hypSet.has(w.key)));
-  const extraKeyWords = dedupeByKey(hypWords.filter((w) => !refSet.has(w.key)));
-  const keyWordsTotal = refSet.size;
-  const keyWordsMatched = keyWordsTotal - missingKeyWords.length;
-
-  const { diffs } = wordLevelDiff(ref, hyp);
-  const missing = diffs.filter((d) => d.op === -1).map((d) => displayWord(d.word));
-  const added = diffs.filter((d) => d.op === 1).map((d) => displayWord(d.word));
+  // Word for word.
+  const { diffs } = wordLevelDiff(
+    answer.map((w) => w.raw).join(' '),
+    said.map((w) => w.raw).join(' '),
+    wordKey
+  );
+  const missing = diffs.filter((d) => d.op === -1).map((d) => trimEdges(d.word));
+  const added = diffs.filter((d) => d.op === 1).map((d) => trimEdges(d.word));
   const exact = diffs.length > 0 && missing.length === 0 && added.length === 0;
 
-  let level: Level = 'none';
-  if (exact) level = 'hard';
-  else if (missingKeyWords.length === 0) {
-    level = inOrder(
-      refWords.map((w) => w.key),
-      hypWords.map((w) => w.key)
-    )
-      ? 'medium'
-      : 'easy';
+  // Idea by idea.
+  const keys = said.map((w) => w.key);
+  const loose = looseKeys(said);
+  const missingWords: string[] = [];
+  const swaps: Grade['swaps'] = [];
+  let ideasCovered = 0;
+  let negationsAllowed = countNegations(answer);
+  let everyOwnWord = true;
+
+  for (const idea of ideas) {
+    let covered = true;
+    for (const [own, ...others] of idea.words) {
+      if (find(keys, toWords(own).map((w) => w.key)) !== -1) continue;
+      everyOwnWord = false;
+      const match = [own, ...others].find((alt) => find(loose, looseKeys(toWords(alt))) !== -1);
+      if (match === undefined) {
+        covered = false;
+        missingWords.push(own);
+      } else {
+        negationsAllowed += countNegations(toWords(match));
+        if (match !== own) swaps.push({ expected: own, said: match });
+      }
+    }
+    if (covered) ideasCovered++;
   }
 
-  const wordChanges = [
-    missing.length ? listOrCount('missing', missing) : '',
-    added.length ? listOrCount('added', added) : '',
-  ]
-    .filter(Boolean)
-    .join('; ');
+  const ownWords = ideas.flatMap((i) => i.words.map((w) => w[0]));
+  const ordered = inOrder(ownWords, said.map((w) => w.raw).join(' '));
+  const negated = countNegations(said) > negationsAllowed;
 
-  return {
+  let level: Level = 'none';
+  if (exact) level = 'gold';
+  else if (negated) level = 'none';
+  else if (ordered) level = 'silver';
+  else if (ideasCovered === ideas.length) level = 'bronze';
+
+  const facts = {
     level,
-    missingKeyWords,
-    extraKeyWords,
-    keyWordsTotal,
-    keyWordsMatched,
-    diffs,
-    wordChanges,
-    feedback: templateFeedback({
-      level,
-      missingKeyWords,
-      extraKeyWords,
-      keyWordsTotal,
-      keyWordsMatched,
-      wordChanges,
-    }),
+    ideasCovered,
+    ideasTotal: ideas.length,
+    missingWords,
+    swaps,
+    outOfOrder: everyOwnWord && !ordered,
+    negated: level !== 'gold' && negated,
+    wordChanges: [
+      missing.length ? listOrCount('missing', missing) : '',
+      added.length ? listOrCount('added', added) : '',
+    ]
+      .filter(Boolean)
+      .join('; '),
   };
+
+  return { ...facts, diffs, feedback: templateFeedback(facts) };
 }
 
 /**
- * Deterministic fallback wording. Always factually consistent with the level
+ * Deterministic fallback wording. Always factually consistent with the grade
  * above; the LLM layer only makes it read more naturally.
  */
 function templateFeedback(g: Omit<Grade, 'diffs' | 'feedback'>): string {
-  if (g.level === 'hard') {
-    return 'That was word perfect — every word exactly as the catechism has it.';
-  }
-  if (g.level === 'medium') {
-    return `You had every key idea, in the answer’s order. To be word perfect: ${g.wordChanges}.`;
+  if (g.level === 'gold') return 'Word perfect — every word of the answer.';
+  if (g.level === 'silver') {
+    return `You had the key words, in the right order. For Gold: ${g.wordChanges}.`;
   }
 
-  const parts: string[] = [];
-  const bigMiss = g.missingKeyWords.length > MAX_LISTED_MISSING;
-
-  if (g.level === 'easy') {
-    parts.push('You had every key idea, but not in the order the answer gives them.');
-  } else if (bigMiss) {
-    parts.push(
-      `Large parts of the answer were missing — you had ${g.keyWordsMatched} of the ${g.keyWordsTotal} key ideas. Go back and relearn the whole answer rather than patching in single words.`
-    );
-  } else {
-    const carry = g.missingKeyWords.length === 1 ? 'that word carries' : 'those words carry';
-    parts.push(
-      `You didn’t say ${quoteList(g.missingKeyWords)} — ${carry} part of what the answer means.`
-    );
+  if (g.level === 'bronze') {
+    const start = 'Every key idea is there.';
+    if (g.swaps.length) {
+      const swaps = g.swaps
+        .slice(0, MAX_LISTED_MISSING)
+        .map((s) => `“${s.expected}” rather than “${s.said}”`)
+        .join(', ');
+      return `${start} For Silver, use the catechism’s own words: ${swaps}.`;
+    }
+    return `${start} For Silver, say them in the order the answer gives them.`;
   }
 
-  if (g.extraKeyWords.length && !bigMiss) {
-    parts.push(`You added ${quoteList(g.extraKeyWords)}, which isn’t in the answer.`);
+  if (g.negated) {
+    return 'You added a “not” or “never” that isn’t in the answer, which turns its meaning round.';
   }
-
-  return parts.join(' ');
-}
-
-function coverageWord(ratio: number): string {
-  if (ratio >= 0.9) return 'just a word or two off';
-  if (ratio >= 0.6) return 'you had most of it';
-  if (ratio >= 0.3) return 'you had some of it';
-  return 'most of the answer was missing';
+  if (g.missingWords.length > MAX_LISTED_MISSING) {
+    return `You covered ${g.ideasCovered} of the ${g.ideasTotal} key ideas. Go back over the whole answer rather than patching in single words.`;
+  }
+  return `Still missing: ${quoteList(g.missingWords)}.`;
 }
 
 /**
@@ -226,9 +297,8 @@ function coverageWord(ratio: number): string {
  * levels. No quoted word lists, no "how to fix it" - just where you stand.
  */
 export function briefVerdict(grade: Grade): string {
-  if (grade.level === 'hard') return 'Word perfect. That’s Hard.';
-  if (grade.level === 'medium') return 'Medium — all the key ideas, in order.';
-  if (grade.level === 'easy') return 'Easy — all the key ideas, but out of order.';
-  const ratio = grade.keyWordsTotal ? grade.keyWordsMatched / grade.keyWordsTotal : 0;
-  return `Not yet — ${coverageWord(ratio)}.`;
+  if (grade.level === 'gold') return 'Gold. Word perfect.';
+  if (grade.level === 'silver') return 'Silver. Almost there.';
+  if (grade.level === 'bronze') return 'Bronze. Getting there.';
+  return 'No grade yet. A key idea is missing.';
 }

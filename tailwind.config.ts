@@ -22,7 +22,7 @@ const config: Config = {
           'bad-bg': '#fde8e6',
         },
         // How well a question has been answered (see lib/scoring.ts).
-        level: { none: '#c0392b', easy: '#e8710a', medium: '#f2c200', hard: '#2d8a5e' },
+        level: { none: '#55524d', bronze: '#a45d2b', silver: '#a9bfd3', gold: '#e0ac10' },
       },
       fontFamily: {
         // next/font (app/layout.tsx) exposes Noto Serif as this CSS variable.
