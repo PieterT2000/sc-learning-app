@@ -1,20 +1,20 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { scoreAnswer, briefVerdict, type ScoreResult } from '@/lib/scoring';
-import { fetchFeedbackText } from '@/lib/feedbackClient';
-import {
-  FEEDBACK_LEVELS,
-  feedbackLevelIsFull,
-  feedbackLevelReadsAnswer,
-  type FeedbackLevel,
-} from '@/lib/feedbackLevels';
+import { scoreAnswer, progressPercent, type ScoreResult } from '@/lib/scoring';
+import { resultUtterances } from '@/lib/resultSpeech';
+import { FEEDBACK_LEVELS, type FeedbackLevel } from '@/lib/feedbackLevels';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
 import { transcribeAudio } from '@/lib/transcribeAudio';
 import { speak, primeVoices, abortSpeech } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
-import { startLiveCaption, type LiveCaptionHandle, type LiveCaptionStatus } from '@/lib/liveCaption';
-import { HANDS_FREE_CONFIG as CFG } from '@/lib/handsFreeConfig';
+import {
+  HANDS_FREE_CONFIG as CFG,
+  LISTEN_WAITS,
+  listenTimings,
+  type ListenWait,
+} from '@/lib/handsFreeConfig';
+import { useWakeLock } from '@/lib/useWakeLock';
 import { recordAnswer, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
 import { DiffResult } from './DiffResult';
 import type { StudyMode } from './HomeScreen';
@@ -35,13 +35,6 @@ const MODE_META: Record<StudyMode, { icon: string; blurb: string }> = {
 // collapsing the rest into a "+ N more" line.
 const OVERVIEW_PREVIEW = 8;
 
-// Minimal shape of a Screen Wake Lock sentinel - avoids depending on the
-// lib.dom typings, which aren't present in every toolchain.
-type WakeLockSentinelLike = {
-  release: () => Promise<void>;
-  addEventListener?: (type: 'release', listener: () => void) => void;
-};
-
 type Phase =
   | 'off'
   | 'asking'
@@ -57,11 +50,13 @@ type Phase =
 export function HandsFreeMode({
   mode,
   feedbackLevel,
+  listenWait,
   questions,
   onExit,
 }: {
   mode: StudyMode;
   feedbackLevel: FeedbackLevel;
+  listenWait: ListenWait;
   questions: CatechismQuestion[];
   onExit: (completed: boolean) => void;
 }) {
@@ -71,8 +66,6 @@ export function HandsFreeMode({
   const [transcript, setTranscript] = useState('');
   const [result, setResult] = useState<ScoreResult | null>(null);
   const [micLevel, setMicLevel] = useState(0);
-  const [liveCaption, setLiveCaption] = useState('');
-  const [captionStatus, setCaptionStatus] = useState<LiveCaptionStatus | null>(null);
   const [typedAnswer, setTypedAnswer] = useState('');
   // Persistent (session-long) fallback notice, separate from the transient `error`.
   const [degraded, setDegraded] = useState<'' | 'no-mic' | 'stt-down'>('');
@@ -87,9 +80,8 @@ export function HandsFreeMode({
   const chunksRef = useRef<Blob[]>([]);
   const mimeTypeRef = useRef('');
   const vadRef = useRef<VoiceActivityHandle | null>(null);
-  const captionRef = useRef<LiveCaptionHandle | null>(null);
 
-  const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
+  const { acquire: acquireWakeLock, release: releaseWakeLock } = useWakeLock();
 
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
@@ -107,40 +99,9 @@ export function HandsFreeMode({
   const selectedFeedback =
     FEEDBACK_LEVELS.find((f) => f.id === feedbackLevel) ?? FEEDBACK_LEVELS[1];
 
-  // Keep the screen on for the duration of a hands-free session so a slow
-  // recitation doesn't get cut off by the display sleeping. The lock is
-  // dropped automatically when the tab is hidden, so we re-request it on
-  // visibilitychange (below) while the session is still active.
-  const acquireWakeLock = useCallback(async () => {
-    if (wakeLockRef.current) return;
-    try {
-      const wl = (
-        navigator as Navigator & {
-          wakeLock?: { request: (type: 'screen') => Promise<WakeLockSentinelLike> };
-        }
-      ).wakeLock;
-      if (!wl) return;
-      const sentinel = await wl.request('screen');
-      wakeLockRef.current = sentinel;
-      sentinel.addEventListener?.('release', () => {
-        wakeLockRef.current = null;
-      });
-    } catch {
-      // Not fatal - the OS may still dim the screen (battery saver, no
-      // permission, not visible). Nothing more we can do.
-    }
-  }, []);
-
-  const releaseWakeLock = useCallback(() => {
-    wakeLockRef.current?.release().catch(() => {});
-    wakeLockRef.current = null;
-  }, []);
-
   const teardownAudio = useCallback(() => {
     vadRef.current?.stop();
     vadRef.current = null;
-    captionRef.current?.stop();
-    captionRef.current = null;
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
       recorderRef.current.onstop = null;
       recorderRef.current.stop();
@@ -181,7 +142,6 @@ export function HandsFreeMode({
       streamRef.current = null;
       setPhase('off');
       setMicLevel(0);
-      setLiveCaption('');
       if (reason) setError(reason);
       onExit(completed);
     },
@@ -193,23 +153,10 @@ export function HandsFreeMode({
     return () => {
       activeRef.current = false;
       abortSpeech();
-      wakeLockRef.current?.release().catch(() => {});
-      wakeLockRef.current = null;
       vadRef.current?.stop();
-      captionRef.current?.stop();
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
-
-  // The wake lock drops when the tab is backgrounded; take it again on return
-  // if we're still mid-session.
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState === 'visible' && activeRef.current) void acquireWakeLock();
-    };
-    document.addEventListener('visibilitychange', onVisibility);
-    return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, [acquireWakeLock]);
 
   const finishCapture = useCallback((outcome: 'answered' | 'no-answer') => {
     if (captureFinishedRef.current) return;
@@ -217,8 +164,6 @@ export function HandsFreeMode({
 
     vadRef.current?.stop();
     vadRef.current = null;
-    captionRef.current?.stop();
-    captionRef.current = null;
 
     const recorder = recorderRef.current;
     if (!recorder || recorder.state === 'inactive') return;
@@ -238,14 +183,16 @@ export function HandsFreeMode({
 
     const mimeType = getSupportedMimeType();
     mimeTypeRef.current = mimeType;
-    const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+    const recorder = new MediaRecorder(stream, {
+      ...(mimeType ? { mimeType } : {}),
+      audioBitsPerSecond: CFG.audioBitsPerSecond,
+    });
     chunksRef.current = [];
     captureFinishedRef.current = false;
     hasSpokenRef.current = false;
     silenceStartRef.current = null;
     listenStartRef.current = performance.now();
-    setLiveCaption('');
-    setCaptionStatus(null);
+    const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(listenWait);
 
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -253,14 +200,6 @@ export function HandsFreeMode({
     recorderRef.current = recorder;
     recorder.start();
     setPhase('listening');
-
-    // Live captions: purely a display nicety, decoupled from the actual
-    // Groq-based scoring transcript. Reports status so the UI can say why,
-    // instead of just staying blank if it's unsupported or errors out.
-    captionRef.current = startLiveCaption(
-      (text) => setLiveCaption(text),
-      (status) => setCaptionStatus(status)
-    );
 
     vadRef.current = startVoiceActivityMonitor(stream, (rms) => {
       if (!activeRef.current || captureFinishedRef.current) return;
@@ -278,25 +217,25 @@ export function HandsFreeMode({
       } else if (hasSpokenRef.current) {
         // They've spoken at least once - watch for them trailing off.
         if (silenceStartRef.current === null) silenceStartRef.current = now;
-        else if (now - silenceStartRef.current > CFG.trailingSilenceMs) {
+        else if (trailingSilenceMs !== null && now - silenceStartRef.current > trailingSilenceMs) {
           finishCapture('answered');
           return;
         }
       } else {
         // Nobody's said anything yet.
         if (now - listenStartRef.current > CFG.stallMs) setPhase('stalled');
-        if (now - listenStartRef.current > CFG.hardStopNoSpeechMs) {
+        if (noSpeechMs !== null && now - listenStartRef.current > noSpeechMs) {
           finishCapture('no-answer');
           return;
         }
       }
 
-      if (now - listenStartRef.current > CFG.maxRecordingMs) {
+      if (now - listenStartRef.current > maxRecordingMs) {
         finishCapture(hasSpokenRef.current ? 'answered' : 'no-answer');
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishCapture]);
+  }, [finishCapture, listenWait]);
 
   const goToQuestion = useCallback(
     async (qIndex: number) => {
@@ -345,50 +284,22 @@ export function HandsFreeMode({
       setResult(scored);
       setPhase('result');
 
-      // Progress is still a single 0-100 track (see progressStore.ts). Map the
-      // prose modes onto it: a pass is a mastery-worthy 100, a near-miss is
-      // held just below the mastery threshold so it never counts as mastered.
-      const pct =
-        scored.mode === 'hard'
-          ? scored.scorePercent
-          : scored.passed
-            ? 100
-            : Math.min(
-                89,
-                Math.round((scored.keyWordsMatched / Math.max(1, scored.keyWordsTotal)) * 100)
-              );
-      recordAnswer(q.id, pct);
+      recordAnswer(q.id, progressPercent(scored));
 
       // Read the result aloud (hands-free is meant to work with the screen
       // off), following the chosen feedback level. Any of it can be cut short
       // by the user tapping "Next question".
       skipRequestedRef.current = false;
 
-      const full = feedbackLevelIsFull(feedbackLevel);
-      const utterances: Array<{ text: string; rate?: number }> = [];
-
-      if (scored.mode === 'hard') {
-        if (scored.exact) {
-          utterances.push({ text: 'Word perfect. One hundred percent.' });
-        } else if (full) {
-          utterances.push({ text: `${scored.scorePercent} percent. ${scored.breakdown}` });
-        } else {
-          utterances.push({ text: briefVerdict(scored) });
-        }
-      } else if (full) {
-        // Comprehensive: wait for the LLM-phrased feedback (falls back to the
-        // deterministic template on failure or timeout), show it, then speak it.
-        const feedback = await fetchFeedbackText(scored, q.answer, answerText);
-        if (!activeRef.current) return;
-        setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur));
-        utterances.push({ text: feedback });
-      } else {
-        utterances.push({ text: briefVerdict(scored) });
-      }
-
-      if (feedbackLevelReadsAnswer(feedbackLevel)) {
-        utterances.push({ text: `The answer is. ${q.answer}`, rate: 0.9 });
-      }
+      const utterances = await resultUtterances(
+        scored,
+        q.answer,
+        answerText,
+        feedbackLevel,
+        (feedback) =>
+          setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur))
+      );
+      if (!activeRef.current) return;
 
       for (const u of utterances) {
         if (!activeRef.current || skipRequestedRef.current) break;
@@ -471,7 +382,7 @@ export function HandsFreeMode({
 
   const iAmDone = useCallback(() => {
     if (phase === 'listening' || phase === 'stalled' || phase === 'capturing') {
-      finishCapture(hasSpokenRef.current ? 'answered' : 'no-answer');
+      finishCapture('answered');
     }
   }, [phase, finishCapture]);
 
@@ -500,7 +411,7 @@ export function HandsFreeMode({
     off: '',
     asking: 'Reading the question…',
     listening: 'Waiting for you to start…',
-    stalled: 'Still there? Take your time.',
+    stalled: 'Take your time…',
     capturing: 'Listening — go ahead…',
     transcribing: 'Checking your answer…',
     'no-answer': "Didn't catch that…",
@@ -568,6 +479,14 @@ export function HandsFreeMode({
 
           <div className="mb-5 mt-1 rounded-xl bg-card p-4">
             <div className="mb-2.5 flex gap-3">
+              <span className={cls.overviewKey}>WAIT</span>
+              <span className={cls.overviewVal}>
+                {listenWait === 'forever'
+                  ? 'Forever — tap “I’m done” when you’ve finished.'
+                  : `${LISTEN_WAITS.find((w) => w.id === listenWait)?.label} of quiet, then it checks your answer.`}
+              </span>
+            </div>
+            <div className="mb-2.5 flex gap-3">
               <span className={cls.overviewKey}>DIFFICULTY</span>
               <span className={cls.overviewVal}>
                 {MODE_META[mode].icon} {MODE_LABELS[mode]} — {MODE_META[mode].blurb}
@@ -605,8 +524,10 @@ export function HandsFreeMode({
           </ol>
 
           <p className="mb-5 mt-[18px] text-xs leading-normal text-muted">
-            Hands-free from here: each question is read aloud, you answer, and it moves on by
-            itself once you stop talking.
+            {listenWait === 'forever'
+              ? 'Each question is read aloud and waits for you. Tap “I’m done” to check your answer.'
+              : 'Hands-free from here: each question is read aloud, you answer, and it moves on by itself once you stop talking.'}
+            {' '}Change the wait in Settings.
           </p>
 
           <button onClick={startSession} className={cls.primaryButton}>
@@ -650,21 +571,11 @@ export function HandsFreeMode({
           )}
 
           {isListening && (
-            <div className="mt-6 min-h-[60px] rounded-xl bg-card p-4 text-[15px] italic leading-relaxed text-[#555]">
-              {captionStatus === 'unsupported'
-                ? 'Live captions aren\u2019t supported in this browser (try Chrome).'
-                : captionStatus === 'error'
-                  ? 'Live captions hit an error \u2014 check the browser console for details.'
-                  : liveCaption
-                    ? `"${liveCaption}\u2026"`
-                    : 'Listening for captions\u2026'}
-            </div>
-          )}
-
-          {isListening && (
             <div className="mt-6 text-center">
               <span className="text-xs text-muted">
-                Tap &ldquo;I&rsquo;m done&rdquo; to stop &middot; or just pause a moment
+                {listenWait === 'forever'
+                  ? 'Take as long as you like, then tap “I’m done”'
+                  : `Tap “I’m done”, or stay quiet for ${listenWait} seconds`}
               </span>
             </div>
           )}

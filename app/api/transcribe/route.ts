@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { cleanTranscript } from '@/lib/transcriptCleanup';
 
 // Using the Node.js runtime (not Edge) for this prototype: it has the most
 // reliable FormData/Blob handling across environments. Swap to `edge` later
@@ -40,7 +41,8 @@ export async function POST(req: NextRequest) {
     forwardForm.append('file', audio, filename);
     forwardForm.append('model', 'whisper-large-v3');
     forwardForm.append('prompt', ARCHAIC_PROMPT);
-    forwardForm.append('response_format', 'json');
+    // verbose_json splits the text into segments, so silence hallucinations can be dropped.
+    forwardForm.append('response_format', 'verbose_json');
     forwardForm.append('language', 'en');
 
     const groqRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
@@ -61,7 +63,7 @@ export async function POST(req: NextRequest) {
     }
 
     const data = await groqRes.json();
-    return NextResponse.json({ transcript: data.text ?? '' });
+    return NextResponse.json({ transcript: cleanTranscript(data) });
   } catch (err) {
     console.error('Transcription route failed:', err);
     return NextResponse.json({ error: 'Transcription failed. See server logs.' }, { status: 500 });

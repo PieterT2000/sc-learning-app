@@ -17,11 +17,12 @@ deployed, with a real fallback chain. What works end-to-end:
 | Core loop: record → transcribe → diff → score | ✅ all three modes |
 | Groq Whisper STT proxy with archaic prompt hint | ✅ `app/api/transcribe` |
 | TTS reads the question aloud | ✅ **better than planned** — Azure `en-GB` neural voice (`app/api/tts`), browser `speechSynthesis` fallback + watchdog |
-| Hands-free full session loop, screen untouched | ✅ screen wake lock, spoken feedback, Next-question button to skip it |
+| Hands-free full session loop, screen untouched | ✅ screen wake lock, spoken feedback, Next-question button, adjustable waiting time (3 / 10 / 30 s / forever) |
+| Speak & edit (not hands-free) | ✅ added from user testing — record, correct the text, then check |
 | **Failure handling** | ✅ no-mic / Groq-down / repeated misses all fall back to type-the-answer (PR #8) |
 | Three grading modes | ⚠️ Easy / **Medium** / Hard — design wants Easy / **Learning** / Hard |
 | Word-level visual diff | ✅ `lib/wordDiff.ts` + chip UI matching the wireframe |
-| Streaks / mastery / badges | ⚠️ works, but `localStorage` only and a single 0–100 track, not per-mode |
+| Streaks / mastery / badges | ⚠️ streak and badges hidden until built properly; mastery is a single 0–100 track, not per-mode |
 | Question selection | ✅ **bonus** — 46 named sets (number blocks + WSC themes/topics), not in the design |
 | Wireframe-aligned UI, Noto Serif, Tailwind | ✅ (PR #5) |
 | App icon / favicon | ✅ (PR #9) |
@@ -57,7 +58,8 @@ What the design doc calls for that **does not exist yet**:
    there; env vars set in the Vercel dashboard.
 
 5. **v1 keeps every prototype feature** — all three grading modes (incl.
-   Medium), question sets, hands-free, feedback levels, local streaks/badges.
+   Medium), question sets, hands-free, feedback levels. *(Amended after user
+   testing: streak and badges are hidden until they're properly built.)*
    Nothing gets cut for v1. Learning mode, groups, and leaderboards are *new*
    work deferred to v1.1.
 

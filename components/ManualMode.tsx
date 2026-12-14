@@ -6,7 +6,6 @@ import { scoreAnswer, type ScoreResult, type Mode } from '@/lib/scoring';
 import { fetchFeedbackText } from '@/lib/feedbackClient';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
 import { transcribeAudio } from '@/lib/transcribeAudio';
-import { startLiveCaption, type LiveCaptionHandle, type LiveCaptionStatus } from '@/lib/liveCaption';
 import { DiffResult } from './DiffResult';
 
 type Phase = 'idle' | 'recording' | 'transcribing' | 'result';
@@ -29,19 +28,14 @@ export function ManualMode() {
   const [error, setError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState('');
   const [result, setResult] = useState<ScoreResult | null>(null);
-  const [liveCaption, setLiveCaption] = useState('');
-  const [captionStatus, setCaptionStatus] = useState<LiveCaptionStatus | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const mimeTypeRef = useRef('');
-  const captionRef = useRef<LiveCaptionHandle | null>(null);
 
   const question = seedQuestions[index];
 
   const handleRecordingComplete = useCallback(async () => {
-    captionRef.current?.stop();
-    captionRef.current = null;
     try {
       const mimeType = mimeTypeRef.current || 'audio/webm';
       const blob = new Blob(chunksRef.current, { type: mimeType });
@@ -71,8 +65,6 @@ export function ManualMode() {
     setError(null);
     setTranscript('');
     setResult(null);
-    setLiveCaption('');
-    setCaptionStatus(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const mimeType = getSupportedMimeType();
@@ -93,12 +85,6 @@ export function ManualMode() {
       mediaRecorderRef.current = recorder;
       recorder.start();
       setPhase('recording');
-      // Live caption is purely a display nicety - the real scoring transcript
-      // still comes from Groq via handleRecordingComplete above.
-      captionRef.current = startLiveCaption(
-        (text) => setLiveCaption(text),
-        (status) => setCaptionStatus(status)
-      );
     } catch (err) {
       console.error(err);
       setError('Could not access the microphone. On iOS this requires HTTPS (or localhost) - see README.');
@@ -155,23 +141,12 @@ export function ManualMode() {
       )}
 
       {phase === 'recording' && (
-        <div>
-          <button
-            onClick={stopRecording}
-            className="w-full cursor-pointer rounded-[10px] border-0 bg-diff-bad px-6 py-4 text-base font-semibold text-white"
-          >
-            Stop Recording
-          </button>
-          <div className="mt-4 min-h-[24px] rounded-xl bg-card p-4 text-[15px] italic leading-relaxed text-[#555]">
-            {captionStatus === 'unsupported'
-              ? 'Live captions aren’t supported in this browser (try Chrome).'
-              : captionStatus === 'error'
-                ? 'Live captions hit an error — check the browser console for details.'
-                : liveCaption
-                  ? `"${liveCaption}…"`
-                  : 'Listening for captions…'}
-          </div>
-        </div>
+        <button
+          onClick={stopRecording}
+          className="w-full cursor-pointer rounded-[10px] border-0 bg-diff-bad px-6 py-4 text-base font-semibold text-white"
+        >
+          Stop Recording
+        </button>
       )}
 
       {phase === 'transcribing' && <p className="text-[15px] text-[#555]">Transcribing…</p>}

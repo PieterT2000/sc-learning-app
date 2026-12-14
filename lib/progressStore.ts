@@ -1,6 +1,7 @@
 import seedQuestions from './seed.json';
 import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from './feedbackLevels';
 import { ALL_SET_ID } from './questionSets';
+import { DEFAULT_LISTEN_WAIT, type ListenWait } from './handsFreeConfig';
 
 const STORAGE_KEY = 'catechism-voice-progress-v1';
 const SETTINGS_KEY = 'catechism-voice-settings-v1';
@@ -85,11 +86,19 @@ export interface Settings {
   feedbackLevel: FeedbackLevel;
   /** id of the chosen question set (see lib/questionSets.ts). */
   questionSetId: string;
+  /** Hands-free: how long a quiet pause lasts before the answer is checked. */
+  listenWait: ListenWait;
+  /** Hands-free, or speak and then edit the text before it is checked. */
+  answerStyle: AnswerStyle;
 }
+
+export type AnswerStyle = 'hands-free' | 'review';
 
 const DEFAULT_SETTINGS: Settings = {
   feedbackLevel: DEFAULT_FEEDBACK_LEVEL,
   questionSetId: ALL_SET_ID,
+  listenWait: DEFAULT_LISTEN_WAIT,
+  answerStyle: 'hands-free',
 };
 
 export function loadSettings(): Settings {
@@ -142,28 +151,4 @@ export function getSessionQuestions(allowedIds?: number[]): CatechismQuestion[] 
 
 export function getTotalQuestions(): number {
   return allQuestions.length;
-}
-
-export interface Badge {
-  emoji: string;
-  label: string;
-  earned: boolean;
-}
-
-/**
- * Badge thresholds are placeholder values to match the wireframe's visual
- * density (a handful earned, a handful not) - not tuned against any real
- * pacing data. Worth revisiting once there's actual usage to look at.
- */
-export function getBadges(state: ProgressState): Badge[] {
-  const mastered = getMasteredCount(state);
-  const total = getTotalQuestions();
-  return [
-    { emoji: '🔥', label: '3-day streak', earned: state.streak >= 3 },
-    { emoji: '📖', label: 'First question mastered', earned: mastered >= 1 },
-    { emoji: '⭐', label: '10 mastered', earned: mastered >= 10 },
-    { emoji: '🏆', label: '25 mastered', earned: mastered >= 25 },
-    { emoji: '👑', label: '50 mastered', earned: mastered >= 50 },
-    { emoji: '💎', label: 'All mastered', earned: total > 0 && mastered >= total },
-  ];
 }

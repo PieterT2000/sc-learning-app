@@ -1,11 +1,10 @@
 /**
- * How much the app tells you after each attempt, chosen on the Home screen
+ * How much the app tells you after each attempt, chosen on the Settings screen
  * and remembered in localStorage (see progressStore.ts). This only changes
  * what's *spoken* in hands-free mode and whether the correct answer is read
  * back - the on-screen result (verdict + green/red diff) is always shown.
  *
- * In hands-free mode any of these can be cut short by saying "next question"
- * (or tapping Next) while it's playing.
+ * Any of these can be cut short by tapping "Next question" while it's playing.
  */
 export type FeedbackLevel = 'brief' | 'full' | 'repeat' | 'full-repeat';
 
