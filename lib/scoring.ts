@@ -65,22 +65,39 @@ export interface Grade {
 
 const strip = (raw: string) => raw.toLowerCase().replace(/[^a-z0-9]/g, '');
 
-const SAME_WORD = new Map<string, string>();
-for (const [main, ...others] of dictionary.sameWord) {
-  for (const other of others) SAME_WORD.set(strip(other), strip(main));
+/** Maps every other written form in a group to the first. */
+function formMap(groups: string[][]): Map<string, string> {
+  return new Map(
+    groups.flatMap(([main, ...others]) => others.map((o) => [strip(o), strip(main)] as const))
+  );
 }
 
-const SAME_PHRASE = dictionary.samePhrase.map(([main, ...others]) => ({
-  pattern: new RegExp(`\\b(?:${others.join('|')})\\b`, 'gi'),
-  main,
-}));
+const phraseRules = (groups: string[][]) =>
+  groups.map(([main, ...others]) => ({
+    pattern: new RegExp(`\\b(?:${others.join('|')})\\b`, 'gi'),
+    main,
+  }));
+
+// Spelling and spacing are only how speech-to-text happened to write it, so
+// they never count. Old forms and modern names are different words: forgiven
+// below Gold, but not for "word perfect".
+const SPELLING = formMap(dictionary.sameSpelling);
+const OLD_FORMS = formMap(dictionary.oldForms);
+const SPACING = phraseRules(dictionary.sameSpacing);
+const MODERN_NAMES = phraseRules(dictionary.modernNames);
 
 const HARD_TO_HEAR = new Set(dictionary.hardToHear.map(strip));
 
-/** The key two words are compared by: case, punctuation and old forms ignored. */
-function wordKey(raw: string): string {
+/** The key two words are compared by for Gold: case, punctuation and spelling ignored. */
+function exactKey(raw: string): string {
   const key = strip(raw);
-  return SAME_WORD.get(key) ?? key;
+  return SPELLING.get(key) ?? key;
+}
+
+/** The key below Gold, where old forms match modern ones too. */
+function wordKey(raw: string): string {
+  const key = exactKey(raw);
+  return OLD_FORMS.get(key) ?? key;
 }
 
 interface Word {
@@ -88,12 +105,13 @@ interface Word {
   key: string;
 }
 
-function toWords(text: string): Word[] {
+function toWords(text: string, keyOf: (raw: string) => string = wordKey): Word[] {
   let out = (text ?? '').replace(/-/g, ' ').replace(/&/g, ' and ');
-  for (const { pattern, main } of SAME_PHRASE) out = out.replace(pattern, main);
+  const rules = keyOf === exactKey ? SPACING : [...SPACING, ...MODERN_NAMES];
+  for (const { pattern, main } of rules) out = out.replace(pattern, main);
   return out
     .split(/\s+/)
-    .map((raw) => ({ raw, key: wordKey(raw) }))
+    .map((raw) => ({ raw, key: keyOf(raw) }))
     .filter((w) => w.key);
 }
 
@@ -166,12 +184,22 @@ export function inOrder(phrases: string[], text: string): boolean {
 
 const ENTRIES = new Map(dictionary.questions.map((q) => [q.id, q]));
 
-/** The old or unusual words in a question's answer, to prime speech-to-text with. */
+/**
+ * The old or unusual words in a question's answer, to prime speech-to-text
+ * with - so that "hath" isn't written down as "has" and cost a Gold.
+ */
 export function hardWordsFor(questionId: number): string[] {
   const entry = ENTRIES.get(questionId);
   if (!entry) return [];
-  const said = new Set(toWords(entry.answer).map((w) => w.key));
-  return dictionary.hardToHear.filter((w) => said.has(wordKey(w)));
+  const inAnswer = new Set(toWords(entry.answer, exactKey).map((w) => w.key));
+  const old = dictionary.oldForms.flatMap((group) => group.slice(1));
+  const names = dictionary.modernNames
+    .map(([main]) => main)
+    .filter((name) => entry.answer.toLowerCase().includes(name));
+  return [
+    ...new Set([...dictionary.hardToHear, ...old].filter((w) => inAnswer.has(exactKey(w)))),
+    ...names,
+  ];
 }
 
 const countNegations = (words: Word[]) => words.filter((w) => NEGATIONS.has(w.key)).length;
@@ -196,11 +224,13 @@ export function gradeAnswer(question: { id: number }, spoken: string): Grade {
   const answer = toWords(entry.answer);
   const said = tidy(toWords(spoken), answer);
 
-  // Word for word.
+  // Word for word: old forms and modern names count against this.
+  const exactAnswer = toWords(entry.answer, exactKey);
+  const exactSaid = tidy(toWords(spoken, exactKey), exactAnswer);
   const { diffs } = wordLevelDiff(
-    answer.map((w) => w.raw).join(' '),
-    said.map((w) => w.raw).join(' '),
-    wordKey
+    exactAnswer.map((w) => w.raw).join(' '),
+    exactSaid.map((w) => w.raw).join(' '),
+    exactKey
   );
   const missing = diffs.filter((d) => d.op === -1).map((d) => trimEdges(d.word));
   const added = diffs.filter((d) => d.op === 1).map((d) => trimEdges(d.word));

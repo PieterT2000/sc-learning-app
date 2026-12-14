@@ -32,8 +32,8 @@ const is = (name: string, id: number, said: string, level: string) => {
 
 console.log('gold: every word');
 is('Q1 "forever", punctuation and apostrophes ignored', 1, 'Mans chief end is to glorify God and to enjoy him forever', 'gold');
-is('Q6 digits and "Holy Spirit"', 6, 'There are 3 persons in the Godhead, the Father, the Son, and the Holy Spirit, and these 3 are one God, the same in substance, equal in power and glory', 'gold');
-is('old and new forms of a word are the same (hath/has)', 7, 'The decrees of God are his eternal purpose according to the counsel of his will whereby for his own glory he has foreordained whatsoever comes to pass', 'gold');
+is('Q6 digits for numbers', 6, 'There are 3 persons in the Godhead, the Father, the Son, and the Holy Ghost, and these 3 are one God, the same in substance, equal in power and glory', 'gold');
+is('American spelling and joined words', 63, 'The fifth commandment is, Honour thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee', 'gold');
 is('"um" and a stutter are ignored', 1, "Um, man's chief end is is to glorify God, and to, er, enjoy him for ever", 'gold');
 is('a one-letter slip in a hard word is forgiven', 33, "Justification is an act of God's free grace, wherein he pardoneth all our sins, and accepteth us as righteous in his sight, only for the righteousness of Christ inputed to us, and received by faith alone", 'gold');
 check(
@@ -42,23 +42,29 @@ check(
   seed.filter((q) => grade(q.id, q.answer).level !== 'gold').map((q) => q.id)
 );
 
+console.log('not word perfect: old forms and modern names');
+is('"has" for "hath" is Silver, not Gold', 7, 'The decrees of God are his eternal purpose according to the counsel of his will whereby for his own glory he has foreordained whatsoever comes to pass', 'silver');
+is('"Holy Spirit" for "Holy Ghost" is Silver, not Gold', 6, 'There are three persons in the Godhead, the Father, the Son, and the Holy Spirit, and these three are one God, the same in substance, equal in power and glory', 'silver');
+is('"you shall" for "thou shalt" is Silver', 73, 'The eighth commandment is, you shall not steal', 'silver');
+check('old words in the answer are hinted to speech-to-text', hardWordsFor(7).includes('hath') && hardWordsFor(6).includes('holy ghost'), [hardWordsFor(7), hardWordsFor(6)]);
+
 console.log('silver: the catechism’s own words, in order');
-is('Q2 with "the Word of God"', 2, 'The Word of God in the Old and New Testaments is the only rule', 'silver');
+is('Q2 with "the Word of God"', 2, 'The Word of God is our rule', 'silver');
 is('Q1 without restating the question', 1, 'To glorify God and enjoy him for ever', 'silver');
 is('Q45 just the commandment', 45, 'Thou shalt have no other gods before me', 'silver');
 
 console.log('bronze: every idea, any order or accepted words');
-is('Q2 "the Bible" for "the Word of God"', 2, 'The Bible, in the Old and New Testaments, is the only rule', 'bronze');
-is('Q2 own words, out of order', 2, 'The only rule is the Word of God, in the Old and New Testaments', 'bronze');
+is('Q2 "the Bible" for "the Word of God"', 2, 'The Bible is our rule', 'bronze');
+is('Q3 own words, out of order', 3, 'What duty God requires of man, and what man is to believe concerning God', 'bronze');
 is('Q1 substitutes and word endings', 1, 'Praising God and delighting in him always', 'bronze');
 is('Q14 "not obeying" is an accepted phrase, not a reversal', 14, "Sin is not obeying, or breaking, God's law", 'bronze');
 {
-  const g = grade(2, 'The Bible, in the Old and New Testaments, is the only rule');
+  const g = grade(2, 'The Bible is our rule');
   check('the substitute is reported', g.swaps.some((s) => s.expected === 'Word of God' && s.said === 'Bible'), g.swaps);
 }
 
 console.log('no grade');
-is('Q2 missing one idea (the Testaments)', 2, 'The Word of God is the only rule', 'none');
+is('Q3 missing one idea (our duty)', 3, 'The Scriptures teach what man is to believe concerning God', 'none');
 is('Q4 missing one attribute', 4, 'God is a Spirit, infinite, eternal, and unchangeable, in his being, wisdom, power, holiness, justice, and goodness', 'none');
 is('an added "not" turns the meaning round', 1, 'Man’s chief end is not to glorify God and enjoy him for ever', 'none');
 is('nothing said', 1, '', 'none');

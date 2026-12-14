@@ -141,10 +141,14 @@ reaches, by a deterministic grader (`lib/scoring.ts`):
 | **Bronze** | "Getting there" | every key idea, in any order, accepted substitutes allowed ("the Bible" for "the Word of God") |
 | *No grade* (dark grey) | | a key idea is missing, or a "not" / "never" was added |
 
+Gold is strict: "has" for "hath" or "Holy Spirit" for "Holy Ghost" is Silver.
+It ignores only punctuation, spelling (honour/honor), spacing (for ever/forever),
+digits, hesitations and a one-letter slip in a hard word.
+
 **The grading dictionary** (`lib/gradingDictionary.json`) holds, for all 107
 questions, the key ideas, the words each needs, and the substitutes Bronze
-accepts, plus global lists of old/new word forms and hard-to-hear words. It is a
-**draft for review**: edit it directly and run `npm run test:scoring`, which
+accepts, plus global lists of spellings, old word forms and hard-to-hear words.
+It is **under review** (each question has a `reviewed` flag): edit it directly and run `npm run test:scoring`, which
 checks that the catechism wording is in each answer, every substitute is
 accepted and no idea can be skipped.
 
