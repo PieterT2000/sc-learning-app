@@ -1,19 +1,19 @@
-import type { ProseScore } from './scoring';
+import type { Grade } from './scoring';
 
 const FEEDBACK_TIMEOUT_MS = 7000;
 
 /**
- * Hybrid feedback: the deterministic engine has already decided pass/fail and
- * exactly what's missing / extra / out of order / word perfect. This asks the
- * server to phrase those same facts as a natural sentence or two via a Groq
- * LLM, so hands-free mode has something worth reading aloud.
+ * Hybrid feedback: the deterministic engine has already decided the level and
+ * exactly what's missing or added. This asks the server to phrase those same
+ * facts as a natural sentence or two via a Groq LLM, so hands-free mode has
+ * something worth reading aloud.
  *
  * Any failure (no API key, network, rate limit, timeout, malformed response)
- * falls back to `score.feedback`, the deterministic template - the caller
+ * falls back to `grade.feedback`, the deterministic template - the caller
  * always gets usable text, and the hands-free loop never stalls waiting.
  */
 export async function fetchFeedbackText(
-  score: ProseScore,
+  grade: Grade,
   reference: string,
   transcript: string
 ): Promise<string> {
@@ -26,27 +26,24 @@ export async function fetchFeedbackText(
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
       body: JSON.stringify({
-        mode: score.mode,
+        level: grade.level,
         reference,
         transcript,
-        passed: score.passed,
-        wordPerfect: score.wordPerfect,
-        orderCorrect: score.orderCorrect,
-        missingKeyWords: score.missingKeyWords,
-        extraKeyWords: score.extraKeyWords,
-        outOfOrder: score.outOfOrder,
-        keyWordsMatched: score.keyWordsMatched,
-        keyWordsTotal: score.keyWordsTotal,
+        missingKeyWords: grade.missingKeyWords,
+        extraKeyWords: grade.extraKeyWords,
+        keyWordsMatched: grade.keyWordsMatched,
+        keyWordsTotal: grade.keyWordsTotal,
+        wordChanges: grade.wordChanges,
       }),
     });
-    if (!res.ok) return score.feedback;
+    if (!res.ok) return grade.feedback;
 
     const data = (await res.json()) as { feedback?: unknown };
     return typeof data.feedback === 'string' && data.feedback.trim()
       ? data.feedback.trim()
-      : score.feedback;
+      : grade.feedback;
   } catch {
-    return score.feedback;
+    return grade.feedback;
   } finally {
     clearTimeout(timer);
   }

@@ -14,15 +14,15 @@ deployed, with a real fallback chain. What works end-to-end:
 
 | Design-doc piece | State |
 | --- | --- |
-| Core loop: record → transcribe → diff → score | ✅ all three modes |
+| Core loop: record → transcribe → diff → score | ✅ |
 | Groq Whisper STT proxy with archaic prompt hint | ✅ `app/api/transcribe` |
 | TTS reads the question aloud | ✅ **better than planned** — Azure `en-GB` neural voice (`app/api/tts`), browser `speechSynthesis` fallback + watchdog |
 | Hands-free full session loop, screen untouched | ✅ screen wake lock, spoken feedback, Next-question button, adjustable waiting time (3 / 10 / 30 s / forever) |
 | Speak & edit (not hands-free) | ✅ added from user testing — record, correct the text, then check |
 | **Failure handling** | ✅ no-mic / Groq-down / repeated misses all fall back to type-the-answer (PR #8) |
-| Three grading modes | ⚠️ Easy / **Medium** / Hard — design wants Easy / **Learning** / Hard |
+| Grading | ✅ automatic: each answer earns Easy / Medium / Hard (user testing replaced choosing a mode) |
 | Word-level visual diff | ✅ `lib/wordDiff.ts` + chip UI matching the wireframe |
-| Per-mode mastery, progress screen, session summary | ✅ "90%+ in 3 sessions", per mode, in `localStorage` |
+| Question marks, progress screen, session summary | ✅ best level per question, in `localStorage` |
 | Streaks / badges | ⚠️ hidden until built properly (streak is still recorded) |
 | Question selection | ✅ **bonus** — 46 named sets (number blocks + WSC themes/topics), not in the design |
 | Wireframe-aligned UI, Noto Serif, Tailwind | ✅ (PR #5) |
@@ -59,7 +59,8 @@ What the design doc calls for that **does not exist yet**:
 
 5. **v1 keeps every prototype feature** — all three grading modes (incl.
    Medium), question sets, hands-free, feedback levels. *(Amended after user
-   testing: streak and badges are hidden until they're properly built.)*
+   testing: there is no mode to choose, answers are graded automatically, and
+   streak and badges are hidden until they're properly built.)*
    Nothing gets cut for v1. Learning mode, groups, and leaderboards are *new*
    work deferred to v1.1.
 
@@ -140,7 +141,7 @@ honest about failure.
 - [ ] Supabase Auth: anonymous session, upgrade via magic link / Google
 - [ ] Row-level security on every user-scoped table
 - [ ] Refactor `progressStore.ts` into a storage interface: `localStorage` when logged out, write-through to Supabase when logged in, reconcile local → remote on sign-in
-- [x] Per-mode mastery: tracked independently; "90%+ in 3 sessions" (design §"Mastery Definition") — built early, `localStorage` only
+- [x] Progress per question: the best level reached (replaces the design's per-mode "90%+ in 3 sessions") — `localStorage` only
 
 ### Phase 3 — Formation content (PARKED — revisit after Phase 2)
 

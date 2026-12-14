@@ -6,7 +6,7 @@
  * until "Check answer", and nothing advances until you say so.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { scoreAnswer, type ScoreResult } from '@/lib/scoring';
+import { gradeAnswer, type Grade } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
 import type { FeedbackLevel } from '@/lib/feedbackLevels';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
@@ -18,9 +18,7 @@ import { useWakeLock } from '@/lib/useWakeLock';
 import { recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
-import type { StudyMode } from './HomeScreen';
-
-const MODE_LABELS: Record<StudyMode, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+import { QuestionBar } from './QuestionBar';
 
 type Phase = 'compose' | 'recording' | 'transcribing' | 'result';
 
@@ -31,12 +29,10 @@ const secondaryButton =
 const linkButton = 'mt-2 w-full cursor-pointer border-0 bg-transparent py-3 text-sm text-muted';
 
 export function ReviewMode({
-  mode,
   feedbackLevel,
   questions,
   onExit,
 }: {
-  mode: StudyMode;
   feedbackLevel: FeedbackLevel;
   questions: CatechismQuestion[];
   onExit: (answers: SessionAnswer[], completed: boolean) => void;
@@ -46,7 +42,7 @@ export function ReviewMode({
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false); // show the text box even while it's empty
   const [submitted, setSubmitted] = useState('');
-  const [result, setResult] = useState<ScoreResult | null>(null);
+  const [result, setResult] = useState<Grade | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [micLevel, setMicLevel] = useState(0);
 
@@ -61,7 +57,7 @@ export function ReviewMode({
   const maxTimerRef = useRef<ReturnType<typeof setTimeout>>();
 
   const { acquire: acquireWakeLock } = useWakeLock();
-  const { record, addFeedback, answers } = useSessionLog(mode);
+  const { record, addFeedback, answers, progress } = useSessionLog();
   const question = questions[index];
   const isLast = index >= questions.length - 1;
 
@@ -181,7 +177,7 @@ export function ReviewMode({
     const speech = speechRef.current;
     const stale = () => turn !== turnRef.current || speech !== speechRef.current;
 
-    const scored = scoreAnswer(mode, question.answer, answer);
+    const scored = gradeAnswer(question.answer, answer);
     setSubmitted(answer);
     setResult(scored);
     setError(null);
@@ -196,7 +192,7 @@ export function ReviewMode({
       (feedback) => {
         addFeedback(question.id, feedback);
         if (turn !== turnRef.current) return;
-        setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur));
+        setResult((cur) => (cur ? { ...cur, feedback } : cur));
       }
     );
     for (const u of utterances) {
@@ -240,7 +236,10 @@ export function ReviewMode({
         <span>
           Question {index + 1} of {questions.length}
         </span>
-        <span>{MODE_LABELS[mode]} Mode · Speak &amp; edit</span>
+        <span>Speak &amp; edit</span>
+      </div>
+      <div className="mb-4">
+        <QuestionBar ids={questions.map((q) => q.id)} progress={progress} currentId={question.id} />
       </div>
       <div className="mb-2 text-[13px] tracking-[1px] text-muted">QUESTION {question.id}</div>
       <h1 className="mb-6 text-xl font-semibold leading-normal text-ink">{question.question}</h1>

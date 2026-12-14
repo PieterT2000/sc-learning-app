@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { HomeScreen, type StudyMode } from '@/components/HomeScreen';
+import { HomeScreen } from '@/components/HomeScreen';
 import { HandsFreeMode } from '@/components/HandsFreeMode';
 import { ReviewMode } from '@/components/ReviewMode';
 import { SettingsScreen } from '@/components/SettingsScreen';
@@ -25,7 +25,6 @@ type View = 'home' | 'hands-free' | 'review' | 'summary' | 'progress' | 'setting
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
-  const [mode, setMode] = useState<StudyMode>('easy');
   const [answerStyle, setAnswerStyle] = useState<AnswerStyle>('hands-free');
   const [feedbackLevel, setFeedbackLevel] = useState<FeedbackLevel>(DEFAULT_FEEDBACK_LEVEL);
   const [listenWait, setListenWait] = useState<ListenWait>(DEFAULT_LISTEN_WAIT);
@@ -34,7 +33,6 @@ export default function Home() {
     answers: [],
     completed: false,
   });
-  const [progressMode, setProgressMode] = useState<StudyMode>('easy');
 
   // Must run inside a tap: Speak & edit reads the first question on arrival, so
   // audio has to be unlocked here.
@@ -46,18 +44,13 @@ export default function Home() {
   };
 
   const beginSession = (
-    chosenMode: StudyMode,
     chosenFeedbackLevel: FeedbackLevel,
     chosenQuestionSetId: string,
     chosenStyle: AnswerStyle
   ) => {
-    setMode(chosenMode);
     setFeedbackLevel(chosenFeedbackLevel);
     setListenWait(loadSettings().listenWait);
-    startSession(
-      getSessionQuestions(chosenMode, idsForQuestionSet(chosenQuestionSetId)),
-      chosenStyle
-    );
+    startSession(getSessionQuestions(idsForQuestionSet(chosenQuestionSetId)), chosenStyle);
   };
 
   // Anything answered gets a review screen; otherwise straight home.
@@ -73,10 +66,7 @@ export default function Home() {
           onBeginSession={beginSession}
           onOpenSettings={() => setView('settings')}
           onOpenPicker={() => setView('picker')}
-          onOpenProgress={(m) => {
-            setProgressMode(m);
-            setView('progress');
-          }}
+          onOpenProgress={() => setView('progress')}
         />
       )}
 
@@ -86,7 +76,6 @@ export default function Home() {
 
       {view === 'progress' && (
         <ProgressScreen
-          initialMode={progressMode}
           onBack={() => setView('home')}
           onPractiseSet={(setId) => {
             saveSettings({ questionSetId: setId });
@@ -97,7 +86,6 @@ export default function Home() {
 
       {view === 'hands-free' && (
         <HandsFreeMode
-          mode={mode}
           feedbackLevel={feedbackLevel}
           listenWait={listenWait}
           questions={sessionQuestions}
@@ -107,7 +95,6 @@ export default function Home() {
 
       {view === 'review' && (
         <ReviewMode
-          mode={mode}
           feedbackLevel={feedbackLevel}
           questions={sessionQuestions}
           onExit={endSession}
@@ -116,11 +103,10 @@ export default function Home() {
 
       {view === 'summary' && (
         <SessionSummary
-          mode={mode}
           answers={summary.answers}
           totalQuestions={sessionQuestions.length}
           completed={summary.completed}
-          onPractiseAgain={(ids) => startSession(getSessionQuestions(mode, ids), answerStyle)}
+          onPractiseAgain={(ids) => startSession(getSessionQuestions(ids), answerStyle)}
           onDone={() => setView('home')}
         />
       )}

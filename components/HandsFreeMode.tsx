@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { scoreAnswer, type ScoreResult } from '@/lib/scoring';
+import { gradeAnswer, type Grade } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
 import { FEEDBACK_LEVELS, type FeedbackLevel } from '@/lib/feedbackLevels';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
@@ -18,19 +18,7 @@ import { useWakeLock } from '@/lib/useWakeLock';
 import { recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
-import type { StudyMode } from './HomeScreen';
-
-const MODE_LABELS: Record<StudyMode, string> = {
-  easy: 'Easy Mode',
-  medium: 'Medium Mode',
-  hard: 'Hard Mode',
-};
-
-const MODE_META: Record<StudyMode, { icon: string; blurb: string }> = {
-  easy: { icon: '📖', blurb: 'key ideas, any order' },
-  medium: { icon: '📚', blurb: 'key ideas, in order' },
-  hard: { icon: '⚔️', blurb: 'every word, exactly' },
-};
+import { QuestionBar } from './QuestionBar';
 
 // How many questions to spell out on the start-screen overview before
 // collapsing the rest into a "+ N more" line.
@@ -49,13 +37,11 @@ type Phase =
   | 'complete';
 
 export function HandsFreeMode({
-  mode,
   feedbackLevel,
   listenWait,
   questions,
   onExit,
 }: {
-  mode: StudyMode;
   feedbackLevel: FeedbackLevel;
   listenWait: ListenWait;
   questions: CatechismQuestion[];
@@ -65,7 +51,7 @@ export function HandsFreeMode({
   const [index, setIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState('');
-  const [result, setResult] = useState<ScoreResult | null>(null);
+  const [result, setResult] = useState<Grade | null>(null);
   const [micLevel, setMicLevel] = useState(0);
   const [typedAnswer, setTypedAnswer] = useState('');
   // Persistent (session-long) fallback notice, separate from the transient `error`.
@@ -84,7 +70,7 @@ export function HandsFreeMode({
 
   const { acquire: acquireWakeLock, release: releaseWakeLock } = useWakeLock();
 
-  const { record, addFeedback, answers } = useSessionLog(mode);
+  const { record, addFeedback, answers, progress } = useSessionLog();
 
   const activeRef = useRef(false); // false once the session has been torn down
   const completedRef = useRef(false); // every question in the set has been answered
@@ -278,7 +264,7 @@ export function HandsFreeMode({
   // Everything downstream of "we have a scored answer" - shared by the spoken
   // path (handleAnswer) and the typed fallback (submitTypedAnswer).
   const presentResult = useCallback(
-    async (scored: ScoreResult, answerText: string) => {
+    async (scored: Grade, answerText: string) => {
       const q = questions[currentIndexRef.current];
       setTranscript(answerText);
       setResult(scored);
@@ -298,7 +284,7 @@ export function HandsFreeMode({
         feedbackLevel,
         (feedback) => {
           addFeedback(q.id, feedback);
-          setResult((cur) => (cur && cur.mode !== 'hard' ? { ...cur, feedback } : cur));
+          setResult((cur) => (cur ? { ...cur, feedback } : cur));
         }
       );
       if (!activeRef.current) return;
@@ -347,7 +333,7 @@ export function HandsFreeMode({
       }
 
       noAnswerCountRef.current = 0;
-      await presentResult(scoreAnswer(mode, q.answer, text), text);
+      await presentResult(gradeAnswer(q.answer, text), text);
     } catch (err) {
       console.error(err);
       if (!activeRef.current) return;
@@ -360,7 +346,7 @@ export function HandsFreeMode({
       setPhase('typing');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentResult, handleNoAnswer, questions, mode]);
+  }, [presentResult, handleNoAnswer, questions]);
 
   const startSession = useCallback(async () => {
     setError(null);
@@ -401,8 +387,8 @@ export function HandsFreeMode({
     const q = questions[currentIndexRef.current];
     setError(null);
     noAnswerCountRef.current = 0;
-    await presentResult(scoreAnswer(mode, q.answer, typed), typed);
-  }, [typedAnswer, questions, mode, presentResult]);
+    await presentResult(gradeAnswer(q.answer, typed), typed);
+  }, [typedAnswer, questions, presentResult]);
 
   const retryRecording = useCallback(() => {
     if (!streamRef.current) return;
@@ -490,9 +476,9 @@ export function HandsFreeMode({
               </span>
             </div>
             <div className="mb-2.5 flex gap-3">
-              <span className={cls.overviewKey}>DIFFICULTY</span>
+              <span className={cls.overviewKey}>GRADING</span>
               <span className={cls.overviewVal}>
-                {MODE_META[mode].icon} {MODE_LABELS[mode]} — {MODE_META[mode].blurb}
+                Each answer earns Easy, Medium or Hard, by how close you get.
               </span>
             </div>
             <div className="flex gap-3">
@@ -548,7 +534,14 @@ export function HandsFreeMode({
             <span>
               Question {index + 1} of {questions.length}
             </span>
-            <span>{MODE_LABELS[mode]}</span>
+            <span>Hands-free</span>
+          </div>
+          <div className="mb-4">
+            <QuestionBar
+              ids={questions.map((q) => q.id)}
+              progress={progress}
+              currentId={question.id}
+            />
           </div>
           <div className={cls.sectionLabel}>QUESTION {question.id}</div>
           <h1 className="mb-6 text-xl font-semibold leading-normal text-ink">{question.question}</h1>

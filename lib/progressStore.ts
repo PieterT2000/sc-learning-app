@@ -1,11 +1,8 @@
 /**
  * Progress lives in localStorage (Supabase sync is Phase 2 - see
- * docs/production-roadmap.md). Each grading mode is tracked separately, per
- * the design doc's mastery definition:
- *
- *   A question is mastered in a mode once it has scored MASTERY_SCORE+ in
- *   MASTERY_SESSIONS separate sessions (they needn't be consecutive). Easy,
- *   Medium and Hard are independent.
+ * docs/production-roadmap.md). Each question keeps the highest level it has
+ * been answered to (see lib/scoring.ts); a weaker later attempt doesn't take
+ * that away, but is flagged.
  *
  * Streak figures are recorded but not shown: the streak and badge UI is hidden
  * until it's properly designed.
@@ -14,67 +11,48 @@ import seedQuestions from './seed.json';
 import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from './feedbackLevels';
 import { ALL_SET_ID } from './questionSets';
 import { DEFAULT_LISTEN_WAIT, type ListenWait } from './handsFreeConfig';
-import type { Mode } from './scoring';
+import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './scoring';
 
-const STORAGE_KEY = 'catechism-voice-progress-v2';
+const STORAGE_KEY = 'catechism-voice-progress-v3';
 const LEGACY_STORAGE_KEY = 'catechism-voice-progress-v1';
 const SETTINGS_KEY = 'catechism-voice-settings-v1';
 
-/** Score (0-100) at/above which an attempt counts as a pass towards mastery. */
-export const MASTERY_SCORE = 90;
-/** Sessions with a pass needed before a question counts as mastered in a mode. */
-export const MASTERY_SESSIONS = 3;
+/** How a question is marked: not tried, or the best level reached. */
+export type Mark = 'new' | Level;
 
-export const MODES: readonly Mode[] = ['easy', 'medium', 'hard'];
-export const MODE_NAMES: Record<Mode, string> = { easy: 'Easy', medium: 'Medium', hard: 'Hard' };
+export const MARK_LABELS: Record<Mark, string> = { new: 'Not tried', ...LEVEL_LABELS };
+export const MARK_BLURBS: Record<Mark, string> = { new: 'Not attempted yet', ...LEVEL_BLURBS };
+export const MARK_RANK: Record<Mark, number> = { new: -1, ...LEVEL_RANK };
 
-export interface QuestionModeStats {
+export interface QuestionStats {
   attempts: number;
-  /** Best score ever recorded, 0-100. */
-  best: number;
-  /** Most recent score, 0-100. */
-  last: number;
+  /** Highest level ever reached. */
+  best: Level;
+  /** Level of the most recent attempt. */
+  last: Level;
   /** ISO timestamp of the most recent attempt (null for data carried over from v1). */
   lastAt: string | null;
-  /** Ids of the sessions with a passing score, at most MASTERY_SESSIONS of them. */
-  passSessions: string[];
 }
 
 export interface ProgressState {
-  version: 2;
+  version: 3;
   streak: number;
   longestStreak: number;
   lastCompletedDate: string | null; // YYYY-MM-DD, local date of last finished session
   sessionsCompleted: number;
   totalAttempts: number;
-  questions: Record<Mode, Record<number, QuestionModeStats>>;
+  questions: Record<number, QuestionStats>;
 }
-
-export type MasteryStatus = 'new' | 'learning' | 'familiar' | 'mastered';
-
-export const STATUS_LABELS: Record<MasteryStatus, string> = {
-  new: 'Not tried',
-  learning: 'Learning',
-  familiar: 'Familiar',
-  mastered: 'Mastered',
-};
-
-export const STATUS_BLURBS: Record<MasteryStatus, string> = {
-  new: 'Not attempted yet',
-  learning: `Tried, not yet ${MASTERY_SCORE}%+`,
-  familiar: `${MASTERY_SCORE}%+ in 1–${MASTERY_SESSIONS - 1} sessions`,
-  mastered: `${MASTERY_SCORE}%+ in ${MASTERY_SESSIONS} sessions`,
-};
 
 function emptyState(): ProgressState {
   return {
-    version: 2,
+    version: 3,
     streak: 0,
     longestStreak: 0,
     lastCompletedDate: null,
     sessionsCompleted: 0,
     totalAttempts: 0,
-    questions: { easy: {}, medium: {}, hard: {} },
+    questions: {},
   };
 }
 
@@ -89,8 +67,9 @@ function daysBetween(a: string, b: string): number {
 }
 
 /**
- * v1 stored one "best" score per question with no mode. Credit it to Easy - the
- * lowest bar, so nobody is over-credited - as a single passing session.
+ * v1 stored one 0-100 "best" score per question and not which grading mode it
+ * came from. 90+ is credited as Easy, the lowest level, so nobody is
+ * over-credited; anything less counts as not yet.
  */
 function migrateLegacy(raw: string): ProgressState {
   const state = emptyState();
@@ -103,15 +82,9 @@ function migrateLegacy(raw: string): ProgressState {
     state.streak = legacy.streak ?? 0;
     state.longestStreak = state.streak;
     state.lastCompletedDate = legacy.lastCompletedDate ?? null;
-    for (const [id, best] of Object.entries(legacy.bestScores ?? {})) {
-      const score = Number(best) || 0;
-      state.questions.easy[Number(id)] = {
-        attempts: 1,
-        best: score,
-        last: score,
-        lastAt: null,
-        passSessions: score >= MASTERY_SCORE ? ['v1'] : [],
-      };
+    for (const [id, score] of Object.entries(legacy.bestScores ?? {})) {
+      const level: Level = Number(score) >= 90 ? 'easy' : 'none';
+      state.questions[Number(id)] = { attempts: 1, best: level, last: level, lastAt: null };
       state.totalAttempts += 1;
     }
   } catch {
@@ -124,12 +97,8 @@ export function loadProgress(): ProgressState {
   if (typeof window === 'undefined') return emptyState();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<ProgressState>;
-      const base = emptyState();
-      return { ...base, ...parsed, questions: { ...base.questions, ...parsed.questions } };
-    }
-    // First run on v2: carry over v1 progress (the v1 key is left in place).
+    if (raw) return { ...emptyState(), ...(JSON.parse(raw) as Partial<ProgressState>) };
+    // First run on v3: carry over v1 progress (the v1 key is left in place).
     const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (legacy) return migrateLegacy(legacy);
   } catch {
@@ -147,80 +116,46 @@ function save(state: ProgressState): void {
   }
 }
 
-// --- status -----------------------------------------------------------------
+// --- marks ------------------------------------------------------------------
 
-export function getStats(
+export function questionMark(state: ProgressState, questionId: number): Mark {
+  return state.questions[questionId]?.best ?? 'new';
+}
+
+/** The most recent attempt fell short of the best one. */
+export function isSlipping(state: ProgressState, questionId: number): boolean {
+  const stats = state.questions[questionId];
+  return !!stats && LEVEL_RANK[stats.last] < LEVEL_RANK[stats.best];
+}
+
+export function getMarkCounts(
   state: ProgressState,
-  mode: Mode,
-  questionId: number
-): QuestionModeStats | undefined {
-  return state.questions[mode][questionId];
-}
-
-export function questionStatus(state: ProgressState, mode: Mode, questionId: number): MasteryStatus {
-  const stats = getStats(state, mode, questionId);
-  if (!stats) return 'new';
-  if (stats.passSessions.length >= MASTERY_SESSIONS) return 'mastered';
-  return stats.passSessions.length > 0 ? 'familiar' : 'learning';
-}
-
-/** Mastered, but the most recent attempt fell below the bar. */
-export function isSlipping(state: ProgressState, mode: Mode, questionId: number): boolean {
-  const stats = getStats(state, mode, questionId);
-  return (
-    !!stats && questionStatus(state, mode, questionId) === 'mastered' && stats.last < MASTERY_SCORE
-  );
-}
-
-export function getStatusCounts(
-  state: ProgressState,
-  mode: Mode,
   ids: number[] = allQuestions.map((q) => q.id)
-): Record<MasteryStatus, number> {
-  const counts: Record<MasteryStatus, number> = { new: 0, learning: 0, familiar: 0, mastered: 0 };
-  for (const id of ids) counts[questionStatus(state, mode, id)]++;
+): Record<Mark, number> {
+  const counts: Record<Mark, number> = { new: 0, none: 0, easy: 0, medium: 0, hard: 0 };
+  for (const id of ids) counts[questionMark(state, id)]++;
   return counts;
 }
 
 // --- recording --------------------------------------------------------------
 
-/** One per run through a question set; mastery counts distinct sessions. */
-export function newSessionId(): string {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-}
-
-/** Call after every scored answer (spoken or typed). */
-export function recordAnswer(
-  mode: Mode,
-  questionId: number,
-  scorePercent: number,
-  sessionId: string
-): { before: MasteryStatus; after: MasteryStatus } {
+/** Call after every graded answer (spoken or typed). */
+export function recordAnswer(questionId: number, level: Level): { before: Mark; after: Mark } {
   const state = loadProgress();
-  const before = questionStatus(state, mode, questionId);
-  const score = Math.max(0, Math.min(100, Math.round(scorePercent)));
-  const prev = getStats(state, mode, questionId);
+  const prev = state.questions[questionId];
+  const before = questionMark(state, questionId);
+  const best = prev && LEVEL_RANK[prev.best] > LEVEL_RANK[level] ? prev.best : level;
 
-  const passSessions = [...(prev?.passSessions ?? [])];
-  if (
-    score >= MASTERY_SCORE &&
-    !passSessions.includes(sessionId) &&
-    passSessions.length < MASTERY_SESSIONS
-  ) {
-    passSessions.push(sessionId);
-  }
-
-  state.questions[mode][questionId] = {
+  state.questions[questionId] = {
     attempts: (prev?.attempts ?? 0) + 1,
-    best: Math.max(prev?.best ?? 0, score),
-    last: score,
+    best,
+    last: level,
     lastAt: new Date().toISOString(),
-    passSessions,
   };
   state.totalAttempts += 1;
   save(state);
 
-  return { before, after: questionStatus(state, mode, questionId) };
+  return { before, after: best };
 }
 
 /** Call once when a full session (every question in the set) finishes. */
@@ -250,8 +185,6 @@ export interface Settings {
   listenWait: ListenWait;
   /** Hands-free, or speak and then edit the text before it is checked. */
   answerStyle: AnswerStyle;
-  /** Grading mode last picked on Home. */
-  studyMode: Mode;
 }
 
 export type AnswerStyle = 'hands-free' | 'review';
@@ -261,7 +194,6 @@ const DEFAULT_SETTINGS: Settings = {
   questionSetId: ALL_SET_ID,
   listenWait: DEFAULT_LISTEN_WAIT,
   answerStyle: 'hands-free',
-  studyMode: 'easy',
 };
 
 export function loadSettings(): Settings {
@@ -299,21 +231,23 @@ export function getAllQuestions(): CatechismQuestion[] {
 
 /**
  * Returns the questions for a session: every question in the chosen set,
- * rotated to start at the first one not yet mastered in this mode, so you
- * resume roughly where you left off. A session is the whole set - no cap.
+ * rotated to start where there's most to do - the first not yet answered to
+ * any level, or failing that the first below Hard. A session is the whole set.
  *
  * `allowedIds`, when given, restricts the pool to those question ids (the
  * user's chosen question set - see lib/questionSets.ts).
  */
-export function getSessionQuestions(mode: Mode, allowedIds?: number[]): CatechismQuestion[] {
+export function getSessionQuestions(allowedIds?: number[]): CatechismQuestion[] {
   const state = loadProgress();
   const allow = allowedIds && allowedIds.length > 0 ? new Set(allowedIds) : null;
   const pool = allow ? allQuestions.filter((q) => allow.has(q.id)) : allQuestions;
   const total = pool.length;
   if (total === 0) return [];
 
-  const startIndex = pool.findIndex((q) => questionStatus(state, mode, q.id) !== 'mastered');
-  const start = startIndex === -1 ? 0 : startIndex;
+  const rank = (q: CatechismQuestion) => MARK_RANK[questionMark(state, q.id)];
+  let start = pool.findIndex((q) => rank(q) < LEVEL_RANK.easy);
+  if (start === -1) start = pool.findIndex((q) => rank(q) < LEVEL_RANK.hard);
+  if (start === -1) start = 0;
 
   return pool.map((_, i) => pool[(start + i) % total]);
 }

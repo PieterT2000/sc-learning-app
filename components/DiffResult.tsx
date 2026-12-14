@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import type { HardScore, ScoreResult, WordOp } from '@/lib/scoring';
+import { LEVEL_BLURBS, LEVEL_LABELS, type Grade, type WordOp } from '@/lib/scoring';
+import { MARK_STYLE } from './markStyles';
 
 const CHIP_BASE = 'mr-1 inline-block rounded px-1 py-0.5';
 
@@ -34,94 +34,28 @@ function DiffLine({ diffs }: { diffs: Array<{ op: WordOp; word: string }> }) {
   );
 }
 
-function Callout({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="my-4 rounded-r-xl border-l-[3px] border-accent bg-accent-soft p-4 text-sm leading-relaxed text-[#444]">
-      <div className="mb-1.5 text-[11px] font-semibold tracking-[1px] text-accent">{label}</div>
-      {children}
-    </div>
-  );
-}
+/** The level reached, the explanation, and the green/red word comparison. */
+export function DiffResult({ transcript, result }: { transcript: string; result: Grade }) {
+  const style = MARK_STYLE[result.level];
 
-// Score-band colour, as Tailwind classes so the content scanner keeps them.
-const BAND = {
-  good: { text: 'text-band-good', border: 'border-band-good' },
-  mid: { text: 'text-band-mid', border: 'border-band-mid' },
-  bad: { text: 'text-band-bad', border: 'border-band-bad' },
-} as const;
-
-function hardBand(result: HardScore): { key: keyof typeof BAND; label: string } {
-  if (result.exact || result.scorePercent >= 100) {
-    return { key: 'good', label: 'Word perfect!' };
-  }
-  if (result.scorePercent >= 85) {
-    return { key: 'good', label: 'Great — you captured the meaning!' };
-  }
-  if (result.scorePercent >= 60) {
-    return { key: 'mid', label: 'Getting there — keep working on the wording.' };
-  }
-  return { key: 'bad', label: 'Not yet — relearn this one.' };
-}
-
-export function DiffResult({
-  transcript,
-  result,
-}: {
-  transcript: string;
-  result: ScoreResult;
-}) {
-  const said = (
-    <p className="mb-2 text-[13px] text-muted">
-      You said: “{transcript || '(nothing captured)'}”
-    </p>
-  );
-  const answerDiff = (
-    <>
-      <div className="mb-1.5 text-xs font-semibold tracking-[1px] text-muted">YOUR ANSWER</div>
-      <DiffLine diffs={result.diffs} />
-      {said}
-    </>
-  );
-
-  // Easy / Medium: a spoken-language explanation, no percentage - but still
-  // the green/red word comparison underneath.
-  if (result.mode !== 'hard') {
-    const good = result.passed || result.wordPerfect;
-    const verdict = result.wordPerfect
-      ? 'Word perfect'
-      : result.passed
-        ? result.mode === 'medium' || result.orderCorrect
-          ? 'Key ideas — all there, in order'
-          : 'Key ideas — all there'
-        : 'Not quite';
-
-    return (
-      <div>
-        <p
-          className={`mb-6 mt-2 text-center text-2xl font-bold ${
-            good ? 'text-band-good' : 'text-band-mid'
-          }`}
-        >
-          {verdict}
-        </p>
-        <Callout label="FEEDBACK">{result.feedback}</Callout>
-        {answerDiff}
-      </div>
-    );
-  }
-
-  // Hard: score circle + word-level diff + one-line breakdown.
-  const band = hardBand(result);
   return (
     <div>
-      <div
-        className={`mx-auto mb-4 flex h-[100px] w-[100px] items-center justify-center rounded-full border-4 ${BAND[band.key].border}`}
-      >
-        <div className={`text-[32px] font-bold ${BAND[band.key].text}`}>{result.scorePercent}%</div>
+      <div className="mb-4 mt-2 text-center">
+        <div className={`mx-auto mb-2 h-2 w-24 rounded-full ${style.fill}`} />
+        <p className={`text-2xl font-bold ${style.text}`}>{LEVEL_LABELS[result.level]}</p>
+        <p className="text-[13px] text-muted">{LEVEL_BLURBS[result.level]}</p>
       </div>
-      <div className="mb-6 text-center text-sm text-muted">{band.label}</div>
-      {answerDiff}
-      {result.breakdown && <Callout label="WHAT DIFFERED">{result.breakdown}</Callout>}
+
+      <div className="my-4 rounded-r-xl border-l-[3px] border-accent bg-accent-soft p-4 text-sm leading-relaxed text-[#444]">
+        <div className="mb-1.5 text-[11px] font-semibold tracking-[1px] text-accent">FEEDBACK</div>
+        {result.feedback}
+      </div>
+
+      <div className="mb-1.5 text-xs font-semibold tracking-[1px] text-muted">YOUR ANSWER</div>
+      <DiffLine diffs={result.diffs} />
+      <p className="mb-2 text-[13px] text-muted">
+        You said: “{transcript || '(nothing captured)'}”
+      </p>
     </div>
   );
 }

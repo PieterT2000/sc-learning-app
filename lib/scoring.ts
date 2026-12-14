@@ -1,51 +1,58 @@
+/**
+ * Grades a spoken or typed answer. There's no difficulty to choose up front:
+ * every answer is marked with the highest level it reaches.
+ *
+ *   hard   - every word, exactly, in order
+ *   medium - every key word, in the answer's order
+ *   easy   - every key word, in any order
+ *   none   - key words missing
+ *
+ * "Key words" are everything not listed in FUNCTION_WORDS (scoringConfig.ts).
+ */
 import { wordLevelDiff } from './wordDiff';
 import { FUNCTION_WORDS, NORMALISE_RULES, MAX_LISTED_MISSING } from './scoringConfig';
 
-export type Mode = 'easy' | 'medium' | 'hard';
+export type Level = 'none' | 'easy' | 'medium' | 'hard';
+
+export const LEVEL_RANK: Record<Level, number> = { none: 0, easy: 1, medium: 2, hard: 3 };
+
+export const LEVEL_LABELS: Record<Level, string> = {
+  none: 'Not yet',
+  easy: 'Easy',
+  medium: 'Medium',
+  hard: 'Hard',
+};
+
+export const LEVEL_BLURBS: Record<Level, string> = {
+  none: 'Key words missing',
+  easy: 'Every key word, any order',
+  medium: 'Every key word, in order',
+  hard: 'Every word exactly',
+};
 
 export type WordOp = -1 | 0 | 1; // -1 missing, 0 correct, 1 extra
 
-/** Easy / Medium: no percentage, just a spoken-language explanation. */
-export interface ProseScore {
-  mode: 'easy' | 'medium';
-  passed: boolean;
+export interface Grade {
+  level: Level;
   /** Reference key words not spoken at all (display form, de-duplicated). */
   missingKeyWords: string[];
   /** Content words the speaker added that aren't in the answer. */
   extraKeyWords: string[];
-  /** Medium only: key words were all present but not in the answer's order. */
-  outOfOrder: boolean;
   keyWordsTotal: number;
   keyWordsMatched: number;
-  /** Recited word-for-word (would also pass Hard mode). */
-  wordPerfect: boolean;
-  /** Every key word present AND in the answer's order (the Medium bar). */
-  orderCorrect: boolean;
-  /** Word-level green/red diff against the answer, shown in every mode. */
+  /** Word-level green/red diff against the answer. */
   diffs: Array<{ op: WordOp; word: string }>;
+  /** What kept it from word-perfect, e.g. 'missing "is"; added "the"'. Empty at Hard. */
+  wordChanges: string;
   /**
-   * Human-readable explanation. `scoreAnswer` fills this with a deterministic
+   * Human-readable explanation. `gradeAnswer` fills this with a deterministic
    * template; the hybrid feedback layer (lib/feedbackClient.ts) may replace it
    * with an LLM-phrased version built from the same facts.
    */
   feedback: string;
 }
 
-/** Hard: exact word-for-word, with a percentage and a short breakdown. */
-export interface HardScore {
-  mode: 'hard';
-  scorePercent: number;
-  exact: boolean;
-  diffs: Array<{ op: WordOp; word: string }>;
-  correctWords: number;
-  totalWords: number;
-  /** One line naming the missing / incorrect words. Empty when exact. */
-  breakdown: string;
-}
-
-export type ScoreResult = ProseScore | HardScore;
-
-// --- shared helpers -------------------------------------------------------
+// --- helpers ----------------------------------------------------------------
 
 /** Phrase-level rewrites that absorb harmless Groq Whisper spelling choices. */
 export function normalise(text: string): string {
@@ -99,170 +106,109 @@ function quoteList(words: string[]): string {
   return words.map((w) => `"${w}"`).join(', ');
 }
 
-/** How many of refKeys appear in hypKeys as an in-order (not necessarily contiguous) subsequence. */
-function inOrderMatchCount(refKeys: string[], hypKeys: string[]): number {
-  let i = 0;
-  for (const h of hypKeys) {
-    if (i < refKeys.length && h === refKeys[i]) i++;
-  }
-  return i;
-}
-
-// --- public API ---------------------------------------------------------
-
-export function scoreAnswer(mode: Mode, reference: string, hypothesis: string): ScoreResult {
-  const ref = normalise(reference);
-  const hyp = normalise(hypothesis);
-  return mode === 'hard' ? scoreHard(ref, hyp) : scoreProse(mode, ref, hyp);
-}
-
-/** "missing a, b, c" up to the cap, then "missing 9 words (from “a” on)". */
+/** 'missing "a", "b"' up to the cap, then 'missing 9 words (from "a" on)'. */
 function listOrCount(verb: string, words: string[]): string {
   if (words.length <= MAX_LISTED_MISSING) return `${verb} ${quoteList(words)}`;
   return `${verb} ${words.length} words (from ${quoteList([words[0]])} on)`;
 }
 
-function scoreHard(reference: string, hypothesis: string): HardScore {
-  const { diffs, correctWords, totalWords, scorePercent } = wordLevelDiff(reference, hypothesis);
-  const missing = diffs.filter((d) => d.op === -1).map((d) => displayWord(d.word));
-  const extra = diffs.filter((d) => d.op === 1).map((d) => displayWord(d.word));
-  const exact = missing.length === 0 && extra.length === 0;
-
-  let breakdown = '';
-  if (!exact) {
-    const parts: string[] = [];
-    if (missing.length) parts.push(listOrCount('missing', missing));
-    if (extra.length) parts.push(listOrCount('said', extra) + ' instead');
-    breakdown = `${parts.join('; ')}.`;
-    breakdown = breakdown.charAt(0).toUpperCase() + breakdown.slice(1);
+/** Whether every one of refKeys turns up in hypKeys in the same order. */
+function inOrder(refKeys: string[], hypKeys: string[]): boolean {
+  let i = 0;
+  for (const h of hypKeys) {
+    if (i < refKeys.length && h === refKeys[i]) i++;
   }
-
-  return {
-    mode: 'hard',
-    scorePercent: exact ? 100 : Math.min(scorePercent, 99),
-    exact,
-    diffs,
-    correctWords,
-    totalWords,
-    breakdown,
-  };
+  return i === refKeys.length;
 }
 
-function scoreProse(mode: 'easy' | 'medium', reference: string, hypothesis: string): ProseScore {
-  const refWords = contentWords(reference);
-  const hypWords = contentWords(hypothesis);
-  const refKeys = refWords.map((w) => w.key);
-  const hypKeys = hypWords.map((w) => w.key);
-  const refSet = new Set(refKeys);
-  const hypSet = new Set(hypKeys);
+// --- grading ----------------------------------------------------------------
+
+export function gradeAnswer(reference: string, hypothesis: string): Grade {
+  const ref = normalise(reference);
+  const hyp = normalise(hypothesis);
+
+  const refWords = contentWords(ref);
+  const hypWords = contentWords(hyp);
+  const refSet = new Set(refWords.map((w) => w.key));
+  const hypSet = new Set(hypWords.map((w) => w.key));
 
   const missingKeyWords = dedupeByKey(refWords.filter((w) => !hypSet.has(w.key)));
   const extraKeyWords = dedupeByKey(hypWords.filter((w) => !refSet.has(w.key)));
-
-  const uniqueRefKeys = Array.from(refSet);
-  const keyWordsTotal = uniqueRefKeys.length;
+  const keyWordsTotal = refSet.size;
   const keyWordsMatched = keyWordsTotal - missingKeyWords.length;
 
-  // Order only matters once every key word is actually present.
-  const presentRefKeys = refKeys.filter((k) => hypSet.has(k));
-  const orderedMatches = inOrderMatchCount(presentRefKeys, hypKeys);
-  const outOfOrder = missingKeyWords.length === 0 && orderedMatches < presentRefKeys.length;
+  const { diffs } = wordLevelDiff(ref, hyp);
+  const missing = diffs.filter((d) => d.op === -1).map((d) => displayWord(d.word));
+  const added = diffs.filter((d) => d.op === 1).map((d) => displayWord(d.word));
+  const exact = diffs.length > 0 && missing.length === 0 && added.length === 0;
 
-  const passed = mode === 'easy'
-    ? missingKeyWords.length === 0
-    : missingKeyWords.length === 0 && !outOfOrder;
+  let level: Level = 'none';
+  if (exact) level = 'hard';
+  else if (missingKeyWords.length === 0) {
+    level = inOrder(
+      refWords.map((w) => w.key),
+      hypWords.map((w) => w.key)
+    )
+      ? 'medium'
+      : 'easy';
+  }
 
-  const orderCorrect = missingKeyWords.length === 0 && !outOfOrder;
-
-  // The word-level diff is the same one Hard mode uses (inputs are already
-  // normalised). It gives the green/red display for every mode, and its
-  // "all correct" state is what "word perfect" means here.
-  const { diffs } = wordLevelDiff(reference, hypothesis);
-  const wordPerfect = diffs.length > 0 && diffs.every((d) => d.op === 0);
+  const wordChanges = [
+    missing.length ? listOrCount('missing', missing) : '',
+    added.length ? listOrCount('added', added) : '',
+  ]
+    .filter(Boolean)
+    .join('; ');
 
   return {
-    mode,
-    passed,
+    level,
     missingKeyWords,
     extraKeyWords,
-    outOfOrder,
     keyWordsTotal,
     keyWordsMatched,
-    wordPerfect,
-    orderCorrect,
     diffs,
+    wordChanges,
     feedback: templateFeedback({
-      mode,
-      passed,
-      missing: missingKeyWords,
-      extra: extraKeyWords,
-      outOfOrder,
-      wordPerfect,
-      orderCorrect,
-      keyWordsMatched,
+      level,
+      missingKeyWords,
+      extraKeyWords,
       keyWordsTotal,
+      keyWordsMatched,
+      wordChanges,
     }),
   };
 }
 
-export interface TemplateFeedbackInput {
-  mode: 'easy' | 'medium';
-  passed: boolean;
-  missing: string[];
-  extra: string[];
-  outOfOrder: boolean;
-  wordPerfect: boolean;
-  orderCorrect: boolean;
-  keyWordsMatched: number;
-  keyWordsTotal: number;
-}
-
 /**
- * Deterministic fallback wording. Always factually consistent with the
- * verdict above; the LLM layer only makes it read more naturally.
+ * Deterministic fallback wording. Always factually consistent with the level
+ * above; the LLM layer only makes it read more naturally.
  */
-export function templateFeedback(t: TemplateFeedbackInput): string {
-  const { mode, passed, missing, extra, outOfOrder, wordPerfect, orderCorrect } = t;
-
-  // Word-for-word: say so and stop - there's nothing to correct.
-  if (wordPerfect) {
+function templateFeedback(g: Omit<Grade, 'diffs' | 'feedback'>): string {
+  if (g.level === 'hard') {
     return 'That was word perfect — every word exactly as the catechism has it.';
+  }
+  if (g.level === 'medium') {
+    return `You had every key idea, in the answer’s order. To be word perfect: ${g.wordChanges}.`;
   }
 
   const parts: string[] = [];
+  const bigMiss = g.missingKeyWords.length > MAX_LISTED_MISSING;
 
-  if (passed) {
-    if (mode === 'easy') {
-      parts.push(
-        orderCorrect
-          ? 'You had every key idea, and in the answer’s order too. Easy mode only needs the ideas, so this counts as a full answer.'
-          : 'You had every key idea from the answer. Easy mode ignores word order and the small connecting words, so this is a full answer.'
-      );
-    } else {
-      parts.push('You had every key idea, and in the answer’s order. Medium mode ignores the small connecting words.');
-    }
-  }
-
-  if (missing.length > MAX_LISTED_MISSING) {
+  if (g.level === 'easy') {
+    parts.push('You had every key idea, but not in the order the answer gives them.');
+  } else if (bigMiss) {
     parts.push(
-      `Large parts of the answer were missing — you had ${t.keyWordsMatched} of the ${t.keyWordsTotal} key ideas. Go back and relearn the whole answer rather than patching in single words.`
+      `Large parts of the answer were missing — you had ${g.keyWordsMatched} of the ${g.keyWordsTotal} key ideas. Go back and relearn the whole answer rather than patching in single words.`
     );
-  } else if (missing.length) {
-    const carry = missing.length === 1 ? 'that word carries' : 'those words carry';
-    parts.push(`You didn’t say ${quoteList(missing)} — ${carry} part of what the answer means.`);
-  }
-
-  if (mode === 'medium' && outOfOrder) {
+  } else {
+    const carry = g.missingKeyWords.length === 1 ? 'that word carries' : 'those words carry';
     parts.push(
-      missing.length
-        ? 'What you did say also came in a different order from the answer.'
-        : 'You had the key ideas, but not in the order the answer gives them.'
+      `You didn’t say ${quoteList(g.missingKeyWords)} — ${carry} part of what the answer means.`
     );
   }
 
-  if (extra.length && missing.length <= MAX_LISTED_MISSING) {
-    const tail = mode === 'easy' ? ' (not counted against you in Easy mode)' : '';
-    parts.push(`You added ${quoteList(extra)}, which isn’t in the answer${tail}.`);
+  if (g.extraKeyWords.length && !bigMiss) {
+    parts.push(`You added ${quoteList(g.extraKeyWords)}, which isn’t in the answer.`);
   }
 
   return parts.join(' ');
@@ -279,27 +225,10 @@ function coverageWord(ratio: number): string {
  * The one-line spoken summary for the "Brief" and "Say answer" feedback
  * levels. No quoted word lists, no "how to fix it" - just where you stand.
  */
-export function briefVerdict(result: ScoreResult): string {
-  if (result.mode === 'hard') {
-    if (result.exact) return 'Word perfect.';
-    return `${result.scorePercent} percent — ${coverageWord(result.scorePercent / 100)}.`;
-  }
-  if (result.wordPerfect) return 'Word perfect.';
-  if (result.passed) {
-    if (result.mode === 'medium') return 'All the key ideas, in order.';
-    return result.orderCorrect ? 'All the key ideas, and in order.' : 'All the key ideas there.';
-  }
-  const ratio = result.keyWordsTotal ? result.keyWordsMatched / result.keyWordsTotal : 0;
-  return `Not quite — ${coverageWord(ratio)}.`;
-}
-
-/**
- * Progress is a single 0-100 track (see progressStore.ts). Hard records its
- * score; in the prose modes a pass counts as 100 and a near-miss is held just
- * below the mastery threshold so it never counts as mastered.
- */
-export function progressPercent(result: ScoreResult): number {
-  if (result.mode === 'hard') return result.scorePercent;
-  if (result.passed) return 100;
-  return Math.min(89, Math.round((result.keyWordsMatched / Math.max(1, result.keyWordsTotal)) * 100));
+export function briefVerdict(grade: Grade): string {
+  if (grade.level === 'hard') return 'Word perfect. That’s Hard.';
+  if (grade.level === 'medium') return 'Medium — all the key ideas, in order.';
+  if (grade.level === 'easy') return 'Easy — all the key ideas, but out of order.';
+  const ratio = grade.keyWordsTotal ? grade.keyWordsMatched / grade.keyWordsTotal : 0;
+  return `Not yet — ${coverageWord(ratio)}.`;
 }

@@ -1,15 +1,15 @@
 /**
- * Checks for progress tracking (progressStore.ts): per-mode mastery, streak
+ * Checks for progress tracking (progressStore.ts): question marks, streak
  * recording and the v1 migration. Run with:
  *
  *   npm run test:progress
  */
 import {
+  getMarkCounts,
   getSessionQuestions,
-  getStatusCounts,
   isSlipping,
   loadProgress,
-  questionStatus,
+  questionMark,
   recordAnswer,
   recordSessionComplete,
 } from './progressStore';
@@ -34,27 +34,26 @@ function check(name: string, cond: boolean, detail?: unknown) {
   }
 }
 
-console.log('mastery');
+const mark = (id: number) => questionMark(loadProgress(), id);
+
+console.log('marks');
 {
   store.clear();
-  const first = recordAnswer('easy', 1, 100, 'a');
-  check('a first pass makes a question familiar', first.before === 'new' && first.after === 'familiar', first);
-  recordAnswer('easy', 1, 100, 'a');
-  recordAnswer('easy', 1, 100, 'a');
-  check('repeats in one session count once', questionStatus(loadProgress(), 'easy', 1) === 'familiar');
-  recordAnswer('easy', 1, 89, 'b');
-  check('a score under 90 is not a pass', loadProgress().questions.easy[1].passSessions.length === 1);
-  recordAnswer('easy', 1, 90, 'b');
-  const third = recordAnswer('easy', 1, 95, 'c');
-  check('three sessions with a pass make it mastered', third.after === 'mastered', third);
-  check('modes are tracked independently', questionStatus(loadProgress(), 'hard', 1) === 'new');
-  recordAnswer('easy', 1, 40, 'd');
-  check('a later miss keeps mastery but flags it', isSlipping(loadProgress(), 'easy', 1) && questionStatus(loadProgress(), 'easy', 1) === 'mastered');
-  recordAnswer('easy', 2, 10, 'd');
-  const counts = getStatusCounts(loadProgress(), 'easy');
-  check('status counts add up to 107', counts.mastered === 1 && counts.learning === 1 && counts.new === 105, counts);
-  check('a session starts at the first unmastered question', getSessionQuestions('easy', [1, 2, 3])[0].id === 2);
-  check('other modes start from the top', getSessionQuestions('hard', [1, 2, 3])[0].id === 1);
+  const first = recordAnswer(1, 'easy');
+  check('a first answer takes its level', first.before === 'new' && first.after === 'easy', first);
+  recordAnswer(1, 'hard');
+  check('a better answer raises the mark', mark(1) === 'hard');
+  const worse = recordAnswer(1, 'medium');
+  check('a weaker answer keeps the best mark', worse.after === 'hard' && mark(1) === 'hard', worse);
+  check('...but is flagged', isSlipping(loadProgress(), 1));
+  recordAnswer(2, 'none');
+  check('never passed -> none (red)', mark(2) === 'none');
+  const counts = getMarkCounts(loadProgress());
+  check('counts add up to 107', counts.hard === 1 && counts.none === 1 && counts.new === 105, counts);
+  check('a session starts at the first not yet passed', getSessionQuestions([1, 2, 3])[0].id === 2);
+  recordAnswer(2, 'easy');
+  recordAnswer(3, 'medium');
+  check('all passed -> starts at the first below hard', getSessionQuestions([1, 2, 3])[0].id === 2);
 }
 
 console.log('sessions');
@@ -73,15 +72,13 @@ console.log('sessions');
 console.log('v1 migration');
 {
   store.clear();
-  const v1 = JSON.stringify({ streak: 4, lastCompletedDate: '2026-01-01', bestScores: { 1: 100, 2: 50 } });
+  const v1 = JSON.stringify({ streak: 4, lastCompletedDate: '2026-01-01', bestScores: { 1: 100, 2: 89 } });
   store.set('catechism-voice-progress-v1', v1);
-  const s = loadProgress();
-  check('a v1 pass counts once, in Easy only', questionStatus(s, 'easy', 1) === 'familiar' && questionStatus(s, 'hard', 1) === 'new');
-  check('a v1 low score is "learning"', questionStatus(s, 'easy', 2) === 'learning');
-  check('streak carries over', s.streak === 4 && s.longestStreak === 4);
-  recordAnswer('easy', 1, 100, 'a');
-  recordAnswer('easy', 1, 100, 'b');
-  check('two more sessions master a migrated question', questionStatus(loadProgress(), 'easy', 1) === 'mastered');
+  check('a v1 score of 90+ is Easy', mark(1) === 'easy');
+  check('a lower v1 score is not yet', mark(2) === 'none');
+  check('streak carries over', loadProgress().streak === 4 && loadProgress().longestStreak === 4);
+  recordAnswer(1, 'hard');
+  check('a migrated question can move up', mark(1) === 'hard' && mark(2) === 'none');
   check('the v1 data is left in place', store.get('catechism-voice-progress-v1') === v1);
 }
 
