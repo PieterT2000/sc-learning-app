@@ -185,6 +185,8 @@ export interface Settings {
   listenWait: ListenWait;
   /** Hands-free, or speak and then edit the text before it is checked. */
   answerStyle: AnswerStyle;
+  /** Hands-free: saying "I'm done" finishes the answer. */
+  sayDone: boolean;
 }
 
 export type AnswerStyle = 'hands-free' | 'review';
@@ -194,6 +196,7 @@ const DEFAULT_SETTINGS: Settings = {
   questionSetId: ALL_SET_ID,
   listenWait: DEFAULT_LISTEN_WAIT,
   answerStyle: 'hands-free',
+  sayDone: true,
 };
 
 export function loadSettings(): Settings {

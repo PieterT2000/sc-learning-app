@@ -10,6 +10,7 @@
 import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './scoring';
 import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
+import { containsTriggerPhrase, stripTriggerPhrase } from './triggerPhrase';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -126,6 +127,18 @@ console.log('listening wait');
   check('forever never stops on silence', listenTimings('forever').trailingSilenceMs === null && listenTimings('forever').noSpeechMs === null);
   check('3s wait still allows 10s to start answering', listenTimings('3').trailingSilenceMs === 3000 && listenTimings('3').noSpeechMs === 10000);
   check('30s wait applies before the first word too', listenTimings('30').noSpeechMs === 30000);
+}
+
+console.log('saying "I’m done"');
+{
+  const clash = seed.filter((q) => containsTriggerPhrase(`${q.question} ${q.answer}`));
+  check('no question or answer contains it', clash.length === 0, clash.map((q) => q.id));
+  const s = stripTriggerPhrase('To glorify God, and to enjoy him for ever. I’m done.');
+  check('it is taken off the end of the answer', s.found && s.text === 'To glorify God, and to enjoy him for ever.', s);
+  check('however it is written', ['I am done', 'Im done!', "i'm, done. I'm done."].every((t) => stripTriggerPhrase(t).text === ''));
+  check('"thy will be done" is left alone', !stripTriggerPhrase('Thy will be done.').found);
+  const a = seed[0].answer;
+  check('a perfect answer stays Gold', grade(1, stripTriggerPhrase(`${a} I’m done`).text).level === 'gold');
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);

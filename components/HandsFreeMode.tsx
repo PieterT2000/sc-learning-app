@@ -15,7 +15,13 @@ import {
   type ListenWait,
 } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
-import { recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import { stripTriggerPhrase } from '@/lib/triggerPhrase';
+import {
+  canListenForTrigger,
+  startTriggerListener,
+  type TriggerListener,
+} from '@/lib/triggerListener';
+import { loadSettings, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { DiffResult } from './DiffResult';
 import { QuestionBar } from './QuestionBar';
@@ -72,6 +78,12 @@ export function HandsFreeMode({
 
   const { record, addFeedback, answers, progress } = useSessionLog();
 
+  // Whether saying "I'm done" finishes an answer: switched on in Settings, and
+  // the browser can listen for it. Turns false if listening fails.
+  const [sayDone, setSayDone] = useState(() => loadSettings().sayDone && canListenForTrigger());
+  const sayDoneRef = useRef(sayDone);
+  const listenerRef = useRef<TriggerListener | null>(null);
+
   const activeRef = useRef(false); // false once the session has been torn down
   const completedRef = useRef(false); // every question in the set has been answered
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
@@ -89,7 +101,13 @@ export function HandsFreeMode({
   const selectedFeedback =
     FEEDBACK_LEVELS.find((f) => f.id === feedbackLevel) ?? FEEDBACK_LEVELS[1];
 
+  const stopListener = useCallback(() => {
+    listenerRef.current?.stop();
+    listenerRef.current = null;
+  }, []);
+
   const teardownAudio = useCallback(() => {
+    stopListener();
     vadRef.current?.stop();
     vadRef.current = null;
     if (recorderRef.current && recorderRef.current.state !== 'inactive') {
@@ -97,7 +115,7 @@ export function HandsFreeMode({
       recorderRef.current.stop();
     }
     recorderRef.current = null;
-  }, []);
+  }, [stopListener]);
 
   // Cuts short whatever result is being read aloud (the "Next question" button)
   // and lets the loop advance.
@@ -140,6 +158,7 @@ export function HandsFreeMode({
       activeRef.current = false;
       abortSpeech();
       vadRef.current?.stop();
+      listenerRef.current?.stop();
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
@@ -150,6 +169,7 @@ export function HandsFreeMode({
 
     vadRef.current?.stop();
     vadRef.current = null;
+    stopListener();
 
     const recorder = recorderRef.current;
     if (!recorder || recorder.state === 'inactive') return;
@@ -186,6 +206,16 @@ export function HandsFreeMode({
     recorderRef.current = recorder;
     recorder.start();
     setPhase('listening');
+
+    if (sayDoneRef.current) {
+      listenerRef.current = startTriggerListener(
+        () => finishCapture('answered'),
+        () => {
+          sayDoneRef.current = false;
+          setSayDone(false);
+        }
+      );
+    }
 
     vadRef.current = startVoiceActivityMonitor(stream, (rms) => {
       if (!activeRef.current || captureFinishedRef.current) return;
@@ -323,11 +353,13 @@ export function HandsFreeMode({
       const blob = new Blob(chunksRef.current, { type: mimeType });
       const ext = extensionForMimeType(mimeType);
 
-      const text = await transcribeAudio(blob, `answer.${ext}`, q.id);
+      const heard = await transcribeAudio(blob, `answer.${ext}`, q.id);
       if (!activeRef.current) return;
+      const { text, found: saidDone } = stripTriggerPhrase(heard);
 
-      // Groq reached but returned nothing usable - treat as a miss.
-      if (!text.trim()) {
+      // Groq reached but returned nothing usable - treat as a miss. Just "I'm
+      // done" is different: they don't know it, so grade it and move on.
+      if (!text.trim() && !saidDone) {
         await handleNoAnswer();
         return;
       }
@@ -395,6 +427,8 @@ export function HandsFreeMode({
     setError(null);
     startCapture();
   }, [startCapture]);
+
+  const finishHow = sayDone ? 'say “I’m done”' : 'tap “I’m done”';
 
   const statusText: Record<Phase, string> = {
     off: '',
@@ -471,8 +505,9 @@ export function HandsFreeMode({
               <span className={cls.overviewKey}>WAIT</span>
               <span className={cls.overviewVal}>
                 {listenWait === 'forever'
-                  ? 'Forever — tap “I’m done” when you’ve finished.'
+                  ? `Forever — ${finishHow} when you’ve finished.`
                   : `${LISTEN_WAITS.find((w) => w.id === listenWait)?.label} of quiet, then it checks your answer.`}
+                {sayDone && listenWait !== 'forever' && ' Say “I’m done” to finish sooner.'}
               </span>
             </div>
             <div className="mb-2.5 flex gap-3">
@@ -514,7 +549,7 @@ export function HandsFreeMode({
 
           <p className="mb-5 mt-[18px] text-xs leading-normal text-muted">
             {listenWait === 'forever'
-              ? 'Each question is read aloud and waits for you. Tap “I’m done” to check your answer.'
+              ? `Each question is read aloud and waits for you. To check your answer, ${finishHow}.`
               : 'Hands-free from here: each question is read aloud, you answer, and it moves on by itself once you stop talking.'}
             {' '}Change the wait in Settings.
           </p>
@@ -570,8 +605,8 @@ export function HandsFreeMode({
             <div className="mt-6 text-center">
               <span className="text-xs text-muted">
                 {listenWait === 'forever'
-                  ? 'Take as long as you like, then tap “I’m done”'
-                  : `Tap “I’m done”, or stay quiet for ${listenWait} seconds`}
+                  ? `Take as long as you like, then ${finishHow}`
+                  : `${sayDone ? 'Say or tap' : 'Tap'} “I’m done”, or stay quiet for ${listenWait} seconds`}
               </span>
             </div>
           )}
