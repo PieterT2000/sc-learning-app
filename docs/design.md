@@ -146,6 +146,12 @@ Key implementation details:
 - **Hard mode:** Exact word match only. Any deviation (substitution, omission, reordering) is marked wrong.
 - **Learning mode:** Base score same as Easy, but a "prompt penalty" is applied: each prompt used reduces the session score by 10 points. Displayed as "85% (2 prompts used)".
 
+> **Changed after user testing (December 2026):** players no longer choose a
+> mode. Each answer is graded to the highest grade it reaches — Gold (every
+> word), Silver (key words in order), Bronze (every key idea, any order, accepted
+> substitutes) or none — and a question keeps its best grade. This replaces the mastery definition below
+> and the mode-based parts of the scoring rules and badge thresholds.
+
 **Mastery Definition:**
 - A question is **mastered** when the user scores 90%+ on it in 3 separate sessions (non-consecutive is fine).
 - Easy mode mastery and Hard mode mastery are tracked independently.

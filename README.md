@@ -27,8 +27,8 @@ for the plan to take this to production.
 ## Status
 
 Deployed to Vercel (link above); auto-deploys on merge to `main`. The core loop —
-record → transcribe → diff → score — works end-to-end on real phones, in three
-grading modes, with hands-free sessions, question selection, and a
+record → transcribe → diff → score — works end-to-end on real phones, in automatic
+Bronze / Silver / Gold grading, with hands-free sessions, question selection, and a
 type-the-answer fallback when the mic or Groq is unavailable. Still to do:
 the **PWA shell** (installable / offline), and **Supabase persistence +
 anonymous-first auth** for cross-device sync. Tracked in
@@ -48,7 +48,7 @@ of the box. Testing on a physical phone needs a secure context — see
 
 ### Keys
 
-**Groq (required for scoring)** — the STT and the Easy/Medium feedback phrasing
+**Groq (required for scoring)** — the STT and the feedback phrasing
 both go through Groq. Get a free key at <https://console.groq.com/keys> (free
 tier: 2,000 requests/day).
 
@@ -75,10 +75,11 @@ with the browser's built-in voice. With it, a smooth `en-GB` neural voice:
 **falls back to `speechSynthesis` on any error**, so a wrong key or an exhausted
 quota just reverts to the browser voice — it never breaks a session.
 
-### Running the grader checks
+### Running the checks
 
 ```bash
 npm run test:scoring
+npm run test:progress
 ```
 
 ## Testing on a physical phone
@@ -128,25 +129,34 @@ Use the `https://*.ngrok-free.app` URL on the phone.
   ("Subtitles by the Amara.org community"); `lib/transcriptCleanup.ts` removes
   them before scoring.
 
-### Three grading modes
+### Grading
 
-Picked on the Home screen; the grader (`lib/scoring.ts`) is fully deterministic
-in every mode — pass/fail and which key ideas are missing / extra / out of order.
+There's no difficulty to choose. Every answer is marked with the highest grade it
+reaches, by a deterministic grader (`lib/scoring.ts`):
 
-- **Easy** — every *key* word (anything not a small connecting word) must be
-  present. Order and small words don't matter. No percentage — a sentence or two
-  explaining how your answer differed.
-- **Medium** — every key word must be present *and in the answer's order*. Small
-  words still don't matter. Also written feedback, no percentage.
-- **Hard** — exact word-for-word, after a light normalisation pass that folds
-  harmless Groq Whisper spelling choices onto the answer key ("for ever" ↔
-  "forever", "Holy Spirit" ↔ "Holy Ghost", "3" ↔ "three", punctuation, casing).
-  You get a percentage plus a one-line breakdown of the missing/incorrect words.
+| Grade | | What it takes |
+| --- | --- | --- |
+| **Gold** | "Word perfect" | every word of the answer, in order |
+| **Silver** | "Almost there" | the catechism's own key words, in order |
+| **Bronze** | "Getting there" | every key idea, in any order, accepted substitutes allowed ("the Bible" for "the Word of God") |
+| *No grade* (dark grey) | | a key idea is missing, or a "not" / "never" was added |
 
-All three show the green/red word-by-word comparison. The Easy/Medium explanation
-is **hybrid**: the deterministic result is handed to a small Groq LLM
-(`/api/feedback`) purely to phrase it naturally, with a templated fallback if
-that call fails or the key is unset — the grade never depends on the model.
+Gold is strict: "has" for "hath" or "Holy Spirit" for "Holy Ghost" is Silver.
+It ignores only punctuation, spelling (honour/honor), spacing (for ever/forever),
+digits, hesitations and a one-letter slip in a hard word.
+
+**The grading dictionary** (`lib/gradingDictionary.json`) holds, for all 107
+questions, the key ideas, the words each needs, and the substitutes Bronze
+accepts, plus global lists of spellings, old word forms and hard-to-hear words.
+It is **under review** (each question has a `reviewed` flag): edit it directly and run `npm run test:scoring`, which
+checks that the catechism wording is in each answer, every substitute is
+accepted and no idea can be skipped.
+
+Old and unusual words get extra help: they are sent to Whisper as vocabulary
+hints for that question, and a one-letter slip in one is forgiven. Feedback is
+templated from the grader's own facts; only for a "no grade" answer is a small
+Groq LLM (`/api/feedback`) asked to phrase it, with the template as fallback.
+The grade never depends on a model.
 
 ### Choosing what a session covers
 
@@ -154,8 +164,21 @@ The **QUESTIONS** card on Home opens a picker (`components/QuestionSetPicker.tsx
 the whole catechism, a block of ten, one of the seven standard WSC themes, or a
 finer topic. Sets are contiguous id ranges in `lib/questionSets.ts`; the choice
 is remembered in `localStorage`. A session runs the **whole** chosen set —
-there's no fixed length — starting at the first not-yet-mastered question so you
-resume roughly where you left off.
+there's no fixed length — starting at the first question without a grade (or, once
+all have one, the first below Gold), so you resume roughly where you left off.
+
+### Progress and session summary
+
+Each question keeps the **best grade** it has been answered to. A weaker attempt
+later doesn't take that away, but is flagged with a dot. A progress bar with one
+segment per question shows the marks on Home and during a session;
+**All questions ›** opens a grid of all 107 by section, where each question shows
+its answer and history, and a section can be picked to practise. Progress from
+earlier builds is carried over as Bronze (or no grade).
+
+A session ends on a **summary**: how many answers reached each grade, the answers
+weakest first, each expandable to the word comparison, and a button to practise
+the ungraded ones. It also appears after an early exit, if anything was answered.
 
 ### Feedback level
 
@@ -166,12 +189,12 @@ What the app says out loud after each attempt is set on the **Settings** screen
 
 ```
 app/
-  page.tsx                     — view switcher (Home / Settings / Picker / Hands-Free / Speak & edit)
+  page.tsx                     — view switcher (Home, the two session screens, summary, progress, settings, picker)
   layout.tsx                   — root layout; loads Noto Serif via next/font
   globals.css                  — @tailwind layers
   icon.png / apple-icon.png    — app icon / favicon (generated; see scripts/gen-icons.mjs)
   api/transcribe/route.ts      — proxies audio to Groq Whisper large-v3
-  api/feedback/route.ts        — phrases the Easy/Medium result via a Groq LLM
+  api/feedback/route.ts        — phrases the graded result via a Groq LLM
   api/tts/route.ts             — renders speech with Azure AI Speech (optional; en-GB neural voice)
 components/
   HomeScreen.tsx               — mode, answer style and question-set choice, progress
@@ -180,13 +203,20 @@ components/
   HandsFreeMode.tsx            — speak → listen → silence → score → read result aloud → loop
   ReviewMode.tsx               — Speak & edit: record → edit the text → check
   DiffResult.tsx               — mode-aware result display (score+diff, or prose+diff)
+  SessionSummary.tsx           — end-of-session review
+  ProgressScreen.tsx           — grid of all 107 marks and question detail
+  QuestionBar.tsx              — progress bar with one segment per question
+  markStyles.ts                — the grey / bronze / silver / gold colours
 lib/
-  scoring.ts                   — the Easy/Medium/Hard grader + brief verdict (deterministic)
-  scoringConfig.ts             — function-word list, STT equivalence rules, list cap, LLM model
+  scoring.ts                   — grades an answer Bronze/Silver/Gold (deterministic)
+  scoringConfig.ts             — skipped words, negations, fillers, list cap, LLM model
+  gradingDictionary.json       — key ideas and substitutes for all 107 questions
   scoring.selftest.ts          — `npm run test:scoring` checks for the grader
+  progress.selftest.ts         — `npm run test:progress` checks for question marks and migration
+  useSessionLog.ts             — collects a session's answers and records them
   feedbackLevels.ts            — the four spoken feedback levels
   questionSets.ts              — named question collections (number ranges + WSC themes)
-  wordDiff.ts                  — word-level diff-match-patch wrapper (Hard mode)
+  wordDiff.ts                  — word-level diff-match-patch wrapper
   feedbackClient.ts            — calls /api/feedback, falls back to the template
   audioFormat.ts               — cross-browser MediaRecorder mime-type detection
   transcribeAudio.ts           — client for the /api/transcribe route
@@ -210,16 +240,14 @@ tools/
 
 ## Known gaps
 
-- Progress is a single 0–100 mastery track, not the per-mode mastery the design
-  doc describes (Phase 2).
 - No persistence beyond `localStorage`; no accounts or cross-device sync (Phase 2).
 - No PWA / offline handling yet (Phase 1). Groq/mic failures fall back to typing.
-- `FUNCTION_WORDS` / `NORMALISE_RULES` in `lib/scoringConfig.ts` and the silence
+- `lib/gradingDictionary.json` (not yet reviewed) and the silence
   thresholds in `lib/handsFreeConfig.ts` are hand-picked starting points, not
   tuned against real recitations.
 - The design doc's "Learning" mode (whispered prompts on a stall) and the "Why
   This Matters" reflections are not built yet.
-- Streaks and badges are not shown. A finished session is still counted in
+- Streaks and badges are not shown. Streaks are still recorded in
   `localStorage`, ready for when they're built properly.
 
 ## The Groq speech test

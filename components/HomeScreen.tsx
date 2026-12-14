@@ -4,22 +4,18 @@ import { useEffect, useState } from 'react';
 import {
   loadProgress,
   loadSettings,
-  getMasteredCount,
+  getAllQuestions,
+  getMarkCounts,
   getTotalQuestions,
+  MARK_LABELS,
   saveSettings,
   type AnswerStyle,
   type ProgressState,
 } from '@/lib/progressStore';
+import { MARK_ORDER, MARK_STYLE } from './markStyles';
+import { QuestionBar } from './QuestionBar';
 import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from '@/lib/feedbackLevels';
 import { questionSetById, questionSetSize, ALL_SET_ID } from '@/lib/questionSets';
-
-export type StudyMode = 'easy' | 'medium' | 'hard';
-
-const MODES: Array<{ id: StudyMode; icon: string; label: string; description: string }> = [
-  { id: 'easy', icon: '📖', label: 'Easy', description: 'Key ideas' },
-  { id: 'medium', icon: '📚', label: 'Medium', description: 'Ideas, in order' },
-  { id: 'hard', icon: '⚔️', label: 'Hard', description: 'Every word' },
-];
 
 const ANSWER_STYLES: Array<{ id: AnswerStyle; label: string; description: string }> = [
   { id: 'hands-free', label: 'Hands-free', description: 'Listens, then checks by itself' },
@@ -32,17 +28,17 @@ export function HomeScreen({
   onBeginSession,
   onOpenSettings,
   onOpenPicker,
+  onOpenProgress,
 }: {
   onBeginSession: (
-    mode: StudyMode,
     feedbackLevel: FeedbackLevel,
     questionSetId: string,
     answerStyle: AnswerStyle
   ) => void;
   onOpenSettings: () => void;
   onOpenPicker: () => void;
+  onOpenProgress: () => void;
 }) {
-  const [mode, setMode] = useState<StudyMode>('easy');
   const [feedbackLevel, setFeedbackLevel] = useState<FeedbackLevel>(DEFAULT_FEEDBACK_LEVEL);
   const [questionSetId, setQuestionSetId] = useState<string>(ALL_SET_ID);
   const [progress, setProgress] = useState<ProgressState | null>(null);
@@ -64,9 +60,11 @@ export function HomeScreen({
     saveSettings({ answerStyle: style });
   };
 
-  const mastered = progress ? getMasteredCount(progress) : 0;
   const total = getTotalQuestions();
-  const progressPct = total > 0 ? Math.round((mastered / total) * 100) : 0;
+  const allIds = getAllQuestions().map((q) => q.id);
+  const counts = progress
+    ? getMarkCounts(progress)
+    : { new: total, none: 0, bronze: 0, silver: 0, gold: 0 };
 
   const chosenSet = questionSetById(questionSetId);
   const setSize = questionSetSize(questionSetId);
@@ -83,29 +81,9 @@ export function HomeScreen({
         </button>
       </div>
 
-      <div className="mb-2 text-center">
+      <div className="mb-6 text-center">
         <div className="text-2xl font-bold text-accent">Catechism Voice</div>
         <div className="mt-1 text-xs text-muted">Westminster Shorter Catechism</div>
-      </div>
-
-      <div className={sectionLabel}>MODE</div>
-      <div className="mb-4 mt-2 flex gap-2">
-        {MODES.map((m) => {
-          const active = m.id === mode;
-          return (
-            <button
-              key={m.id}
-              onClick={() => setMode(m.id)}
-              className={`flex-1 cursor-pointer rounded-xl border-2 p-3 text-center ${
-                active ? 'border-accent bg-accent-soft' : 'border-line bg-white'
-              }`}
-            >
-              <div className="text-xl">{m.icon}</div>
-              <div className="mt-0.5 text-sm font-semibold">{m.label}</div>
-              <div className="mt-1 text-[11px] text-muted">{m.description}</div>
-            </button>
-          );
-        })}
       </div>
 
       <div className={sectionLabel}>HOW YOU ANSWER</div>
@@ -143,20 +121,28 @@ export function HomeScreen({
       </button>
 
       <div className="mt-5">
-        <div className={sectionLabel}>PROGRESS</div>
-        <div className="h-2 overflow-hidden rounded bg-[#eee]">
-          <div
-            className="h-full rounded bg-accent transition-[width] duration-300"
-            style={{ width: `${progressPct}%` }}
-          />
+        <div className="flex items-baseline justify-between">
+          <div className={sectionLabel}>PROGRESS</div>
+          <button
+            onClick={onOpenProgress}
+            className="cursor-pointer border-0 bg-transparent p-0 text-xs font-semibold text-accent"
+          >
+            All questions ›
+          </button>
         </div>
-        <div className="mt-1 text-xs text-muted">
-          {mastered} of {total} mastered
+        {progress && <QuestionBar ids={allIds} progress={progress} />}
+        <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
+          {MARK_ORDER.map((m) => (
+            <span key={m} className="inline-flex items-center gap-1">
+              <span className={`inline-block h-2 w-2 rounded-full ${MARK_STYLE[m].fill}`} />
+              {counts[m]} {MARK_LABELS[m].toLowerCase()}
+            </span>
+          ))}
         </div>
       </div>
 
       <button
-        onClick={() => onBeginSession(mode, feedbackLevel, questionSetId, answerStyle)}
+        onClick={() => onBeginSession(feedbackLevel, questionSetId, answerStyle)}
         className="mt-8 w-full cursor-pointer rounded-2xl border-0 bg-accent py-[18px] text-[17px] font-semibold tracking-[0.3px] text-white"
       >
         Begin Session

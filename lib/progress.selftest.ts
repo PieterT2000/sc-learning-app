@@ -1,0 +1,86 @@
+/**
+ * Checks for progress tracking (progressStore.ts): question marks, streak
+ * recording and the v1 migration. Run with:
+ *
+ *   npm run test:progress
+ */
+import {
+  getMarkCounts,
+  getSessionQuestions,
+  isSlipping,
+  loadProgress,
+  questionMark,
+  recordAnswer,
+  recordSessionComplete,
+} from './progressStore';
+
+// progressStore only touches window.localStorage, so a Map stands in for it.
+const store = new Map<string, string>();
+(globalThis as unknown as { window: unknown }).window = {
+  localStorage: {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+  },
+};
+
+let failures = 0;
+function check(name: string, cond: boolean, detail?: unknown) {
+  if (cond) {
+    console.log(`  ok   ${name}`);
+  } else {
+    failures++;
+    console.log(`  FAIL ${name}`);
+    if (detail !== undefined) console.log('       ', JSON.stringify(detail));
+  }
+}
+
+const mark = (id: number) => questionMark(loadProgress(), id);
+
+console.log('marks');
+{
+  store.clear();
+  const first = recordAnswer(1, 'bronze');
+  check('a first answer takes its level', first.before === 'new' && first.after === 'bronze', first);
+  recordAnswer(1, 'gold');
+  check('a better answer raises the mark', mark(1) === 'gold');
+  const worse = recordAnswer(1, 'silver');
+  check('a weaker answer keeps the best mark', worse.after === 'gold' && mark(1) === 'gold', worse);
+  check('...but is flagged', isSlipping(loadProgress(), 1));
+  recordAnswer(2, 'none');
+  check('never passed -> no grade', mark(2) === 'none');
+  const counts = getMarkCounts(loadProgress());
+  check('counts add up to 107', counts.gold === 1 && counts.none === 1 && counts.new === 105, counts);
+  check('a session starts at the first not yet passed', getSessionQuestions([1, 2, 3])[0].id === 2);
+  recordAnswer(2, 'bronze');
+  recordAnswer(3, 'silver');
+  check('all passed -> starts at the first below gold', getSessionQuestions([1, 2, 3])[0].id === 2);
+}
+
+console.log('sessions');
+{
+  store.clear();
+  recordSessionComplete(new Date(2026, 0, 1, 9));
+  recordSessionComplete(new Date(2026, 0, 1, 20));
+  recordSessionComplete(new Date(2026, 0, 2, 9));
+  const s = loadProgress();
+  check('two sessions in a day are one streak day', s.streak === 2 && s.sessionsCompleted === 3, s);
+  recordSessionComplete(new Date(2026, 0, 9, 9));
+  const lapsed = loadProgress();
+  check('a missed day restarts the streak but keeps the longest', lapsed.streak === 1 && lapsed.longestStreak === 2, lapsed);
+}
+
+console.log('v1 migration');
+{
+  store.clear();
+  const v1 = JSON.stringify({ streak: 4, lastCompletedDate: '2026-01-01', bestScores: { 1: 100, 2: 89 } });
+  store.set('catechism-voice-progress-v1', v1);
+  check('a v1 score of 90+ is Bronze', mark(1) === 'bronze');
+  check('a lower v1 score has no grade', mark(2) === 'none');
+  check('streak carries over', loadProgress().streak === 4 && loadProgress().longestStreak === 4);
+  recordAnswer(1, 'gold');
+  check('a migrated question can move up', mark(1) === 'gold' && mark(2) === 'none');
+  check('the v1 data is left in place', store.get('catechism-voice-progress-v1') === v1);
+}
+
+console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
+process.exit(failures === 0 ? 0 : 1);

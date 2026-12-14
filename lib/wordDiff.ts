@@ -21,7 +21,12 @@ function tokenize(text: string): string[] {
  * diff the resulting "sentences" of code points (now word-level under the
  * hood), then map each code point back to its original word.
  */
-export function wordLevelDiff(reference: string, hypothesis: string): WordDiffResult {
+/** `keyOf` decides when two words count as the same. */
+export function wordLevelDiff(
+  reference: string,
+  hypothesis: string,
+  keyOf: (word: string) => string
+): WordDiffResult {
   const dmp = new DiffMatchPatch();
   const refWords = tokenize(reference);
   const hypWords = tokenize(hypothesis);
@@ -44,7 +49,7 @@ export function wordLevelDiff(reference: string, hypothesis: string): WordDiffRe
       // output will almost always use a straight one) and any stray quote
       // marks from quoted phrases like "before me," in the commandments -
       // none of that should count as a wrong word.
-      const key = w.toLowerCase().replace(/[^a-z0-9]/g, '');
+      const key = keyOf(w);
       let code = wordToChar.get(key);
       if (code === undefined) {
         code = String.fromCharCode(BASE_CODE + nextCode);
@@ -61,7 +66,6 @@ export function wordLevelDiff(reference: string, hypothesis: string): WordDiffRe
   const hypEncoded = encode(hypWords);
 
   const diffs = dmp.diff_main(refEncoded, hypEncoded);
-  dmp.diff_cleanupSemantic(diffs);
 
   const wordDiffs: Array<{ op: -1 | 0 | 1; word: string }> = [];
   let correctWords = 0;

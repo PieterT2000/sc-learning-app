@@ -7,5 +7,5 @@
     "types": ["node"]
   },
   "ts-node": { "transpileOnly": true },
-  "include": ["scoring.selftest.ts", "scoring.ts", "scoringConfig.ts", "wordDiff.ts", "transcriptCleanup.ts", "handsFreeConfig.ts"]
+  "include": ["scoring.selftest.ts", "scoring.ts", "scoringConfig.ts", "gradingDictionary.json", "wordDiff.ts", "transcriptCleanup.ts", "handsFreeConfig.ts", "progress.selftest.ts", "progressStore.ts", "feedbackLevels.ts", "questionSets.ts"]
 }
