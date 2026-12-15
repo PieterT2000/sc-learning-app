@@ -4,7 +4,7 @@
 
 A voice first experience for memorising the Westminster Shorter Catechism.
 
-Learn completely hands-free by an AI specifically trained on the nuances and details of the catechism
+Learn completely hands-free by a tool specifically trained on the nuances and details of the catechism.
 
 # Contributing
 
