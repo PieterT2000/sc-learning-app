@@ -126,6 +126,20 @@ The approved mockup is [categories/categories-final.html](categories/categories-
 - **Areas inside areas:** choosing a larger area replaces any chosen areas inside it; choosing a smaller area inside a chosen one swaps the larger one for it.
 - **Start button:** rises from the bottom while anything is chosen, as on the window's page: "Start · Fall · 7 questions · Q13–19", or "Start · 2 areas · 9 questions · Creation, Fall". The session is exactly what was chosen.
 
+### Catechism
+
+The approved mockup is [catechism/grid.html](catechism/grid.html). Opened from Catechism on Home; the full catechism as a reference. Finding any question takes two taps. There is no history page.
+
+- **Grid:** all 107 questions as numbered squares, all the same grey, in nine columns close to the edges of the page. No headings and no medal colours.
+- **Title:** "Catechism", with ‹ on the left and a search icon on the right. It sits over the grid with a white fade behind it, so the grid runs up underneath it.
+- **First tap:** anywhere on the grid zooms in three times around that spot, and each square shows its number and question wording. Drag to look around. The grid always stays between the title and the bottom of the page, so the square you tapped is never hidden.
+- **Second tap:** on a square zooms in further on it, and in the same movement the square grows taller inside the grid until it fills the page. The rows around it are pushed outwards until only their edges show, so you are still in the grid. The box stays grey with its top and bottom edges visible. Its text appears small as soon as you tap and fades in as it grows.
+- **In the box:** the question with its number in front ("8. How doth God execute his decrees?"), the answer, then the scripture references, each with its verse written out underneath. No category, no headings. Text size never changes; a long question scrolls inside the box, with no scroll bar.
+- **Zooming out:** when zoomed in, the bottom of the page is shaded dark with "Tap to zoom out". Tapping it goes back one step (open box → zoomed grid → whole grid). ‹ at the top left does the same, and goes back to Home from the whole grid.
+- **Start button:** rises from the bottom when a question is open, with the same movement as on the window's page and Categories, but floating over the page with no white bar behind it. It says "Start · Question 8" only. When it rises, "Tap to zoom out" moves up above it.
+- **Search:** the search icon opens a search box at the top while the grid stays in view. Once you type, matches appear over a blurred grid, each showing the question number, the question and the answer, with the search words marked. It matches the number, the question or the answer. Choosing one zooms the grid onto it.
+- **For implementation:** the Start button should be a colour that stands out, such as blue, not the dark grey of the mockup. The scripture references need a source: the mockup uses sample references in the King James Version, which is free to use.
+
 ## For implementation
 
 - **Mishearing dictionary.** The suggestions on the edit screen come from a JSON dictionary of words Whisper commonly mishears, each with one or two suggestions. Developers will add to it as testing finds new mishearings, so it needs thorough documentation: its format, how to add an entry, and how to check a change.
@@ -141,7 +155,7 @@ Each page has one job, so it's clear what belongs where.
 
 - **The window's page** (tap the window): progress. How am I getting on, and where is my weak spot? It is also the progress grid. Here you can select single questions, a category, or the whole catechism (from the centre of the window), and start a session on them.
 - **Categories:** choose by category, to focus on one area. Divisions, categories and sections can all be chosen here.
-- **Catechism:** the full catechism as a reference, with scripture references. Your history (past sessions) is a page within it.
+- **Catechism:** the full catechism as a reference, with scripture references.
 
 A later idea: ask Roderick Lawson for permission to add his notes to the Catechism page.
 
@@ -149,7 +163,6 @@ A later idea: ask Roderick Lawson for permission to add his notes to the Catechi
 
 In order:
 
-1. **Catechism**, the full reference, with your history as a page within it.
-2. **First-run screen**, which doesn't exist yet: asking for the microphone and introducing the window.
-3. **When things go wrong:** microphone permission denied, no speech heard, no connection to the speech service, and typing when there's no microphone.
+1. **First-run screen**, which doesn't exist yet: asking for the microphone and introducing the window.
+2. **When things go wrong:** microphone permission denied, no speech heard, no connection to the speech service, and typing when there's no microphone.
 
