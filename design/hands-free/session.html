@@ -55,10 +55,16 @@
     height: 40px; flex: none; display: flex; justify-content: space-between; align-items: center;
     padding: 0 26px; font-size: 12px; font-weight: 600;
   }
-  .top { flex: none; height: 50px; padding: 6px 22px 0; }
-  .toprow { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px; }
+  .top { flex: none; height: 76px; padding: 4px 22px 0; }
+  .toprow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
   .section, .count { font-size: 13px; color: var(--mid); }
   .count { font-variant-numeric: tabular-nums; }
+  .topright { display: flex; align-items: center; gap: 10px; }
+  .optbtn { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--soft); background: #fff; color: var(--ink); cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none; }
+  .optbtn svg { width: 20px; height: 20px; }
+  .ended .optbtn { display: none; }
+  .reading .q { animation: reread 1.6s ease-in-out; }
+  @keyframes reread { 0%,100% { color: var(--ink); } 50% { color: var(--soft); } }
   .segs { display: flex; gap: 3px; align-items: center; height: 9px; }
   .segs span { flex: 1; height: 5px; border-radius: 2px; background: var(--fill-2); transition: background .4s; }
   .segs .gold { background: var(--gold); }
@@ -214,7 +220,7 @@
   .ctl.primary .c { width: 68px; height: 68px; background: var(--ink); color: #fff; border: 0; font-size: 24px; margin-top: -10px; }
   .ctl.primary { color: var(--ink); font-weight: 600; }
   .ctl svg { width: 22px; height: 22px; }
-  .result .ctl.skip { display: none; }
+  .result .ctl.skip, .result .ctl.restartq { display: none; }
   .lbl-next { display: none; }
   .result .lbl-next { display: inline; }
   .result .lbl-done { display: none; }
@@ -278,7 +284,7 @@
   .footnote { margin-top: 12px; font-size: 13px; color: var(--mid); text-align: center; }
 
   /* ---------- session summary ---------- */
-  .endscreen { position: absolute; left: 0; right: 0; top: 90px; bottom: 0; z-index: 4; background: #fff; display: none; flex-direction: column; }
+  .endscreen { position: absolute; left: 0; right: 0; top: 116px; bottom: 0; z-index: 4; background: #fff; display: none; flex-direction: column; }
   .ended .endscreen { display: flex; }
   .ended .section { font-size: 19px; font-weight: 600; color: var(--ink); }
   .ended .count { display: none; }
@@ -343,7 +349,7 @@
 
 <header>
   <h1>Hands-Free session · approved screens</h1>
-  <p>The four approved screens working together: listening, editing your answer (when "Edit text before submitting" is on), the result and the session summary. Four questions from Creation &amp; providence. Settings changed with the cog apply from the next question.</p>
+  <p>The four approved screens working together: listening, editing your answer (when "Edit text before submitting" is on), the result and the session summary. Four questions from Creation &amp; providence. Options changed with ⋯ (top right) apply from the next question.</p>
 </header>
 
 <div class="row">
@@ -352,7 +358,7 @@
     <div class="top">
       <div class="toprow">
         <span class="section">Creation &amp; providence</span>
-        <span class="count" id="count"></span>
+        <span class="topright"><span class="count" id="count"></span><button class="optbtn" id="cog" aria-label="Options"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button></span>
       </div>
       <div class="segs" id="segs"></div>
     </div>
@@ -383,18 +389,11 @@
     </div>
 
     <div class="dock">
-      <button class="ctl" id="endBtn"><span class="c">✕</span>End</button>
-      <button class="ctl" id="cog">
-        <span class="c">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-          </svg>
-        </span>Settings
-      </button>
+      <button class="ctl" id="endBtn"><span class="c">✕</span>End session</button>
+      <button class="ctl restartq" id="restartQ"><span class="c">↺</span>Restart</button>
       <button class="ctl primary" id="primaryBtn">
         <span class="c"><span class="lbl-done">✓</span><span class="lbl-next">→</span></span>
-        <span class="lbl-done">Done</span><span class="lbl-next">Next</span>
+        <span class="lbl-done">Submit</span><span class="lbl-next">Next</span>
       </button>
       <button class="ctl skip" id="skipBtn"><span class="c">»</span>Skip</button>
     </div>
@@ -416,9 +415,9 @@
     <div class="endscreen" id="su"></div>
 
     <div class="scrim" id="scrim"></div>
-    <div class="sheet" id="sheet" role="dialog" aria-label="Settings">
+    <div class="sheet" id="sheet" role="dialog" aria-label="Options">
       <div class="grab"></div>
-      <div class="sheet-head"><h2>Settings</h2><button class="close" id="close">✕</button></div>
+      <div class="sheet-head"><h2>Options</h2><button class="close" id="close">✕</button></div>
 
       <div class="group">Feedback</div>
       <div class="radios" role="radiogroup">
@@ -452,19 +451,21 @@
 
     <h3>Listening</h3>
     <ul>
-      <li>After about 3 seconds of "speaking" (moving bars), the ring fills during the silence for the chosen listening time, then the answer goes on. With ∞ it waits for Done.</li>
+      <li>After about 3 seconds of "speaking" (moving bars), the ring fills during the silence for the chosen listening time, then the answer goes on. With ∞ it waits for Submit.</li>
       <li>Tap anywhere in the middle to mute; tap again to carry on. The ring stops while muted.</li>
-      <li>Done ends listening straight away. Skip moves on without an answer.</li>
+      <li>Submit ends listening straight away. Skip moves on without an answer. Restart clears what was heard and reads the question again (the question pulses here, as the mockup has no sound), then listens.</li>
+      <li>Options (⋯, top right) opens the learning options.</li>
     </ul>
     <h3>Editing (Edit text before submitting on)</h3>
     <ul>
       <li>Dotted words were probably misheard: tap for the suggestion in place. A changed word (solid underline) can be tapped again to pick another choice or go back to what was heard.</li>
-      <li>Tap elsewhere in the box to type. The question shrinks while the keyboard is up. Done (in the bottom controls or above the keyboard) submits.</li>
+      <li>Tap elsewhere in the box to type. The question shrinks while the keyboard is up. Submit in the bottom controls, or Done above the keyboard, submits.</li>
     </ul>
     <h3>Result</h3>
     <ul>
       <li>The circle turns into the medal and moves to the middle. Feedback None stays there; Limited and Full then move the medal up beside the grade and show the word chips (Full adds the feedback sentence).</li>
       <li>Hands-free on: the ring counts down to the next question; tap the middle to pause. Hands-free off: tap Next.</li>
+      <li>Bottom controls: End session and Next.</li>
     </ul>
     <h3>Session summary (End, or after the last question)</h3>
     <ul>
@@ -737,6 +738,13 @@
   });
   $('skipBtn').addEventListener('click', () => { if (phase === 'listening' || phase === 'editing') { kbDown(); nextQuestion(); } });
   $('endBtn').addEventListener('click', endSession);
+  // Restart: clear what was heard and read the question again, then listen.
+  $('restartQ').addEventListener('click', () => {
+    if (phase !== 'listening' && phase !== 'editing') return;
+    kbDown(); startQuestion(qi);
+    phase = 'reading'; phone.classList.add('reading');
+    later(() => { phone.classList.remove('reading'); phase = 'listening'; }, 1600);
+  });
   $('restart').addEventListener('click', restart);
 
   // ---------- session summary ----------

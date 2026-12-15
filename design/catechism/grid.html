@@ -1,0 +1,104 @@
+<!doctype html><meta charset="utf-8"><title>Catechism · Grid and zoom</title>
+<script src="data.js"></script><script src="common.js"></script>
+<style>
+.stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
+.grid{position:absolute;left:4px;top:80px;display:grid;grid-template-columns:repeat(9,36px);gap:3px;transform-origin:0 0;transition:transform .35s ease-out}
+.grid.drag{transition:none}
+.sq{width:36px;height:36px;background:var(--fill-2);border-radius:4px;position:relative;cursor:pointer;overflow:hidden}
+.sq .n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--mid);transition:all .35s}
+.sq .t{position:absolute;left:2px;right:2px;top:6.5px;font-size:3.5px;line-height:1.2;opacity:0;transition:opacity .3s;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
+.zoom .sq .n{inset:1.5px auto auto 2px;font-size:4px;display:block;font-weight:600;color:var(--ink)}
+.zoom .sq .t{opacity:1}
+.hint{position:absolute;left:0;right:0;bottom:40px;text-align:center;color:var(--soft);font-size:14px;transition:opacity .3s}
+.zoomed .hint{opacity:0}
+.sq{transition:height .4s ease-out,border-radius .4s,background .3s}
+.sq.open{border-radius:2px;cursor:default}.sq.open .n,.sq.open .t{display:none}
+.sq .d{position:absolute;inset:0;overflow:hidden;padding:18px 20px;opacity:0;transition:opacity .4s ease-out}
+.sq.open .d{opacity:1}
+.d{font-size:18px;overflow-y:auto!important;scrollbar-width:none;touch-action:pan-y}.d::-webkit-scrollbar{display:none}.d .num{color:var(--mid);font-weight:500}
+.d .qt{font-size:1.3em;font-weight:600;line-height:1.3;margin:0 0 .9em}.d .qa{font-size:1em;line-height:1.55;}
+.d .refs{margin-top:1.5em;border-top:0;padding-top:0}.d .refs b{font-size:.6em}.d .ref{border-bottom:0;padding:.35em 0;font-size:.82em}.d .ref i{font-size:.95em;margin-top:.2em}
+/* title sits over the grid, with a fade behind it */
+.phone .head{position:absolute;top:0;left:0;right:0;z-index:15;background:linear-gradient(#fff 55%,rgba(255,255,255,0));padding-bottom:22px}
+.phone .body{position:absolute;inset:0}
+/* tap the bottom of the page to zoom out */
+.zo{position:absolute;left:0;right:0;bottom:0;height:190px;z-index:7;display:flex;align-items:flex-end;justify-content:center;padding-bottom:26px;font-size:15px;font-weight:500;color:#fff;cursor:pointer;
+  background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.6) 70%);opacity:0;pointer-events:none;transition:opacity .25s,padding .26s cubic-bezier(.2,.8,.2,1)}
+.zoomed .zo{opacity:1;pointer-events:auto}.has-sel .zo{padding-bottom:100px}
+/* here Start floats over the page, with no white bar */
+.phone .startbar{background:none;border-top:0;box-shadow:none}
+/* Start: identical to the window and Categories pages */
+.startbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(0,0,0,.08); padding: 14px 20px 28px; transform: translateY(105%); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+.has-sel .startbar { transform: none; }
+.startbar button { width: 100%; height: 56px; border-radius: 999px; border: 0; background: var(--ink); color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+.startbar small { font-size: 12px; font-weight: 400; opacity: .7; max-width: 290px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sq .n{font-size:14px}
+.srch{background:none;pointer-events:none}.srch .head{pointer-events:auto;z-index:2}
+.srch .hits{position:absolute;inset:0;padding-top:70px;background:rgba(255,255,255,.6);backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .2s}
+.srch.typing .hits{opacity:1;pointer-events:auto}
+</style>
+<div class="phone" id="p">
+  <div class="head"><button class="ib back">‹</button><h1>Catechism</h1><button class="ib find" title="Search">⌕</button></div>
+  <div class="body"><div class="stage"><div class="grid"></div><div class="hint">Tap near a question to look closer</div></div></div>
+<div class="zo">Tap to zoom out</div><div class="startbar"><button><span class="lbl"></span></button></div></div>
+<div class="notes"><h1>Grid and zoom</h1>
+<p>All 107 questions as plain numbered squares. Tap anywhere and the grid zooms in three times around that spot; the question wording appears in each square. Tap a square to open it. Finding a question is two taps.</p>
+<p>Tapping a square zooms in further on it, and in the same movement the square grows taller inside the grid until it fills the page, pushing the rows above and below outwards until only their edges show, so the grid stays visible around it. It shows the question with its number in front, the answer, then the references with their verses. The text appears small as soon as you tap and fades in as it grows. Text size never changes; a long question scrolls inside the box (no scroll bar). Start floats over the page. The title sits over the grid with a fade behind it.</p>
+<p>Zoomed in, drag to look around. To zoom out one step, tap the shaded bottom of the page ("Tap to zoom out"), or ‹ at the top left. When Start rises, the shading moves up above it.</p>
+<p>Search: the grid stays in view behind the search box. Once you type, matches appear over a blurred grid. Choosing one zooms the grid onto it.</p></div>
+<script>
+const phone = document.getElementById('p'), api = mountShared(phone);
+const grid = phone.querySelector('.grid'), stage = phone.querySelector('.stage');
+grid.innerHTML = QS.map(q => `<div class="sq" data-id="${q[0]}"><span class="n">${q[0]}</span><span class="t">${q[1]}</span></div>`).join('');
+const Z = 3; let zoomed = false, tx = 0, ty = 0, sc = 1, qOpen = null;
+function place() { sc = qOpen ? sc : zoomed ? Z : 1; grid.style.transform = sc > 1 ? `translate(${tx}px,${ty}px) scale(${sc})` : ''; phone.classList.toggle('zoomed', zoomed); grid.classList.toggle('zoom', zoomed); }
+function clamp() {   // keep the grid between the title and the zoom-out strip
+  const W = stage.clientWidth, H = stage.clientHeight, gw = grid.offsetWidth * Z, gh = grid.offsetHeight * Z, L = grid.offsetLeft, T = grid.offsetTop;
+  tx = Math.min(4 - L, Math.max(W - 4 - L - gw, tx)); ty = Math.min(70 - T, Math.max(H - 130 - T - gh, ty));
+}
+// centre a square at scale s; cy is where its middle goes
+function centre(sq, s, cy) { tx = stage.clientWidth / 2 - grid.offsetLeft - (sq.offsetLeft + 18) * s; ty = cy - grid.offsetTop - (sq.offsetTop + 18) * s; }
+const sb = phone.querySelector('.startbar');
+function startOn(id) { sb.querySelector('.lbl').textContent = 'Start · Question ' + id; phone.classList.add('has-sel'); }
+function startOff() { phone.classList.remove('has-sel'); }
+let down = null, moved = false;
+stage.onpointerdown = e => { down = { x: e.clientX, y: e.clientY, tx, ty }; moved = false; };
+stage.onpointermove = e => {
+  if (!down || !zoomed || qOpen) return;
+  const dx = e.clientX - down.x, dy = e.clientY - down.y;
+  if (Math.abs(dx) + Math.abs(dy) > 6) { moved = true; grid.classList.add('drag'); tx = down.tx + dx; ty = down.ty + dy; clamp(); place(); }
+};
+stage.onpointerup = e => {
+  grid.classList.remove('drag'); const wasMove = moved; down = null; if (wasMove) return;
+  const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (!zoomed) { zoomed = true; tx = r.width / 2 - grid.offsetLeft - (x - grid.offsetLeft) * Z; ty = r.height / 2 - grid.offsetTop - (y - grid.offsetTop) * Z; clamp(); place(); return; }
+  const sq = e.target.closest('.sq'); if (sq && +sq.dataset.id !== qOpen) openQ(+sq.dataset.id);
+};
+function openQ(id) {
+  const q = QS[id - 1], sq = grid.children[id - 1], W = stage.clientWidth, H = stage.clientHeight, EDGE = 4, s = (W - 2 * EDGE) / 42;  // the square plus a gap each side fills the width, leaving a sliver of each neighbour showing
+  if (!sq.querySelector('.d')) sq.insertAdjacentHTML('beforeend', `<div class="d" style="zoom:${1 / s}"><div class="qt"><span class="num">${id}.</span> ${q[1]}</div><div class="qa">${q[2]}</div>
+    <div class="refs">${refsOf(id).map(r => `<button class="ref">${r[0]}<i>${r[1]}</i></button>`).join('')}</div></div>`);
+  sq.querySelector('.d').scrollTop = 0;
+  // the square grows taller in the grid until it fills the page, pushing the rows above and below off screen
+  // the box sits between the title and the zoom-out strip, with the rows above and below just showing
+  const TOP = 70, BOTTOM = 175, h = (H - TOP - BOTTOM) / s + 'px', d = sq.querySelector('.d');
+  sq.classList.add('open'); sq.style.transition = 'none'; sq.offsetHeight; sq.style.transition = ''; sq.style.height = h;   // then grow, with the text fading in as it grows
+  zoomed = true; qOpen = id; sc = s;
+  tx = W / 2 - grid.offsetLeft - (sq.offsetLeft + 18) * s; ty = TOP - grid.offsetTop - sq.offsetTop * s; place();
+  startOn(id);
+}
+function back() {
+  if (qOpen) {
+    const sq = grid.children[qOpen - 1]; qOpen = null; startOff();
+    sq.classList.remove('open'); sq.style.height = ''; centre(sq, Z, stage.clientHeight / 2); clamp(); place();
+    return;
+  }
+  zoomed = false; place();
+}
+phone.querySelector('.back').onclick = back; phone.querySelector('.zo').onclick = back;
+// search: the grid stays in view; results appear over a blurred grid once you type
+const srch = phone.querySelector('.srch');
+srch.querySelector('input').addEventListener('input', e => srch.classList.toggle('typing', !!e.target.value.trim()));
+phone.querySelector('.find').addEventListener('click', () => srch.classList.remove('typing'));
+api.open = openQ;
+</script>

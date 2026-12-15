@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The window's page · approved</title>
+<style>
+  :root {
+    --ink: #1f1f1f; --mid: #6b6b6b; --soft: #a3a3a3; --line: #d9d9d9; --fill: #f1f1f1; --fill-2: #e4e4e4;
+    --gold: #e0ac10; --silver: #a9bfd3; --bronze: #a45d2b; --nograde: #55524d; --bad: #c0392b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #e9e9e7; color: var(--ink); padding: 32px 24px 64px; }
+  header { max-width: 1100px; margin: 0 auto 18px; }
+  header h1 { font-size: 20px; font-weight: 600; }
+  header p { font-size: 14px; color: var(--mid); margin-top: 6px; line-height: 1.5; }
+
+  /* ---------- board controls ---------- */
+  .controls { position: sticky; top: 0; z-index: 50; background: #e9e9e7ee; backdrop-filter: blur(6px); padding: 12px 0 14px; margin-bottom: 18px; border-bottom: 1px solid #d4d4d0; }
+  .controls .in { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; }
+  .ctlgrp b { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--mid); margin-bottom: 6px; }
+  .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+  .seg button { border: 0; background: none; font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 9px; cursor: pointer; color: var(--mid); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .autoline { font-size: 13px; color: var(--mid); }
+  .autoline button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 10px; cursor: pointer; margin-left: 6px; }
+
+  .row { display: flex; gap: 36px 30px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
+  .cell { width: 375px; }
+  .cell h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .cell p.why { font-size: 13px; color: #555; line-height: 1.5; margin-bottom: 12px; min-height: 58px; }
+  .notes { max-width: 1100px; margin: 40px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-size: 13px; color: #444; line-height: 1.55; }
+  .notes h3 { font-size: 13px; color: var(--ink); margin-bottom: 6px; }
+  .notes ul { padding-left: 18px; } .notes li { margin-bottom: 5px; }
+  .section-title { max-width: 1100px; margin: 48px auto 16px; font-size: 18px; font-weight: 600; }
+
+  /* ---------- phone ---------- */
+  .phone { width: 375px; height: 760px; border-radius: 42px; background: #fff; border: 1px solid #cfcfcb; box-shadow: 0 18px 50px rgba(0,0,0,.12); position: relative; overflow: hidden; }
+  .scr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 18px 0 0; }
+  .topbar { width: 100%; height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; flex: none; }
+  .iconbtn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: none; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: .75; }
+  .iconbtn svg { width: 21px; height: 21px; }
+  .brand { font-size: 38px; font-weight: 500; letter-spacing: .5px; margin: 0 0 18px; }
+
+
+  /* window */
+  .winwrap { position: relative; flex: none; }
+  .win { position: relative; border-radius: 50%; overflow: hidden; cursor: pointer; }
+  .win svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .win .glass { transition: filter .6s; }
+  .win path { stroke: var(--lead, #2f2f2f); stroke-width: .55; transition: fill-opacity .4s; }
+  .win path.pet { stroke-width: .9; }
+  .win .ring { fill: none; stroke: var(--frame, #f4f4f2); stroke-width: 4; }
+  .win .rim { fill: none; stroke: var(--frame, #f4f4f2); stroke-width: 4; }
+  .win .edge { fill: none; stroke: var(--lead, #2f2f2f); stroke-width: .7; }
+  .win .hub { stroke: var(--lead, #2f2f2f); stroke-width: .8; }
+  .win .emblem { font-size: 20px; filter: grayscale(1) brightness(.5) contrast(1.6); opacity: .8; pointer-events: none; }
+  .win.t-dusk .glass { filter: brightness(.82) saturate(1.05); }
+  .win.t-night .glass { filter: brightness(.5); }
+  .win.w-grey .glass, .win.w-rain .glass { filter: brightness(.9) saturate(.85); }
+  .win.t-night.w-grey .glass, .win.t-night.w-rain .glass { filter: brightness(.42); }
+  .winpage { background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s ease-out; z-index: 4; align-items: stretch; }
+  .in-window .winpage { opacity: 1; pointer-events: auto; }
+  .winpage .head { display: flex; align-items: center; gap: 6px; padding: 0 12px; height: 40px; }
+  .winpage .head h1 { font-size: 20px; font-weight: 600; }
+  .winpage .ph { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--soft); font-size: 15px; }
+
+  /* sky */
+  .sky { position: absolute; inset: 0; overflow: hidden; transition: background .8s; }
+  .sky > * { position: absolute; }
+  .sun { width: 80%; height: 80%; border-radius: 50%; opacity: 0; transition: opacity .6s; }
+  .w-sun .sun, .w-cloud .sun { opacity: 1; }
+  .w-cloud .sun { opacity: .55; }
+  .t-day .sun { top: -22%; right: -18%; background: radial-gradient(circle, #fffbe8 0 9%, rgba(255,246,210,.55) 20%, rgba(255,240,200,0) 60%); }
+  .t-dawn .sun { bottom: -30%; left: -16%; background: radial-gradient(circle, #fff1d8 0 9%, rgba(255,205,160,.6) 22%, rgba(255,190,140,0) 62%); }
+  .t-dusk .sun { bottom: -32%; right: -18%; background: radial-gradient(circle, #ffe2b8 0 8%, rgba(255,150,90,.55) 22%, rgba(255,130,80,0) 62%); }
+  .t-night .sun { width: 26%; height: 26%; top: 10%; right: 14%; background: radial-gradient(circle, #f4f4ff 0 34%, rgba(220,225,255,.25) 46%, rgba(0,0,0,0) 70%); }
+  .stars { inset: 0; opacity: 0; transition: opacity .6s;
+    background-image: radial-gradient(1.2px 1.2px at 12% 22%, #fff 99%, transparent), radial-gradient(1px 1px at 30% 64%, #fff 99%, transparent), radial-gradient(1.3px 1.3px at 47% 18%, #fff 99%, transparent), radial-gradient(1px 1px at 62% 48%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 80% 72%, #fff 99%, transparent), radial-gradient(1px 1px at 22% 84%, #fff 99%, transparent), radial-gradient(1px 1px at 70% 30%, #fff 99%, transparent), radial-gradient(1.1px 1.1px at 88% 12%, #fff 99%, transparent), radial-gradient(1px 1px at 40% 40%, #fff 99%, transparent), radial-gradient(1px 1px at 8% 50%, #fff 99%, transparent); }
+  .t-night.w-sun .stars { opacity: .9; } .t-night.w-cloud .stars { opacity: .45; }
+  .cloud { border-radius: 50%; background: rgba(255,255,255,.9); filter: blur(7px); opacity: 0; transition: opacity .6s, background .6s; animation: drift 70s linear infinite; }
+  .cloud:nth-of-type(1) { width: 55%; height: 18%; top: 18%; left: -10%; animation-duration: 80s; }
+  .cloud:nth-of-type(2) { width: 42%; height: 15%; top: 44%; left: 40%; animation-duration: 95s; animation-delay: -30s; }
+  .cloud:nth-of-type(3) { width: 60%; height: 20%; top: 66%; left: -20%; animation-duration: 70s; animation-delay: -50s; }
+  .cloud:nth-of-type(4) { width: 36%; height: 13%; top: 8%; left: 55%; animation-duration: 110s; animation-delay: -10s; }
+  @keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(90%); } }
+  .w-sun .cloud:nth-of-type(2) { opacity: .55; }
+  .w-cloud .cloud { opacity: 1; }
+  .w-grey .cloud { opacity: .5; background: rgba(240,240,242,.9); }
+  .w-rain .cloud { opacity: .7; background: rgba(95,100,110,.75); }
+  .t-dusk .cloud { background: rgba(240,190,170,.75); }
+  .t-night .cloud { background: rgba(70,80,105,.7); }
+  .rain { inset: -20%; opacity: 0; transition: opacity .6s; background: repeating-linear-gradient(103deg, transparent 0 11px, rgba(255,255,255,.38) 11px 12px); background-size: 120px 120px; animation: fall .45s linear infinite; }
+  .w-rain .rain { opacity: 1; }
+  @keyframes fall { from { background-position: 0 0; } to { background-position: -26px 120px; } }
+
+  /* links */
+  .links { display: flex; flex-direction: column; align-items: center; gap: 22px; margin-top: 46px; }
+  .links a { font-size: 18px; color: var(--mid); cursor: pointer; text-decoration: none; }
+  /* the practise button */
+  .cta { margin-top: auto; width: 100%; padding: 0 22px 30px; }
+  .go { width: 100%; font: inherit; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; color: inherit; }
+  .b-outline { background: none; border: 1.5px solid currentColor; border-radius: 999px; height: 56px; font-weight: 500; }
+
+
+  /* ---------- settings page ---------- */
+  .settings { background: #fff; transform: translateX(100%); transition: transform .3s cubic-bezier(.2,.8,.2,1); align-items: stretch; padding-top: 18px; z-index: 5; color: var(--ink); }
+  .in-settings .settings { transform: none; }
+  .settings .head { display: flex; align-items: center; gap: 6px; padding: 0 12px; height: 40px; }
+  .settings .head h1 { font-size: 20px; font-weight: 600; }
+  .slist { overflow-y: auto; padding: 4px 22px 30px; flex: 1; }
+  .sgroup { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--mid); margin: 22px 0 4px; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--fill-2); font-size: 16px; cursor: pointer; }
+  .srow .ic { width: 22px; display: flex; justify-content: center; color: var(--mid); }
+  .srow .ic svg { width: 20px; height: 20px; }
+  .srow .val { margin-left: auto; color: var(--mid); font-size: 14px; }
+  .srow .chev { color: var(--soft); font-size: 18px; }
+  .srow.danger { color: var(--bad); }
+
+  /* ---------- sheet (same as the session's Options sheet) ---------- */
+  .scrim { position: absolute; inset: 0; z-index: 10; background: rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: 0; pointer-events: none; transition: opacity .18s ease-out; }
+  .sheet { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 11; background: #fff; border-radius: 26px; border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0,0,0,.14); padding: 10px 22px 22px; transform: translateY(24px) scale(.98); opacity: 0; pointer-events: none; transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .16s ease-out; color: var(--ink); }
+  .open .scrim { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: none; opacity: 1; pointer-events: auto; }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+  .sheet-head h2 { font-size: 18px; font-weight: 600; }
+  .close { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--mid); font-size: 14px; cursor: pointer; }
+  .group { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--mid); margin: 14px 0 0; }
+  .setting { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--fill-2); font-size: 15px; cursor: pointer; }
+  .setting.last { border-bottom: 0; }
+  .toggle { width: 46px; height: 28px; border-radius: 14px; background: var(--fill-2); position: relative; flex: none; transition: background .18s; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+  .on .toggle { background: var(--ink); }
+  .on .toggle::after { transform: translateX(18px); }
+  .radios { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--fill-2); }
+  .radios.last { border-bottom: 0; }
+  .radio { display: flex; align-items: center; gap: 7px; font-size: 15px; cursor: pointer; }
+  .radio input { position: absolute; opacity: 0; pointer-events: none; }
+  .radio .dot { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--soft); flex: none; display: flex; align-items: center; justify-content: center; }
+  .radio .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); transform: scale(0); transition: transform .15s cubic-bezier(.2,.8,.2,1); }
+  .radio input:checked + .dot { border-color: var(--ink); }
+  .radio input:checked + .dot::after { transform: scale(1); }
+  .play { border: 1px solid var(--line); background: #fff; border-radius: 50%; width: 26px; height: 26px; font-size: 10px; cursor: pointer; margin-left: 2px; }
+  .sbtn { width: 100%; margin-top: 12px; height: 50px; border-radius: 14px; border: 1.5px solid var(--ink); background: #fff; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; }
+  .sbtn.primary { background: var(--ink); color: #fff; }
+  .sbtn.danger { border-color: var(--bad); color: var(--bad); }
+  .sbtn.danger.armed { background: var(--bad); color: #fff; }
+  .muted { font-size: 13px; color: var(--mid); margin-top: 12px; text-align: center; }
+  .preview { margin-top: 12px; padding: 14px; background: var(--fill); border-radius: 14px; line-height: 1.4; transition: font-size .15s; }
+  .mic { display: flex; flex-direction: column; align-items: center; padding: 22px 0 6px; gap: 14px; }
+  .mcirc { width: 120px; height: 120px; border-radius: 50%; border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .mcirc i { width: 6px; height: 14px; border-radius: 3px; background: var(--ink); animation: bar 0.9s ease-in-out infinite; }
+  .mcirc i:nth-child(2) { animation-delay: -.3s; } .mcirc i:nth-child(3) { animation-delay: -.6s; } .mcirc i:nth-child(4) { animation-delay: -.15s; } .mcirc i:nth-child(5) { animation-delay: -.45s; }
+  .mic.ok .mcirc { border-color: #2d8a5e; } .mic.ok .mcirc i { animation: none; background: #2d8a5e; height: 6px; }
+  @keyframes bar { 0%,100% { height: 10px; } 50% { height: 44px; } }
+  .card { margin-top: 12px; border-radius: 18px; padding: 18px 0 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); }
+  .card .brand { font-size: 20px; margin: 0; }
+  .card small { font-size: 12px; color: var(--mid); }
+  .shareto { display: flex; justify-content: space-around; margin-top: 16px; }
+  .shareto button { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: 12px; color: var(--mid); cursor: pointer; }
+  .shareto span { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--soft); display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--ink); }
+  .about p { font-size: 14px; line-height: 1.55; margin-top: 10px; color: #333; }
+
+  .toast { position: absolute; left: 50%; bottom: 120px; transform: translate(-50%, 10px); background: var(--ink); color: #fff; font-size: 14px; padding: 10px 16px; border-radius: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 20; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+<style>
+  .row { align-items: flex-start; }
+  .cell p.why { min-height: 58px; }
+  .page { position: absolute; inset: 0; display: flex; flex-direction: column; padding-top: 18px; }
+  .phead { display: flex; align-items: center; justify-content: space-between; padding: 0 12px; height: 44px; flex: none; }
+  .phead .l, .phead .r { display: flex; align-items: center; gap: 2px; }
+  .phead h1 { font-size: 20px; font-weight: 600; }
+  .scroll { flex: 1; overflow-y: auto; position: relative; padding-bottom: 110px; }
+  .top { display: flex; flex-direction: column; align-items: center; padding: 8px 0 14px; }
+  .hist { font-size: 13px; color: var(--mid); height: 18px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .scroll .win { touch-action: none; cursor: default; }
+  .win svg { transition: transform .7s cubic-bezier(.45,0,.2,1); }
+  .win path.pn, .win path.pet, .win .hub { cursor: pointer; transition: opacity .2s; }
+  .has-sel .win .glass path:not(.sel) { opacity: .35; }
+  .win path.sel { stroke: #111; stroke-width: 1.6; fill-opacity: 1; }
+  .win path.pn.sel[fill="#fff"] { fill: #f6f1dc; }
+  .win .hub.sel { stroke: #111; stroke-width: 2; }
+
+  .grid { padding: 0 16px; position: relative; z-index: 2; }
+  .div { font-size: 11px; letter-spacing: 1.1px; text-transform: uppercase; color: var(--mid); margin: 14px 2px 6px; }
+  .div:first-child { margin-top: 2px; }
+  .cat { margin-bottom: 8px; }
+  .ch { width: 100%; display: flex; justify-content: space-between; align-items: baseline; gap: 10px; border: 0; background: none; font: inherit; text-align: left; padding: 7px 0 6px; cursor: pointer; color: var(--ink); }
+  .ch span { font-size: 14px; font-weight: 600; }
+  .ch small { font-size: 12px; color: var(--mid); flex: none; }
+  .cells { display: flex; flex-wrap: wrap; gap: 3px; }
+  .gcell { width: 24px; height: 24px; border-radius: 4px; border: 1px solid #c9c9c9; background: #fff; cursor: pointer; touch-action: none; position: relative; z-index: 3; }
+  .gcell.sel { outline: 2px solid #111; outline-offset: 1px; }
+  .has-sel .gcell:not(.sel) { opacity: .4; }
+  .cat.sel .ch span { text-decoration: underline; text-underline-offset: 3px; }
+
+  /* A: category boxes */
+  .g-boxes .cat { border: 2px solid var(--line); border-radius: 12px; padding: 0 9px 9px; }
+  .g-boxes .cat.sel, .g-ticks .cat.sel, .g-weak .cat.sel { border-color: var(--ink); background: var(--fill); }
+  /* B: boxes with a mark where each section starts */
+  .g-ticks .cat { border: 2px solid var(--line); border-radius: 12px; padding: 0 9px 9px; }
+  .g-ticks .gcell.sstart::before { content: ""; position: absolute; left: -3.5px; top: -2px; bottom: -2px; width: 2px; border-radius: 1px; background: #8a8a8a; }
+  /* C: plain rows */
+  .g-rows .cat { border-bottom: 1px solid var(--fill-2); padding-bottom: 10px; margin-bottom: 4px; }
+  .g-rows .cat.sel .ch span { text-decoration: underline; }
+  /* D: numbered squares */
+  .g-numbers .gcell { width: 30px; height: 30px; font-size: 11px; display: flex; align-items: center; justify-content: center; color: #333; font-variant-numeric: tabular-nums; }
+  .g-numbers .gcell.dark { color: #fff; }
+  /* E: weakest first */
+  .g-weak .cat { border: 2px solid var(--line); border-radius: 12px; padding: 0 9px 9px; }
+  .tally { display: flex; gap: 10px; font-size: 12px; color: var(--mid); margin: -2px 0 8px; }
+  .tally i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+
+  .startbar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 8; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -10px 30px rgba(0,0,0,.08); padding: 14px 20px 28px; transform: translateY(105%); transition: transform .26s cubic-bezier(.2,.8,.2,1); }
+  .has-sel .startbar { transform: none; }
+  .startbar button { width: 100%; height: 56px; border-radius: 999px; border: 0; background: var(--ink); color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; }
+  .startbar small { font-size: 12px; font-weight: 400; opacity: .7; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The window's page · approved</h1>
+  <p>Opened by tapping the window on Home: your progress. The window sits small at the top and scrolls away; below it, each category's questions as numbered squares. Tap or drag across questions (a drag selects everything between where it started and your finger, in order), tap a petal or a category title for that category, tap the middle of the window for the whole catechism, tap a gap to clear. ▶ plays your history of filling the window; ↗ shares it.</p>
+</header>
+<div class="controls"><div class="in">
+  <div class="ctlgrp"><b>Progress</b><div class="seg" data-g="prog"><button data-v="new">New</button><button data-v="some">Some</button><button data-v="lots">Lots</button><button data-v="bronze">All bronze+</button><button data-v="silver">All silver+</button><button data-v="complete">All gold</button></div></div>
+</div></div>
+<div class="row" id="pages"></div>
+
+<script>
+const THEMES = [['God', 1, 12], ['Fall', 13, 19], ['Salvation', 20, 31], ['Benefits of Salvation', 32, 38], ['Moral Law', 39, 44], ['Ten Commandments', 45, 81], ['Keeping the law', 82, 88], ['Word and Sacraments', 89, 97], ['Prayer', 98, 107]];
+const COL = { g: '#e0ac10', s: '#a9bfd3', b: '#a45d2b', n: '#55524d' };
+const NAME = { g: 'Gold', s: 'Silver', b: 'Bronze', n: 'No grade' };
+const G = { sky: 'grey', time: 'day', prog: 'some' };
+let reroll = 0;
+
+const rng = (seed) => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+function progress(level) {
+  if (level === 'complete') return Array(107).fill('g');
+  if (level === 'bronze' || level === 'silver') { const r = rng(11); return Array.from({ length: 107 }, () => { const x = r(); return level === 'silver' ? (x < .55 ? 'g' : 's') : x < .35 ? 'g' : x < .7 ? 's' : 'b'; }); }
+  const upto = { new: 0, some: 30, lots: 88 }[level], w = level === 'lots' ? [.55, .25, .12] : [.3, .3, .22], r = rng(7);
+  return Array.from({ length: 107 }, (_, i) => { if (i >= upto) return null; const x = r(); return x < w[0] ? 'g' : x < w[0] + w[1] ? 's' : x < w[0] + w[1] + w[2] ? 'b' : 'n'; });
+}
+
+/* ---------- sky ---------- */
+// Southern hemisphere: the clock is further ahead of UTC in January than in July (daylight saving in January).
+const SOUTH = (() => { const y = new Date().getFullYear(); return new Date(y, 0, 1).getTimezoneOffset() < new Date(y, 6, 1).getTimezoneOffset(); })();
+const season = (d) => { const m = (d.getMonth() + (SOUTH ? 6 : 0)) % 12; return m < 2 || m === 11 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn'; };
+const WEIGHTS = { summer: [.6, .22, .1], spring: [.35, .3, .15], autumn: [.25, .3, .2], winter: [.15, .2, .35] };
+const HOURS = { summer: [5, 7, 20, 22], spring: [6, 8, 18, 20], autumn: [6, 8, 17, 19], winter: [7, 9, 16, 18] };
+function autoTime(d) { const [a, b, c, e] = HOURS[season(d)], h = d.getHours() + d.getMinutes() / 60; return h < a || h >= e ? 'night' : h < b ? 'dawn' : h < c ? 'day' : 'dusk'; }
+function autoWeather(d) {
+  const w = WEIGHTS[season(d)], x = rng(d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() + Math.floor(d.getHours() / 3) * 1e6 + reroll * 7919)();
+  return x < w[0] ? 'sun' : x < w[0] + w[1] ? 'cloud' : x < w[0] + w[1] + w[2] ? 'grey' : 'rain';
+}
+const BG = {
+  dawn: { sun: ['#7fa6d6', '#f5cfae'], cloud: ['#8fa7c4', '#ead2bf'], grey: ['#a7abb3', '#d4ccc4'], rain: ['#8a9099', '#b9b6b2'] },
+  day: { sun: ['#4f9be0', '#c4e3f8'], cloud: ['#6ea6d6', '#d3e5f3'], grey: ['#b4b9bf', '#e1e3e6'], rain: ['#868e97', '#b7bdc3'] },
+  dusk: { sun: ['#33467a', '#f0a06a'], cloud: ['#4a5578', '#d59a7c'], grey: ['#5e6370', '#a19a93'], rain: ['#4a4f59', '#7d7f84'] },
+  night: { sun: ['#0a1430', '#22375f'], cloud: ['#141c33', '#2d3a55'], grey: ['#1d2026', '#363b44'], rain: ['#16191f', '#2c3038'] },
+};
+function skyFor(ph) {
+  const d = new Date();
+  let time = G.time === 'auto' ? autoTime(d) : G.time, weather = G.sky === 'auto' ? autoWeather(d) : G.sky;
+  if (!ph.pref.weather) weather = 'sun';
+  if (!ph.pref.timeofday) time = 'day';
+  return { time, weather };
+}
+const skyHTML = ({ time, weather }) => `<div class="sky" style="background:linear-gradient(${BG[time][weather][0]},${BG[time][weather][1]})"><div class="stars"></div><div class="sun"></div><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><div class="rain"></div></div>`;
+
+/* ---------- window ---------- */
+const pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
+const sector = (r0, r1, a0, a1) => { const L = a1 - a0 > Math.PI ? 1 : 0; return `M${pt(r1, a0)}A${r1} ${r1} 0 ${L} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 ${L} 0 ${pt(r0, a0)}Z`; };
+const V = { g: 3, s: 2, b: 1, n: 0 };
+function themeTint(prog, a, b) {
+  const qs = prog.slice(a - 1, b);
+  if (qs.some((g) => !g || g === 'n')) return null;
+  return { k: qs.reduce((m, g) => (V[g] < V[m] ? g : m)), op: .8 };
+}
+function svg(prog) {
+  const s = 2 * Math.PI / 107; let out = '';
+  THEMES.forEach(([, a, b], ti) => { const t = themeTint(prog, a, b); out += `<path class="pet" data-t="${ti}" d="${sector(21, 60, (a - 1) * s, b * s)}" fill="${t ? COL[t.k] : '#fff'}" fill-opacity="${t ? t.op.toFixed(2) : .07}"/>`; });
+  prog.forEach((g, i) => { out += `<path class="pn" data-q="${i + 1}" d="${sector(64, 96, i * s, (i + 1) * s)}" fill="${g ? COL[g] : '#fff'}" fill-opacity="${g ? .82 : .07}"/>`; });
+  return `<svg viewBox="-100 -100 200 200"><g class="glass">${out}</g><circle r="62" class="ring"/><circle r="60" class="edge"/><circle r="64" class="edge"/><circle r="97.5" class="rim"/><circle r="95.5" class="edge"/><circle r="99.4" class="edge"/>${hub(prog)}</svg>`;
+}
+// The middle is clear glass until every question has a medal. Then it becomes a plate of the lowest medal across
+// the whole catechism, each with its own emblem (artwork to come from the window's design session).
+const PLATE = { b: ['#c98a5a', '#7a4320', '🐅'], s: ['#e6eef5', '#8ea4b8', '🐉'], g: ['#f7dc7a', '#b8860b', '🦅'] };
+function hub(prog) {
+  const low = prog.some((g) => !g || g === 'n') ? null : prog.reduce((m, g) => (V[g] < V[m] ? g : m));
+  if (!low) return '<circle r="20" class="hub" data-set="all" fill="#fff" fill-opacity=".07"/>';
+  const [hi, lo, em] = PLATE[low];
+  return `<defs><radialGradient id="plate-${low}" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></radialGradient></defs><circle r="20" class="hub" data-set="all" fill="url(#plate-${low})"/><circle r="17" fill="none" stroke="${lo}" stroke-width=".8" opacity=".7"/><text class="emblem" text-anchor="middle" dominant-baseline="central" y="1.5">${em}</text>`;
+}
+const windowHTML = (ph, size, sk) => `<div class="winwrap"><div class="win t-${sk.time} w-${sk.weather}" style="width:${size}px;height:${size}px">${skyHTML(sk)}${svg(ph.progress())}</div></div>`;
+
+/* ---------- icons ---------- */
+const I = {
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+  cats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4M12 12l-7.8 4.5"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg>',
+  cog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  voice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19l5-13 5 13M5 14h6M15 19l3-8 3 8M16 16.5h4"/></svg>',
+  sky: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/></svg>',
+  save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+};
+
+
+const QT = ["What is the chief end of man?","What rule hath God given to direct us how we may glorify and enjoy him?","What do the Scriptures principally teach?","What is God?","Are there more Gods than one?","How many persons are there in the Godhead?","What are the decrees of God?","How doth God execute his decrees?","What is the work of creation?","How did God create man?","What are God's works of providence?","What special act of providence did God exercise toward man in the estate wherein he was created?","Did our first parents continue in the estate wherein they were created?","What is sin?","What was the sin whereby our first parents fell from the estate wherein they were created?","Did all mankind fall in Adam's first transgression?","Into what estate did the fall bring mankind?","Wherein consists the sinfulness of that estate whereinto man fell?","What is the misery of that estate whereinto man fell?","Did God leave all mankind to perish in the estate of sin and misery?","Who is the Redeemer of God's elect?","How did Christ, being the Son of God, become man?","What offices doth Christ execute as our Redeemer?","How doth Christ execute the office of a prophet?","How doth Christ execute the office of a priest?","How doth Christ execute the office of a king?","Wherein did Christ's humiliation consist?","Wherein consisteth Christ's exaltation?","How are we made partakers of the redemption purchased by Christ?","How doth the Spirit apply to us the redemption purchased by Christ?","What is effectual calling?","What benefits do they that are effectually called partake of in this life?","What is justification?","What is adoption?","What is sanctification?","What are the benefits which in this life do accompany or flow from justification, adoption, and sanctification?","What benefits do believers receive from Christ at death?","What benefits do believers receive from Christ at the resurrection?","What is the duty which God requireth of man?","What did God at first reveal to man for the rule of his obedience?","Where is the moral law summarily comprehended?","What is the sum of the ten commandments?","What is the preface to the ten commandments?","What doth the preface to the ten commandments teach us?","Which is the first commandment?","What is required in the first commandment?","What is forbidden in the first commandment?","What are we specially taught by these words, \"before me,\" in the first commandment?","Which is the second commandment?","What is required in the second commandment?","What is forbidden in the second commandment?","What are the reasons annexed to the second commandment?","Which is the third commandment?","What is required in the third commandment?","What is forbidden in the third commandment?","What is the reason annexed to the third commandment?","Which is the fourth commandment?","What is required in the fourth commandment?","Which day of the seven hath God appointed to be the weekly Sabbath?","How is the Sabbath to be sanctified?","What is forbidden in the fourth commandment?","What are the reasons annexed to the fourth commandment?","Which is the fifth commandment?","What is required in the fifth commandment?","What is forbidden in the fifth commandment?","What is the reason annexed to the fifth commandment?","Which is the sixth commandment?","What is required in the sixth commandment?","What is forbidden in the sixth commandment?","What is the seventh commandment?","What is required in the seventh commandment?","What is forbidden in the seventh commandment?","Which is the eighth commandment?","What is required in the eighth commandment?","What is forbidden in the eighth commandment?","Which is the ninth commandment?","What is required in the ninth commandment?","What is forbidden in the ninth commandment?","Which is the tenth commandment?","What is required in the tenth commandment?","What is forbidden in the tenth commandment?","Is any man able perfectly to keep the commandments of God?","Are all transgressions of the law equally heinous?","What doth every sin deserve?","What doth God require of us, that we may escape his wrath and curse, due to us for sin?","What is faith in Jesus Christ?","What is repentance unto life?","What are the outward and ordinary means whereby Christ communicateth to us the benefits of redemption?","How is the Word made effectual to salvation?","How is the Word to be read and heard, that it may become effectual to salvation?","How do the Sacraments become effectual means of salvation?","What is a Sacrament?","Which are the Sacraments of the New Testament?","What is Baptism?","To whom is Baptism to be administered?","What is the Lord's Supper?","What is required to the worthy receiving of the Lord's Supper?","What is prayer?","What rule hath God given for our direction in prayer?","What doth the preface of the Lord's Prayer teach us?","What do we pray for in the first petition?","What do we pray for in the second petition?","What do we pray for in the third petition?","What do we pray for in the fourth petition?","What do we pray for in the fifth petition?","What do we pray for in the sixth petition?","What doth the conclusion of the Lord's Prayer teach us?"];
+const SETS = [{"id":"all","label":"Westminster Shorter Catechism","level":0,"from":1,"to":107},{"id":"d1","label":"Division 1: What we are to believe","level":1,"from":1,"to":38},{"id":"d2","label":"Division 2: What we are to do","level":1,"from":39,"to":107},{"id":"c1","label":"God","level":2,"from":1,"to":12},{"id":"c2","label":"Fall","level":2,"from":13,"to":19},{"id":"c3","label":"Salvation","level":2,"from":20,"to":31},{"id":"c4","label":"Benefits of Salvation","level":2,"from":32,"to":38},{"id":"c5","label":"Moral Law","level":2,"from":39,"to":44},{"id":"c6","label":"Ten Commandments","level":2,"from":45,"to":81},{"id":"c7","label":"Keeping the law","level":2,"from":82,"to":88},{"id":"c8","label":"Word and Sacraments","level":2,"from":89,"to":97},{"id":"c9","label":"Prayer","level":2,"from":98,"to":107},{"id":"s1","label":"Introductory","level":3,"from":1,"to":3},{"id":"s2","label":"What God is","level":3,"from":4,"to":6},{"id":"s3","label":"What God has done","level":3,"from":7,"to":8},{"id":"s4","label":"Creation","level":3,"from":9,"to":10},{"id":"s5","label":"Providence","level":3,"from":11,"to":12},{"id":"s6","label":"How man sinned","level":3,"from":13,"to":15},{"id":"s7","label":"Consequences of man's sin","level":3,"from":16,"to":19},{"id":"s8","label":"Salvation","level":3,"from":20,"to":22},{"id":"s9","label":"Christ's work in salvation","level":3,"from":23,"to":28},{"id":"s10","label":"The Spirit's work in salvation","level":3,"from":29,"to":31},{"id":"s11","label":"The benefits of salvation in this life","level":3,"from":32,"to":36},{"id":"s12","label":"The benefits of salvation after this life","level":3,"from":37,"to":38},{"id":"s13","label":"The moral law","level":3,"from":39,"to":44},{"id":"s14","label":"The First Commandment","level":3,"from":45,"to":48},{"id":"s15","label":"The Second Commandment","level":3,"from":49,"to":52},{"id":"s16","label":"The Third Commandment","level":3,"from":53,"to":56},{"id":"s17","label":"The Fourth Commandment","level":3,"from":57,"to":62},{"id":"s18","label":"The Fifth Commandment","level":3,"from":63,"to":66},{"id":"s19","label":"The Sixth Commandment","level":3,"from":67,"to":69},{"id":"s20","label":"The Seventh Commandment","level":3,"from":70,"to":72},{"id":"s21","label":"The Eighth Commandment","level":3,"from":73,"to":75},{"id":"s22","label":"The Ninth Commandment","level":3,"from":76,"to":78},{"id":"s23","label":"The Tenth Commandment","level":3,"from":79,"to":81},{"id":"s24","label":"Penalty of the law","level":3,"from":82,"to":84},{"id":"s25","label":"The way to be saved","level":3,"from":85,"to":88},{"id":"s26","label":"The Bible as a means of grace","level":3,"from":89,"to":90},{"id":"s27","label":"The sacraments as a means of grace","level":3,"from":91,"to":93},{"id":"s28","label":"Baptism","level":3,"from":94,"to":95},{"id":"s29","label":"The Lord's Supper","level":3,"from":96,"to":97},{"id":"s30","label":"Prayer as a means of grace","level":3,"from":98,"to":99},{"id":"s31","label":"The Lord's Prayer","level":3,"from":100,"to":107}];
+const CATS = SETS.filter((s) => s.level === 2), DIVS = SETS.filter((s) => s.level === 1), SECS = SETS.filter((s) => s.level === 3);
+const SSTART = new Set(SECS.map((s) => s.from));
+const MCOL = (g) => (g ? COL[g] : '#fff');
+const qs = (s) => Array.from({ length: s.to - s.from + 1 }, (_, k) => s.from + k);
+const range = (s) => `Q${s.from}–${s.to}`;
+const byId = (id) => SETS.find((s) => s.id === id);
+const DAY = 864e5, T0 = Date.now() - 120 * DAY;
+const filledAt = (i) => T0 + (i / 107) * 118 * DAY + (rng(i + 3)() * 6 - 3) * DAY;
+
+const LAYOUTS = [{ k: 'numbers', title: 'The window’s page', why: '' }];
+const pages = [];
+
+function makePage(cfg) {
+  const ph = { ...cfg, i: pages.length, pref: { weather: true, timeofday: true }, sel: new Set(), set: null, rot: 0 };
+  ph.progress = () => progress(G.prog);
+  const cell = document.createElement('div'); cell.className = 'cell';
+  cell.innerHTML = `<h2>${cfg.title}</h2><p class="why">${cfg.why}</p><div class="phone"><div class="page"><div class="phead"><div class="l"><button class="iconbtn" data-act="back" aria-label="Back" style="font-size:26px;opacity:1">‹</button><h1>Your window</h1></div><div class="r"><button class="iconbtn" data-act="play" aria-label="Play your history">${PLAY}</button><button class="iconbtn" data-act="share" aria-label="Share">${I.share}</button></div></div><div class="scroll"><div class="top"></div><div class="grid g-${cfg.k}"></div></div><div class="startbar"><button data-act="start"><span class="lbl"></span><small></small></button></div></div><div class="toast"></div><div class="scrim"></div><div class="sheet" role="dialog"></div></div>`;
+  document.getElementById('pages').appendChild(cell);
+  ph.el = cell.querySelector('.phone'); ph.el.dataset.i = ph.i;
+  pages.push(ph); render(ph);
+}
+const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>';
+const PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6.5" y="5" width="4" height="14" rx="1"/><rect x="13.5" y="5" width="4" height="14" rx="1"/></svg>';
+
+const score = (p, c) => qs(c).reduce((t, q) => t + (p[q - 1] ? V[p[q - 1]] + 1 : 0), 0) / (4 * (c.to - c.from + 1));
+const cellHTML = (ph, p, q) => `<span class="gcell${SSTART.has(q) ? ' sstart' : ''}${p[q - 1] === 'n' || p[q - 1] === 'b' ? ' dark' : ''}" data-q="${q}" style="background:${MCOL(p[q - 1])};${p[q - 1] ? 'border-color:transparent' : ''}">${ph.k === 'numbers' ? q : ''}</span>`;
+function catHTML(ph, p, c) {
+  const n = (g) => qs(c).filter((q) => p[q - 1] === g).length;
+  const tally = ph.k === 'weak' ? `<div class="tally">${['g', 's', 'b'].map((g) => `<span><i style="background:${COL[g]}"></i>${n(g)}</span>`).join('')}<span><i style="border:1px solid #bbb"></i>${qs(c).filter((q) => !p[q - 1] || p[q - 1] === 'n').length}</span></div>` : '';
+  return `<div class="cat" data-box="${c.id}"><button class="ch" data-set="${c.id}"><span>${c.label}</span><small>${range(c)}</small></button>${tally}<div class="cells">${qs(c).map((q) => cellHTML(ph, p, q)).join('')}</div></div>`;
+}
+function render(ph) {
+  const p = ph.progress();
+  ph.el.querySelector('.top').innerHTML = windowHTML(ph, 230, skyFor(ph)) + '<div class="hist"></div>';
+  fixWindow(ph);
+  ph.el.querySelector('.grid').innerHTML = ph.k === 'weak'
+    ? `<div class="div">Weakest first</div>${[...CATS].sort((a, b) => score(p, a) - score(p, b)).map((c) => catHTML(ph, p, c)).join('')}`
+    : DIVS.map((d) => `<div class="div">${d.label.replace('Division ', '').replace(':', ' ·')}</div>${CATS.filter((c) => c.from >= d.from && c.to <= d.to).map((c) => catHTML(ph, p, c)).join('')}`).join('');
+  paint(ph); unroll(ph);
+}
+function fixWindow(ph) {
+  const svgEl = ph.el.querySelector('.top .win svg');
+  svgEl.style.transform = `rotate(${ph.rot}deg)`;
+  svgEl.querySelectorAll('path.pet').forEach((x) => (x.dataset.set = CATS[+x.dataset.t].id));
+}
+
+function paint(ph) {
+  ph.el.querySelectorAll('[data-q]').forEach((x) => x.classList.toggle('sel', ph.sel.has(+x.dataset.q)));
+  ph.el.querySelectorAll('[data-box]').forEach((x) => x.classList.toggle('sel', ph.set === x.dataset.box));
+  ph.el.querySelectorAll('.win [data-set]').forEach((x) => x.classList.toggle('sel', ph.set === x.dataset.set));
+  ph.el.classList.toggle('has-sel', ph.sel.size > 0);
+  if (!ph.sel.size) return;
+  const ids = [...ph.sel].sort((a, b) => a - b), s = ph.set && byId(ph.set);
+  ph.el.querySelector('.startbar .lbl').textContent = s ? `Start · ${s.id === 'all' ? 'The whole catechism' : s.label}` : ids.length === 1 ? `Start · Question ${ids[0]}` : `Start · ${ids.length} questions`;
+  ph.el.querySelector('.startbar small').textContent = s ? `${ids.length} questions · ${range(s)}` : ids.length === 1 ? QT[ids[0] - 1] : ids.map((q) => 'Q' + q).join(', ');
+}
+function spin(ph, s) {
+  const target = s.id === 'all' ? 0 : -((s.from - 1 + s.to) / 2) * 360 / 107;
+  ph.rot += ((((target - ph.rot) % 360) + 540) % 360) - 180;
+  ph.el.querySelector('.top .win svg').style.transform = `rotate(${ph.rot}deg)`;
+}
+function pickSet(ph, id) {
+  if (ph.set === id) { ph.set = null; ph.sel.clear(); }
+  else { const s = byId(id); ph.set = id; ph.sel = new Set(qs(s)); spin(ph, s); }
+  paint(ph);
+}
+
+function unroll(ph) {
+  const cells = [...ph.el.querySelectorAll('.gcell')];
+  cells.forEach((c) => {
+    const pane = ph.el.querySelector(`.top path.pn[data-q="${c.dataset.q}"]`).getBoundingClientRect(), r = c.getBoundingClientRect();
+    const a = ((+c.dataset.q - .5) * 360 / 107 + ph.rot) * Math.PI / 180;
+    c.style.transition = 'none';
+    c.style.transform = `translate(${pane.left + pane.width / 2 - (r.left + r.width / 2)}px, ${pane.top + pane.height / 2 - (r.top + r.height / 2)}px) rotate(${a}rad) scale(.3, 1.1)`;
+  });
+  ph.el.offsetHeight;
+  setTimeout(() => cells.forEach((c) => { c.style.transition = `transform .9s cubic-bezier(.55,0,.2,1) ${(+c.dataset.q) * 5}ms`; c.style.transform = 'none'; }), 500);
+}
+
+/* ▶ history: the window and grid empty, then fill in the order you learned the questions */
+function play(ph) {
+  const btn = ph.el.querySelector('[data-act="play"]'), hist = ph.el.querySelector('.hist');
+  if (ph.timer) { clearInterval(ph.timer); ph.timer = null; btn.innerHTML = PLAY; hist.textContent = ''; return render(ph); }
+  ph.el.querySelector('.scroll').scrollTo({ top: 0, behavior: 'smooth' });
+  const p = ph.progress(); let cut = 0; btn.innerHTML = PAUSE;
+  ph.timer = setInterval(() => {
+    cut = Math.min(100, cut + 1.2);
+    const cutT = T0 + (cut / 100) * 120 * DAY, snap = p.map((g, i) => (g && filledAt(i) <= cutT ? g : null));
+    const win = ph.el.querySelector('.top .win');
+    win.querySelector('svg').outerHTML = svg(snap); fixWindow(ph);
+    ph.el.querySelectorAll('.gcell').forEach((c) => { const g = snap[+c.dataset.q - 1]; c.style.background = MCOL(g); c.style.borderColor = g ? 'transparent' : ''; });
+    hist.textContent = `${new Date(cutT).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })} · ${snap.filter(Boolean).length} of 107`;
+    paint(ph);
+    if (cut >= 100) { clearInterval(ph.timer); ph.timer = null; btn.innerHTML = PLAY; hist.textContent = 'Today'; setTimeout(() => { hist.textContent = ''; }, 1500); }
+  }, 45);
+}
+
+function openShare(ph) {
+  const p = ph.progress(), sh = ph.el.querySelector('.sheet');
+  sh.innerHTML = `<div class="grab"></div><div class="sheet-head"><h2>Share your window</h2><button class="close" data-act="close">✕</button></div><div class="card">${windowHTML(ph, 200, skyFor(ph))}<div class="brand">Catechesis</div><small>${p.filter(Boolean).length} of 107 · ${p.filter((g) => g === 'g').length} gold</small></div><div class="shareto"><button data-act="t:Opens your messages with the picture"><span>✉</span>Message</button><button data-act="t:Picture saved to your photos"><span>↓</span>Save image</button><button data-act="t:Opens the phone's share menu"><span>⋯</span>More</button></div>`;
+  ph.el.classList.add('open');
+}
+
+/* drag: everything between where you started and your finger, in question order; the list scrolls near its edges */
+let drag = null;
+function dragTo(q) {
+  const ph = drag.ph, [lo, hi] = [Math.min(drag.from, q), Math.max(drag.from, q)];
+  ph.sel = new Set(drag.base);
+  for (let i = lo; i <= hi; i++) drag.on ? ph.sel.add(i) : ph.sel.delete(i);
+  paint(ph);
+}
+function dragAt(x, y) { const el = document.elementFromPoint(x, y)?.closest('[data-q]'); if (el && drag.ph.el.contains(el)) dragTo(+el.dataset.q); }
+document.addEventListener('pointerdown', (e) => {
+  const el = e.target.closest('.phone [data-q]'); if (!el) return;
+  const ph = pages[+el.closest('.phone').dataset.i], q = +el.dataset.q;
+  if (ph.set) { ph.set = null; ph.sel.clear(); }
+  drag = { ph, from: q, on: !ph.sel.has(q), base: new Set(ph.sel) };
+  dragTo(q); e.preventDefault();
+});
+document.addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  drag.x = e.clientX; drag.y = e.clientY; dragAt(e.clientX, e.clientY);
+  const sc = drag.ph.el.querySelector('.scroll'), r = sc.getBoundingClientRect();
+  drag.speed = e.clientY > r.bottom - 170 ? 12 : e.clientY < r.top + 60 ? -12 : 0;
+  if (drag.speed && !drag.timer) drag.timer = setInterval(() => { if (!drag || !drag.speed) return; sc.scrollTop += drag.speed; dragAt(drag.x, drag.y); }, 16);
+});
+document.addEventListener('pointerup', () => { if (drag) clearInterval(drag.timer); drag = null; });
+
+document.addEventListener('click', (e) => {
+  const seg = e.target.closest('.seg[data-g] button');
+  if (seg) { G.prog = seg.dataset.v; syncControls(); pages.forEach((ph) => { ph.sel.clear(); ph.set = null; render(ph); }); return; }
+  const phEl = e.target.closest('.phone'); if (!phEl) return;
+  const ph = pages[+phEl.dataset.i];
+  if (e.target.closest('[data-q]')) return;
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'close' || e.target.classList.contains('scrim')) return ph.el.classList.remove('open');
+  if (act === 'share') return openShare(ph);
+  if (act === 'play') return play(ph);
+  if (act === 'back') return toast(ph, 'Spins back to Home');
+  if (act === 'start') return toast(ph, ph.el.querySelector('.startbar .lbl').textContent.replace('Start · ', 'Starting '));
+  if (act?.startsWith('t:')) return toast(ph, act.slice(2));
+  const s = e.target.closest('[data-set]');
+  if (s) return pickSet(ph, s.dataset.set);
+  if (e.target.closest('.scroll')) { ph.set = null; ph.sel.clear(); paint(ph); }
+});
+function toast(ph, msg) { const t = ph.el.querySelector('.toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1800); }
+function syncControls() { document.querySelectorAll('.seg[data-g] button').forEach((b) => b.classList.toggle('on', G.prog === b.dataset.v)); }
+
+G.prog = 'lots';
+LAYOUTS.forEach(makePage);
+syncControls();
+</script>
+</body>
+</html>
