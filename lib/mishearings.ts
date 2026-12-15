@@ -1,4 +1,4 @@
-import data from './mishearingDictionary.json';
+import dictionary from './gradingDictionary.json';
 
 /** A word with its punctuation split off, so "sick," keeps its comma when fixed. */
 export function splitWord(token: string): { pre: string; core: string; post: string } {
@@ -10,14 +10,14 @@ const key = (w: string) => w.toLowerCase().replace(/’/g, "'");
 
 /**
  * The right words to offer for a word the user said, for this question's answer
- * (see mishearingDictionary.json for the rule). Empty when the word isn't a likely mishearing.
+ * (the "misheard" list in gradingDictionary.json, which grading also uses). Empty when the word isn't a likely mishearing.
  */
 export function suggestionsFor(word: string, answer: string): string[] {
   const heard = key(splitWord(word).core);
   if (!heard) return [];
   const answerWords = new Set(answer.split(/\s+/).map((w) => key(splitWord(w).core)));
   if (answerWords.has(heard)) return [];
-  return data.words
+  return dictionary.misheard
     .filter(([right, ...wrong]) => wrong.includes(heard) && answerWords.has(right))
     .map(([right]) => right);
 }
@@ -30,4 +30,3 @@ export function replaceWord(token: string, replacement: string): string {
   return pre + word + post;
 }
 
-export const MISHEARING_LISTS = data.words;

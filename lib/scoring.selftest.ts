@@ -11,7 +11,7 @@ import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './
 import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
 import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
-import { MISHEARING_LISTS, replaceWord, suggestionsFor } from './mishearings';
+import { replaceWord, suggestionsFor } from './mishearings';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -206,18 +206,19 @@ console.log('saying "I’m done"');
   check('a click or a cough is ignored', ends('##.........').length === 0);
 }
 
-console.log('mishearing dictionary (edit screen suggestions)');
+console.log('misheard words (grading and edit screen suggestions)');
 {
-  const bad = MISHEARING_LISTS.filter(
-    (l) => l.length < 2 || l.some((w) => w !== w.toLowerCase() || /\s/.test(w)) || l.slice(1).includes(l[0])
+  const bad = dictionary.misheard.filter(
+    (l) => l.length < 2 || l.some((w) => w !== w.toLowerCase()) || l.slice(1).includes(l[0])
   );
-  check('every list is a right word plus lower-case single heard words', bad.length === 0, bad);
+  check('every list is a right word plus lower-case heard words', bad.length === 0, bad);
   const q9 = (seed as Array<{ id: number; answer: string }>).find((q) => q.id === 9)!.answer;
   const q1 = (seed as Array<{ id: number; answer: string }>).find((q) => q.id === 1)!.answer;
   check('"sick" suggests "six" where the answer has "six"', suggestionsFor('sick,', q9).join() === 'six');
   check('...and nothing where it does not', suggestionsFor('sick', q1).length === 0);
   check('a word the answer has is never flagged', suggestionsFor('six', q9).length === 0);
   check('a fix keeps punctuation and a capital', replaceWord('Sick,', 'six') === 'Six,');
+  check('grading forgives "sick" for "six"', grade(9, q9.replace('six', 'sick')).level === 'gold');
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);
