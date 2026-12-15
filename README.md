@@ -27,7 +27,7 @@ npm run dev                  # http://localhost:3000
 
 ### Keys
 
-**Groq (required)** for speech-to-text and some feedback sentences. Get a free key at <https://console.groq.com/keys> (2,000 requests a day).
+**Groq (required)** for speech-to-text. Get a free key at <https://console.groq.com/keys> (2,000 requests a day).
 
 ```
 GROQ_API_KEY=gsk_...
@@ -78,9 +78,9 @@ Grading is done by code in `lib/scoring.ts`, never by an AI model, so the same a
 
 Gold ignores only punctuation, spelling (honour/honor), spacing (for ever/forever), digits, hesitations and a one-letter slip in a hard word; "has" for "hath" is Silver.
 
-Only for an answer with no grade does a Groq language model (`app/api/feedback`) phrase what to fix, with a fixed template if that call fails.
+Feedback is in fixed sentences. Silver quotes the words that differed, with their neighbours ("counsel of the will" instead of "counsel of his will"). With no grade it names the key ideas that were missing, and once 80% of them are missing (`ANSWER_AS_FEEDBACK_SHARE`) it gives the answer instead, at every feedback level. A Groq language model (`app/api/feedback`) can phrase the no-grade feedback instead; it is switched off (`AI_FEEDBACK_ENABLED` in `lib/scoringConfig.ts`).
 
-**The grading dictionary** (`lib/gradingDictionary.json`) holds the key ideas, required words and accepted substitutes for all 107 questions, plus shared lists of spellings, old word forms and hard-to-hear words. Edit it directly, then run `npm run test:scoring`, which checks that the catechism wording is in each answer, every substitute is accepted and no idea can be skipped. Each question has a `reviewed` flag while the dictionary is checked.
+**The grading dictionary** (`lib/gradingDictionary.json`) holds the key ideas (each named so it reads after "the concept of"), required words and accepted substitutes for all 107 questions, plus shared lists of spellings, old word forms and hard-to-hear words. Edit it directly, then run `npm run test:scoring`, which checks that the catechism wording is in each answer, every substitute is accepted and no idea can be skipped. Each question has a `reviewed` flag while the dictionary is checked.
 
 ### Progress
 
@@ -90,7 +90,7 @@ Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each 
 
 ```
 app/          pages, layout, icons
-app/api/      transcribe (Groq Whisper), feedback (Groq language model), tts (Azure Speech)
+app/api/      transcribe (Groq Whisper), feedback (Groq language model, switched off), tts (Azure Speech)
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets
 lib/seed.json all 107 questions and answers

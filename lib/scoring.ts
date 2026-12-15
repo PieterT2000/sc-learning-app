@@ -9,7 +9,15 @@
  */
 import dictionary from './gradingDictionary.json';
 import { wordLevelDiff } from './wordDiff';
-import { SKIPPED_IN_BRONZE, NEGATIONS, FILLERS, MAX_LISTED_MISSING } from './scoringConfig';
+import { findCorrections, type Correction } from './corrections';
+import {
+  SKIPPED_IN_BRONZE,
+  NEGATIONS,
+  FILLERS,
+  MAX_LISTED_MISSING,
+  MAX_SPOKEN_CORRECTIONS,
+  ANSWER_AS_FEEDBACK_SHARE,
+} from './scoringConfig';
 
 export type Level = 'none' | 'bronze' | 'silver' | 'gold';
 
@@ -43,13 +51,17 @@ export interface Grade {
   ideasTotal: number;
   /** Required words with no acceptable match at all. */
   missingWords: string[];
+  /** The key ideas not covered, by name. */
+  missingIdeas: string[];
+  /** So much is missing that the answer itself is the feedback. */
+  answerAsFeedback: boolean;
   /** Where an accepted substitute was used instead of the catechism's word. */
   swaps: Array<{ expected: string; said: string }>;
   /** Every one of the catechism's key words was said, but not in its order. */
   outOfOrder: boolean;
   /** A "not" or "never" was added, which turns the meaning round. */
   negated: boolean;
-  /** What kept it from word-perfect, e.g. 'missing "is"; added "the"'. Empty at Gold. */
+  /** What kept it from word-perfect, as sentences to be read out. Empty at Gold. */
   wordChanges: string;
   /** Word-level green/red diff against the answer. */
   diffs: Array<{ op: WordOp; word: string }>;
@@ -228,18 +240,6 @@ export function hardWordsFor(questionId: number): string[] {
 
 const countNegations = (words: Word[]) => words.filter((w) => NEGATIONS.has(w.key)).length;
 
-function quoteList(words: string[]): string {
-  return words.map((w) => `“${w}”`).join(', ');
-}
-
-/** 'missing “a”, “b”' up to the cap, then 'missing 9 words (from “a” on)'. */
-function listOrCount(verb: string, words: string[]): string {
-  if (words.length <= MAX_LISTED_MISSING) return `${verb} ${quoteList(words)}`;
-  return `${verb} ${words.length} words (from ${quoteList([words[0]])} on)`;
-}
-
-const trimEdges = (raw: string) => raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
-
 export function gradeAnswer(question: { id: number }, heard: string): Grade {
   const entry = ENTRIES.get(question.id);
   if (!entry) throw new Error(`No grading entry for question ${question.id}`);
@@ -257,14 +257,14 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
     exactSaid.map((w) => w.raw).join(' '),
     exactKey
   );
-  const missing = diffs.filter((d) => d.op === -1).map((d) => trimEdges(d.word));
-  const added = diffs.filter((d) => d.op === 1).map((d) => trimEdges(d.word));
-  const exact = diffs.length > 0 && missing.length === 0 && added.length === 0;
+  const exact = diffs.length > 0 && diffs.every((d) => d.op === 0);
+  const corrections = findCorrections(diffs);
 
   // Idea by idea.
   const keys = said.map((w) => w.key);
   const loose = looseKeys(said);
   const missingWords: string[] = [];
+  const missingIdeas: string[] = [];
   const swaps: Grade['swaps'] = [];
   let ideasCovered = 0;
   let negationsAllowed = countNegations(answer);
@@ -285,6 +285,7 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
       }
     }
     if (covered) ideasCovered++;
+    else missingIdeas.push(idea.idea);
   }
 
   const ownWords = ideas.flatMap((i) => i.words.map((w) => w[0]));
@@ -302,58 +303,96 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
     ideasCovered,
     ideasTotal: ideas.length,
     missingWords,
+    missingIdeas,
+    answerAsFeedback:
+      level === 'none' &&
+      missingIdeas.length > 0 &&
+      missingIdeas.length >= Math.round(ideas.length * ANSWER_AS_FEEDBACK_SHARE),
     swaps,
     outOfOrder: everyOwnWord && !ordered,
     negated: level !== 'gold' && negated,
-    wordChanges: [
-      missing.length ? listOrCount('missing', missing) : '',
-      added.length ? listOrCount('added', added) : '',
-    ]
-      .filter(Boolean)
-      .join('; '),
+    wordChanges: spokenCorrections(corrections),
   };
 
-  return { ...facts, diffs, feedback: templateFeedback(facts) };
+  return { ...facts, diffs, feedback: templateFeedback(facts, entry.answer, corrections) };
+}
+
+/** The first few corrections, then a note that there are more. */
+function spokenCorrections(corrections: Correction[]): string {
+  const told = corrections.slice(0, MAX_SPOKEN_CORRECTIONS).map((c) => c.sentence);
+  if (corrections.length > MAX_SPOKEN_CORRECTIONS) told.push('Plus a few other small words.');
+  return told.join(' ');
+}
+
+/** "The concept of a was missing." or "The concepts of a, of b and of c were missing." */
+function missingConcepts(names: string[]): string {
+  if (names.length === 1) return `The concept of ${names[0]} was missing.`;
+  const each = names.map((name) => `of ${name}`);
+  return `The concepts ${each.slice(0, -1).join(', ')} and ${each[each.length - 1]} were missing.`;
 }
 
 /**
- * Deterministic fallback wording. Always factually consistent with the grade
- * above; the LLM layer only makes it read more naturally.
+ * What to say about a grade, in fixed sentences. With no grade it names the key
+ * ideas left out, not the words, or gives the answer if too much is gone.
  */
-function templateFeedback(g: Omit<Grade, 'diffs' | 'feedback'>): string {
+function templateFeedback(
+  g: Omit<Grade, 'diffs' | 'feedback'>,
+  answer: string,
+  corrections: Correction[]
+): string {
   if (g.level === 'gold') return 'Word perfect — every word of the answer.';
   if (g.level === 'silver') {
-    return `You had the key words, in the right order. For Gold: ${g.wordChanges}.`;
+    return g.wordChanges;
   }
 
   if (g.level === 'bronze') {
-    const start = 'Every key idea is there.';
     if (g.swaps.length) {
       const swaps = g.swaps
         .slice(0, MAX_LISTED_MISSING)
         .map((s) => `“${s.expected}” rather than “${s.said}”`)
         .join(', ');
-      return `${start} For Silver, use the catechism’s own words: ${swaps}.`;
+      return `For Silver, use the catechism’s own words: ${swaps}.`;
     }
-    return `${start} For Silver, say them in the order the answer gives them.`;
+    return 'For Silver, say the key words in the order the answer gives them.';
   }
 
-  if (g.negated) {
-    return 'You added a “not” or “never” that isn’t in the answer, which turns its meaning round.';
-  }
-  if (g.missingWords.length > MAX_LISTED_MISSING) {
-    return `You covered ${g.ideasCovered} of the ${g.ideasTotal} key ideas. Go back over the whole answer rather than patching in single words.`;
-  }
-  return `Still missing: ${quoteList(g.missingWords)}.`;
+  if (g.answerAsFeedback) return `The answer is: ${answer}`;
+
+  const negation = g.negated
+    ? 'You added a “not” or “never” that isn’t in the answer, which turns its meaning round.'
+    : '';
+  if (!g.missingIdeas.length) return negation;
+
+  const most =
+    g.ideasCovered > g.ideasTotal / 2 || (g.missingIdeas.length === 1 && g.ideasCovered > 0);
+  // Where a key word was swapped for another, say which: "life" for "grace".
+  const keyWords = new Set(
+    g.missingWords
+      .flatMap((phrase) => phrase.toLowerCase().split(/\s+/))
+      .filter((word) => !SKIPPED_IN_BRONZE.has(word))
+  );
+  const swapped = corrections
+    .filter((c) => c.swapped && c.answerWords.some((w) => keyWords.has(w)))
+    .slice(0, MAX_SPOKEN_CORRECTIONS)
+    .map((c) => c.sentence);
+
+  return [
+    most && !g.negated ? 'You’ve got most of it.' : '',
+    missingConcepts(g.missingIdeas),
+    ...swapped,
+    negation,
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 /**
- * The one-line spoken summary for the "Brief" and "Say answer" feedback
- * levels. No quoted word lists, no "how to fix it" - just where you stand.
+ * The grade as spoken, at every feedback level: its name alone, so any feedback
+ * follows straight on. Only Gold adds what it means.
  */
 export function briefVerdict(grade: Grade): string {
   if (grade.level === 'gold') return 'Gold. Word perfect.';
-  if (grade.level === 'silver') return 'Silver. Almost there.';
-  if (grade.level === 'bronze') return 'Bronze. Getting there.';
-  return 'No grade yet. A key idea is missing.';
+  if (grade.level === 'silver') return 'Silver.';
+  if (grade.level === 'bronze') return 'Bronze.';
+  return 'No grade yet.';
 }

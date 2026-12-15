@@ -30,6 +30,22 @@ export const FILLERS: ReadonlySet<string> = new Set(['um', 'umm', 'uh', 'er', 'e
 export const MAX_LISTED_MISSING = 4;
 
 /**
+ * With no grade, once this share of the key ideas is missing (rounded to a
+ * whole number of ideas) the feedback is the answer itself.
+ */
+export const ANSWER_AS_FEEDBACK_SHARE = 0.8;
+
+/** Word corrections read out for one answer, before "a few other small words". */
+export const MAX_SPOKEN_CORRECTIONS = 3;
+
+/**
+ * Whether an answer with no grade is phrased by a Groq language model
+ * (app/api/feedback) instead of the fixed sentences in scoring.ts. Off while
+ * testers try the fixed wording.
+ */
+export const AI_FEEDBACK_ENABLED: boolean = false;
+
+/**
  * Groq LLM used to phrase the feedback (see app/api/feedback/route.ts). The
  * grader has already decided everything - the model only turns it into a
  * sentence, so a small fast model is the right call. Check the current

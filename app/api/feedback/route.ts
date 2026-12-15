@@ -13,9 +13,8 @@ const SYSTEM_PROMPT =
   'state a percentage or score. The app announces the result itself, so do not ' +
   'repeat it. Do not add theological commentary or explain doctrine. In 1-2 ' +
   'plain sentences, tell them what to add or fix. Never quote more than about ' +
-  'four missing words; if a large part of the answer is gone, say roughly how ' +
-  'much was missing and tell them to relearn the whole answer, do not list the ' +
-  'words. Never recite the canonical answer; the app reads it out when the ' +
+  'four missing words. Never tell them they missed almost everything or must ' +
+  'relearn the answer. Never recite the canonical answer; the app reads it out when the ' +
   'learner wants that. Address them as "you". Write plain prose only - no ' +
   'markdown, bold, bullet points, or headings. This will be read aloud, so no ' +
   'lists or symbols.';
@@ -48,7 +47,7 @@ export async function POST(req: NextRequest) {
       `Canonical answer: "${reference}"`,
       `What the learner said: "${transcript || '(nothing was captured)'}"`,
       missingWords.length > MAX_LISTED_MISSING
-        ? `A large part of the answer was missing: they covered ${ideasCovered} of ${ideasTotal} key ideas. Do NOT list the missing words; tell them how much was missing and to relearn the whole answer.`
+        ? `They covered ${ideasCovered} of ${ideasTotal} key ideas. Do NOT list the missing words.`
         : missingWords.length
           ? `Key words they did not cover: ${missingWords.join(', ')}.`
           : null,
