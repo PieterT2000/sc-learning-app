@@ -150,7 +150,12 @@ console.log('grading dictionary');
 }
 
 console.log('brief verdict');
-check('names the grade', briefVerdict(grade(1, 'To glorify God and enjoy him for ever')).startsWith('Silver'));
+{
+  const said = ['', 'Praising God and delighting in him always', 'To glorify God and enjoy him for ever', seed[0].answer].map((t) => briefVerdict(grade(1, t)));
+  check('only Gold says more than the grade’s name', said.join(' | ') === 'No grade yet. | Bronze. | Silver. | Gold. Word perfect.', said);
+  const silver = grade(1, 'To glorify God and enjoy him for ever').feedback;
+  check('Silver feedback goes straight to the corrections', silver.startsWith('You '), silver);
+}
 
 console.log('transcript cleanup');
 {

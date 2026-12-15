@@ -342,19 +342,18 @@ function templateFeedback(
 ): string {
   if (g.level === 'gold') return 'Word perfect — every word of the answer.';
   if (g.level === 'silver') {
-    return `You had the key words, in the right order. To get Gold. ${g.wordChanges}`;
+    return g.wordChanges;
   }
 
   if (g.level === 'bronze') {
-    const start = 'Every key idea is there.';
     if (g.swaps.length) {
       const swaps = g.swaps
         .slice(0, MAX_LISTED_MISSING)
         .map((s) => `“${s.expected}” rather than “${s.said}”`)
         .join(', ');
-      return `${start} For Silver, use the catechism’s own words: ${swaps}.`;
+      return `For Silver, use the catechism’s own words: ${swaps}.`;
     }
-    return `${start} For Silver, say them in the order the answer gives them.`;
+    return 'For Silver, say the key words in the order the answer gives them.';
   }
 
   if (g.answerAsFeedback) return `The answer is: ${answer}`;
@@ -388,12 +387,12 @@ function templateFeedback(
 }
 
 /**
- * The one-line spoken summary for the "Brief" and "Say answer" feedback
- * levels. No quoted word lists, no "how to fix it" - just where you stand.
+ * The grade as spoken, at every feedback level: its name alone, so any feedback
+ * follows straight on. Only Gold adds what it means.
  */
 export function briefVerdict(grade: Grade): string {
   if (grade.level === 'gold') return 'Gold. Word perfect.';
-  if (grade.level === 'silver') return 'Silver. Almost there.';
-  if (grade.level === 'bronze') return 'Bronze. Getting there.';
-  return 'No grade yet. A key idea is missing.';
+  if (grade.level === 'silver') return 'Silver.';
+  if (grade.level === 'bronze') return 'Bronze.';
+  return 'No grade yet.';
 }
