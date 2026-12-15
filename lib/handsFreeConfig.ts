@@ -36,7 +36,7 @@ export const LISTEN_WAITS: ReadonlyArray<{ id: ListenWait; label: string; blurb:
   { id: '3', label: '3 seconds', blurb: 'Quick-fire, for answers you know well' },
   { id: '10', label: '10 seconds', blurb: 'Room to remember the next phrase' },
   { id: '30', label: '30 seconds', blurb: 'Plenty of thinking time' },
-  { id: 'forever', label: 'Wait forever', blurb: 'Only checks when you tap “I’m done”' },
+  { id: 'forever', label: 'Wait forever', blurb: 'Only checks when you say or tap “Done”' },
 ];
 
 export interface ListenTimings {

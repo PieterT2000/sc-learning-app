@@ -10,6 +10,7 @@
 import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './scoring';
 import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
+import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -126,6 +127,37 @@ console.log('listening wait');
   check('forever never stops on silence', listenTimings('forever').trailingSilenceMs === null && listenTimings('forever').noSpeechMs === null);
   check('3s wait still allows 10s to start answering', listenTimings('3').trailingSilenceMs === 3000 && listenTimings('3').noSpeechMs === 10000);
   check('30s wait applies before the first word too', listenTimings('30').noSpeechMs === 30000);
+}
+
+console.log('saying "I’m done"');
+{
+  const clash = seed.filter((q) => containsTriggerPhrase(`${q.question} ${q.answer}`));
+  check('no question or answer contains it', clash.length === 0, clash.map((q) => q.id));
+  const s = stripTriggerPhrase('To glorify God, and to enjoy him for ever. I’m done.');
+  check('it is taken off the end of the answer', s.found && s.text === 'To glorify God, and to enjoy him for ever.', s);
+  check('however it is written', ['I am done', 'Im done!', "i'm, done. I'm done."].every((t) => stripTriggerPhrase(t).text === ''));
+  check('"thy will be done" is left alone', !stripTriggerPhrase('Thy will be done.').found);
+  const a = seed[0].answer;
+  check('a perfect answer stays Gold', grade(1, stripTriggerPhrase(`${a} I’m done`).text).level === 'gold');
+
+  const cmd = (t: string) => parseVoiceCommand(t);
+  check('each command is heard, however it is written', cmd('Done.') === 'done' && cmd('Skip.') === 'skip' && cmd('Restart!') === 'restart' && cmd('End session.') === 'end' && cmd('End the session') === 'end' && cmd('Start over') === 'restart' && cmd('Skip this question') === 'skip', ['Done.', 'Skip.', 'Restart!', 'End session.'].map(cmd));
+  check('"I’m done" after an answer is still "done"', cmd('To glorify God and enjoy him for ever. I’m done.') === 'done');
+  check('a command inside an answer is not a command', cmd('Thy will be done.') === null && cmd('Thy will be done in earth, as it is in heaven') === null && cmd('Skip to the end of the session') === null && cmd('The Word of God') === null);
+  const bare = stripTriggerPhrase('To glorify God, and to enjoy him for ever. Done.', { bare: true });
+  check('a lone "done" is taken off the answer when that finished it', bare.found && bare.text === 'To glorify God, and to enjoy him for ever.', bare);
+  check('only one bare "done" is taken off', stripTriggerPhrase('Thy will be done. Done.', { bare: true }).text === 'Thy will be done.');
+  check('a bare "done" stays when it was not what finished the answer', !stripTriggerPhrase('Thy will be done.').found);
+
+  // Voice samples every 100ms: # is speech, . is quiet.
+  const ends = (samples: string) => {
+    const detect = createPhraseDetector(600, 250);
+    return [...samples].flatMap((c, i) => (detect(c === '#', i * 100) ? [i] : []));
+  };
+  check('a phrase ends after a pause, once', ends('..#####..........').join() === '12', ends('..#####..........'));
+  check('gaps between words do not end it', ends('####...####......').join() === '16', ends('####...####......'));
+  check('each phrase is reported', ends('####......####......').length === 2);
+  check('a click or a cough is ignored', ends('##.........').length === 0);
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);

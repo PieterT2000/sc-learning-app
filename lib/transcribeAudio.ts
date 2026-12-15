@@ -7,7 +7,18 @@ export async function transcribeAudio(
   const formData = new FormData();
   formData.append('audio', blob, filename);
   formData.append('questionId', String(questionId));
+  return send(formData);
+}
 
+/** A few words checked for "I'm done", with a faster model than the answer gets. */
+export async function transcribeSnippet(blob: Blob, filename: string): Promise<string> {
+  const formData = new FormData();
+  formData.append('audio', blob, filename);
+  formData.append('purpose', 'trigger');
+  return send(formData);
+}
+
+async function send(formData: FormData): Promise<string> {
   const res = await fetch('/api/transcribe', { method: 'POST', body: formData });
   const data = await res.json();
 

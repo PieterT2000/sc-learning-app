@@ -10,12 +10,20 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
 
   const [listenWait, setListenWait] = useState<ListenWait>(DEFAULT_LISTEN_WAIT);
 
+  const [sayDone, setSayDone] = useState(true);
+
   // localStorage is client-only; read after mount to avoid an SSR mismatch.
   useEffect(() => {
     const s = loadSettings();
     setFeedbackLevel(s.feedbackLevel);
     setListenWait(s.listenWait);
+    setSayDone(s.sayDone);
   }, []);
+
+  const toggleSayDone = () => {
+    setSayDone(!sayDone);
+    saveSettings({ sayDone: !sayDone });
+  };
 
   const chooseWait = (wait: ListenWait) => {
     setListenWait(wait);
@@ -42,10 +50,10 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
       <div className="mb-1.5 text-xl font-semibold text-ink">Waiting time</div>
       <p className="mb-4 text-[13px] leading-normal text-muted">
         Hands-free mode only: how long you can be quiet before it stops listening and
-        checks your answer. You can always tap &ldquo;I&rsquo;m done&rdquo; sooner.
+        checks your answer. You can finish sooner with &ldquo;I&rsquo;m done&rdquo;.
       </p>
 
-      <div className="mb-8 flex flex-col gap-2">
+      <div className="mb-3 flex flex-col gap-2">
         {LISTEN_WAITS.map((w) => (
           <button
             key={w.id}
@@ -60,6 +68,23 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           </button>
         ))}
       </div>
+
+      <button
+        onClick={toggleSayDone}
+        role="switch"
+        aria-checked={sayDone}
+        className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 px-3.5 py-3 text-left ${
+          sayDone ? 'border-accent bg-accent-soft' : 'border-line bg-white'
+        }`}
+      >
+        <span className="text-sm font-semibold text-ink">Voice commands</span>
+        <span className="text-sm font-semibold text-accent">{sayDone ? 'On' : 'Off'}</span>
+      </button>
+      <p className="mb-8 mt-2 text-xs leading-normal text-muted">
+        Say &ldquo;done&rdquo; to check your answer, &ldquo;skip&rdquo; for the next question,
+        &ldquo;restart&rdquo; to start the answer again, or &ldquo;end session&rdquo;. Say one on its
+        own, then pause. To hear them, what you say is sent for transcription each time you pause.
+      </p>
 
       <div className="mb-1.5 text-xl font-semibold text-ink">Feedback</div>
       <p className="mb-4 text-[13px] leading-normal text-muted">

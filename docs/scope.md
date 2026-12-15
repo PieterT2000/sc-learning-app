@@ -44,7 +44,7 @@ Progress is stored on the device only.
 
 ## Key choices
 
-- **Groq Whisper large-v3 for speech-to-text.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. When Groq isn't available, the app falls back to typing, not to the browser's speech recognition.
+- **Groq Whisper large-v3 for speech-to-text.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. When Groq isn't available, the app falls back to typing, not to the browser's speech recognition. Hearing voice commands (“done”, “skip”, “restart”, “end session”) in Hands-Free also uses Groq: the words since the last pause are checked with the faster Whisper turbo model.
 - **Grading is done by code, not by an AI model.** The same answer always gets the same grade. A Groq language model only phrases the feedback for an answer with no grade, and a fixed template is used if that call fails.
 - **Azure neural voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
 - **A web app, not an app-store app.** Shared by link, installed from the browser.
