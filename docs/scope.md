@@ -27,7 +27,7 @@ Each question keeps the best grade it has reached.
 - Hands-Free sessions, and Speak & edit
 - Gold, Silver and Bronze grading, with a word-by-word comparison
 - Progress for every question, and a summary at the end of each session
-- Choosing which questions a session covers (all, blocks of ten, themes, topics)
+- Choosing which questions a session covers (all, divisions, sections)
 - Spoken feedback after each answer, at a level you choose
 - Typing the answer instead, when the mic or speech-to-text isn't available
 - Installable on a phone home screen (PWA)

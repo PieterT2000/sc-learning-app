@@ -17,8 +17,8 @@ import { QUESTION_SETS } from '@/lib/questionSets';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { QuestionBar } from './QuestionBar';
 
-// The seven standard WSC sections - the same "By theme" sets the picker offers.
-const SECTIONS = QUESTION_SETS.filter((s) => s.group === 'By theme');
+// The nine larger categories - the same sets the picker offers.
+const SECTIONS = QUESTION_SETS.filter((s) => s.level === 2);
 
 function practisedLabel(iso: string | null): string {
   if (!iso) return 'before this version';
@@ -149,13 +149,11 @@ export function ProgressScreen({
         const sectionIds: number[] = [];
         for (let i = section.from; i <= section.to; i++) sectionIds.push(i);
         const done = completedCount(getMarkCounts(progress, sectionIds));
-        // "Foundations & Nature of God (Q1-12)" -> just the title
-        const title = section.label.replace(/\s*\(Q[\d-]+\)$/, '');
         return (
           <section key={section.id} className="mt-4">
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <div className="min-w-0">
-                <div className="text-[13px] font-semibold leading-snug text-ink">{title}</div>
+                <div className="text-[13px] font-semibold leading-snug text-ink">{section.label}</div>
                 <div className="text-[11px] text-muted">
                   Q{section.from}–{section.to} · {done}/{sectionIds.length} completed
                 </div>

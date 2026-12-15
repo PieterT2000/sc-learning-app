@@ -90,7 +90,7 @@ Every answer shows the green/red word-by-word comparison. Feedback is built from
 
 ### Choosing questions
 
-The **Questions** card on Home opens a picker: the whole catechism, a block of ten, one of the seven standard themes, or a narrower topic. Sets are defined in `lib/questionSets.ts`. A session covers the whole set, starting at the first question without a grade (or, once all have one, the first below Gold).
+The **Questions** card on Home opens a picker: a single section, one of the two divisions, or the whole catechism. Sets are defined in `lib/questionSets.ts`. A session covers the whole set, starting at the first question without a grade (or, once all have one, the first below Gold).
 
 ### Progress
 

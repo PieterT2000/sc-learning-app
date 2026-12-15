@@ -113,7 +113,7 @@ export function HomeScreen({
           <span className="shrink-0 text-xs font-semibold text-accent">Change ›</span>
         </div>
         <span className="text-xs text-muted">
-          {setSize} question{setSize === 1 ? '' : 's'} · the whole set each session
+          Q{chosenSet.from}–{chosenSet.to} · {setSize} question{setSize === 1 ? '' : 's'} · the whole set each session
         </span>
         {chosenSet.blurb && (
           <span className="mt-0.5 text-xs leading-normal text-muted">{chosenSet.blurb}</span>
