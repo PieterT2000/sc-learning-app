@@ -10,7 +10,7 @@
 import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './scoring';
 import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
-import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector } from './triggerPhrase';
+import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -139,6 +139,15 @@ console.log('saying "I’m done"');
   check('"thy will be done" is left alone', !stripTriggerPhrase('Thy will be done.').found);
   const a = seed[0].answer;
   check('a perfect answer stays Gold', grade(1, stripTriggerPhrase(`${a} I’m done`).text).level === 'gold');
+
+  const cmd = (t: string) => parseVoiceCommand(t);
+  check('each command is heard, however it is written', cmd('Done.') === 'done' && cmd('Skip.') === 'skip' && cmd('Restart!') === 'restart' && cmd('End session.') === 'end' && cmd('End the session') === 'end' && cmd('Start over') === 'restart' && cmd('Skip this question') === 'skip', ['Done.', 'Skip.', 'Restart!', 'End session.'].map(cmd));
+  check('"I’m done" after an answer is still "done"', cmd('To glorify God and enjoy him for ever. I’m done.') === 'done');
+  check('a command inside an answer is not a command', cmd('Thy will be done.') === null && cmd('Thy will be done in earth, as it is in heaven') === null && cmd('Skip to the end of the session') === null && cmd('The Word of God') === null);
+  const bare = stripTriggerPhrase('To glorify God, and to enjoy him for ever. Done.', { bare: true });
+  check('a lone "done" is taken off the answer when that finished it', bare.found && bare.text === 'To glorify God, and to enjoy him for ever.', bare);
+  check('only one bare "done" is taken off', stripTriggerPhrase('Thy will be done. Done.', { bare: true }).text === 'Thy will be done.');
+  check('a bare "done" stays when it was not what finished the answer', !stripTriggerPhrase('Thy will be done.').found);
 
   // Voice samples every 100ms: # is speech, . is quiet.
   const ends = (samples: string) => {

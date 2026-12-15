@@ -40,7 +40,7 @@ export async function POST(req: NextRequest) {
 
     const forwardForm = new FormData();
     forwardForm.append('file', audio, filename);
-    // Listening for "I'm done" uses the faster model, which also has its own
+    // Listening for voice commands ("done", "skip"...) uses the faster model, which also has its own
     // rate limit, so those checks can't use up the one answers are graded with.
     // It gets no prompt, so it isn't nudged into hearing things.
     if (incoming.get('purpose') === 'trigger') {

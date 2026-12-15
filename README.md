@@ -64,7 +64,7 @@ The microphone only works over HTTPS. A phone visiting `http://192.168.x.x:3000`
 
 ### Ways to answer
 
-- **Hands-Free** reads the question aloud, listens, and submits your answer when you stop talking, or when you say “I’m done” and pause. How long a pause it allows is set under **Settings → Waiting time**: 3, 10 (default) or 30 seconds, or no limit until you tap **I'm done**. It works through the whole chosen set of questions, keeps the screen on, and has a **Next question →** button to skip the spoken feedback.
+- **Hands-Free** reads the question aloud, listens, and submits your answer when you stop talking, or when you say “done” and pause. You can also say “skip” (next question), “restart” (erase the answer and ask again) or “end session”, and each has a button on the listening screen; turn voice commands off under **Settings**. How long a pause it allows is set under **Settings → Waiting time**: 3, 10 (default) or 30 seconds, or no limit until you say or tap **Done**. It works through the whole chosen set of questions, keeps the screen on, and has a **Next question →** button to skip the spoken feedback.
 - **Speak & edit** lets you tap to speak, tap to stop, fix anything misheard in the text box, then check it. Nothing is graded until you say so.
 
 **When the mic or Groq isn't available.** If mic permission is denied, Groq can't be reached, or two attempts in a row catch nothing, the session switches to a type-the-answer box. The question is still read aloud, and grading is the same. The app does not fall back to the browser's speech recognition, because it gets archaic words wrong.

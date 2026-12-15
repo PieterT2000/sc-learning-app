@@ -185,7 +185,7 @@ export interface Settings {
   listenWait: ListenWait;
   /** Hands-free, or speak and then edit the text before it is checked. */
   answerStyle: AnswerStyle;
-  /** Hands-free: saying "I'm done" finishes the answer. */
+  /** Hands-free: voice commands ("done", "skip", "restart", "end session"). */
   sayDone: boolean;
 }
 

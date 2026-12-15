@@ -15,7 +15,7 @@ import {
   type ListenWait,
 } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
-import { stripTriggerPhrase } from '@/lib/triggerPhrase';
+import { stripTriggerPhrase, type VoiceCommand } from '@/lib/triggerPhrase';
 import { startTriggerListener, type TriggerListener } from '@/lib/triggerListener';
 import { loadSettings, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
@@ -74,9 +74,11 @@ export function HandsFreeMode({
 
   const { record, addFeedback, answers, progress } = useSessionLog();
 
-  // Whether saying "I'm done" finishes an answer (switched on in Settings).
+  // Whether voice commands ("done", "skip", ...) are on (switched in Settings).
   const [sayDone] = useState(() => loadSettings().sayDone);
   const listenerRef = useRef<TriggerListener | null>(null);
+  const commandRef = useRef<(command: VoiceCommand) => void>(() => {});
+  const saidDoneRef = useRef(false); // the answer was finished by saying "done" on its own
 
   const activeRef = useRef(false); // false once the session has been torn down
   const completedRef = useRef(false); // every question in the set has been answered
@@ -189,6 +191,7 @@ export function HandsFreeMode({
     });
     chunksRef.current = [];
     captureFinishedRef.current = false;
+    saidDoneRef.current = false;
     hasSpokenRef.current = false;
     silenceStartRef.current = null;
     listenStartRef.current = performance.now();
@@ -202,7 +205,9 @@ export function HandsFreeMode({
     setPhase('listening');
 
     if (sayDone) {
-      listenerRef.current = startTriggerListener(stream, mimeType, () => finishCapture('answered'));
+      listenerRef.current = startTriggerListener(stream, mimeType, (command) =>
+        commandRef.current(command)
+      );
     }
 
     vadRef.current = startVoiceActivityMonitor(stream, (rms) => {
@@ -344,7 +349,7 @@ export function HandsFreeMode({
 
       const heard = await transcribeAudio(blob, `answer.${ext}`, q.id);
       if (!activeRef.current) return;
-      const { text, found: saidDone } = stripTriggerPhrase(heard);
+      const { text, found: saidDone } = stripTriggerPhrase(heard, { bare: saidDoneRef.current });
 
       // Groq reached but returned nothing usable - treat as a miss. Just "I'm
       // done" is different: they don't know it, so grade it and move on.
@@ -396,11 +401,34 @@ export function HandsFreeMode({
     }
   }, [phase, finishCapture]);
 
+  // Throws the current answer away and asks the question again.
   const repeatQuestion = useCallback(() => {
     abortSpeech();
     teardownAudio();
     void goToQuestion(currentIndexRef.current);
   }, [goToQuestion, teardownAudio]);
+
+  // Moves on without grading this question.
+  const skipQuestion = useCallback(() => {
+    if (captureFinishedRef.current) return; // already being checked
+    abortSpeech();
+    teardownAudio();
+    if (currentIndexRef.current < questions.length - 1) {
+      void goToQuestion(currentIndexRef.current + 1);
+    } else {
+      endSession();
+    }
+  }, [goToQuestion, teardownAudio, endSession, questions]);
+
+  commandRef.current = (command) => {
+    if (!activeRef.current) return;
+    if (command === 'done') {
+      saidDoneRef.current = true;
+      finishCapture('answered');
+    } else if (command === 'skip') skipQuestion();
+    else if (command === 'restart') repeatQuestion();
+    else endSession();
+  };
 
   const submitTypedAnswer = useCallback(async () => {
     const typed = typedAnswer.trim();
@@ -417,7 +445,7 @@ export function HandsFreeMode({
     startCapture();
   }, [startCapture]);
 
-  const finishHow = sayDone ? 'say “I’m done”' : 'tap “I’m done”';
+  const finishHow = sayDone ? 'say “done”' : 'tap “Done”';
 
   const statusText: Record<Phase, string> = {
     off: '',
@@ -438,6 +466,8 @@ export function HandsFreeMode({
     status: 'mb-3 text-[15px] text-[#555]',
     primaryButton:
       'mt-4 w-full cursor-pointer rounded-2xl border-0 bg-accent py-4 text-base font-semibold text-white',
+    doneButton:
+      'cursor-pointer rounded-xl border border-accent bg-accent px-3 py-3.5 text-sm font-semibold text-white',
     secondaryButton:
       'flex-1 cursor-pointer rounded-xl border border-line bg-transparent px-3 py-3.5 text-sm font-semibold text-accent',
     exitButton:
@@ -496,9 +526,18 @@ export function HandsFreeMode({
                 {listenWait === 'forever'
                   ? `Forever — ${finishHow} when you’ve finished.`
                   : `${LISTEN_WAITS.find((w) => w.id === listenWait)?.label} of quiet, then it checks your answer.`}
-                {sayDone && listenWait !== 'forever' && ' Say “I’m done” to finish sooner.'}
+                {sayDone && listenWait !== 'forever' && ' Say “done” to finish sooner.'}
               </span>
             </div>
+            {sayDone && (
+              <div className="mb-2.5 flex gap-3">
+                <span className={cls.overviewKey}>VOICE</span>
+                <span className={cls.overviewVal}>
+                  Say “done” to check your answer, “skip” for the next question, “restart” to
+                  start the answer again, or “end session”. Pause after each one.
+                </span>
+              </div>
+            )}
             <div className="mb-2.5 flex gap-3">
               <span className={cls.overviewKey}>GRADING</span>
               <span className={cls.overviewVal}>
@@ -592,11 +631,16 @@ export function HandsFreeMode({
 
           {isListening && (
             <div className="mt-6 text-center">
-              <span className="text-xs text-muted">
+              <span className="block text-xs text-muted">
                 {listenWait === 'forever'
                   ? `Take as long as you like, then ${finishHow}`
-                  : `${sayDone ? 'Say or tap' : 'Tap'} “I’m done”, or stay quiet for ${listenWait} seconds`}
+                  : `${sayDone ? 'Say or tap' : 'Tap'} “Done”, or stay quiet for ${listenWait} seconds`}
               </span>
+              {sayDone && (
+                <span className="mt-1 block text-xs text-muted">
+                  Also: “skip”, “restart”, “end session”
+                </span>
+              )}
             </div>
           )}
 
@@ -636,21 +680,33 @@ export function HandsFreeMode({
             </button>
           )}
 
-          <div className="mt-4 flex gap-2.5">
-            {isListening && (
-              <button onClick={iAmDone} className={cls.secondaryButton}>
-                I&rsquo;m done — check it
+          {isListening ? (
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <button onClick={iAmDone} className={cls.doneButton}>
+                Done — check it
               </button>
-            )}
-            {phase !== 'complete' && (
+              <button onClick={skipQuestion} className={cls.secondaryButton}>
+                Skip
+              </button>
               <button onClick={repeatQuestion} className={cls.secondaryButton}>
-                Repeat Question
+                Restart
               </button>
-            )}
-            <button onClick={endSession} className={cls.exitButton}>
-              Exit
-            </button>
-          </div>
+              <button onClick={endSession} className={cls.exitButton}>
+                End session
+              </button>
+            </div>
+          ) : (
+            <div className="mt-4 flex gap-2.5">
+              {phase !== 'complete' && (
+                <button onClick={repeatQuestion} className={cls.secondaryButton}>
+                  Repeat Question
+                </button>
+              )}
+              <button onClick={endSession} className={cls.exitButton}>
+                End session
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

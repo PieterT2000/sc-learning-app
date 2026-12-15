@@ -1,15 +1,17 @@
 /**
- * Listens for "I'm done" while an answer is being recorded.
+ * Listens for voice commands ("done", "skip", "restart", "end session") while
+ * an answer is being recorded.
  *
  * Each time the speaker pauses, what was said since the last pause is sent to
- * speech-to-text; if it ends with the phrase, the answer is finished. A second
+ * speech-to-text; if it is a command (or ends with "I'm done"), `onHeard` is
+ * called and listening stops. A second
  * recorder on the same microphone stream cuts those pieces out, so the answer's
  * own recording is untouched.
  *
  * The browser's built-in speech recognition can't be used for this: on Android
  * it can't share the microphone with a recording.
  */
-import { createPhraseDetector, stripTriggerPhrase } from './triggerPhrase';
+import { createPhraseDetector, parseVoiceCommand, type VoiceCommand } from './triggerPhrase';
 import { transcribeSnippet } from './transcribeAudio';
 import { extensionForMimeType } from './audioFormat';
 
@@ -24,11 +26,11 @@ const PAUSE_MS = 600;
 /** Sounds shorter than this (a cough, a knock) aren't worth sending. */
 const MIN_SPEECH_MS = 250;
 
-/** Calls `onHeard` once, when a phrase ending in "I'm done" comes back. */
+/** Calls `onHeard` once, with the first command that comes back. */
 export function startTriggerListener(
   stream: MediaStream,
   mimeType: string,
-  onHeard: () => void
+  onHeard: (command: VoiceCommand) => void
 ): TriggerListener {
   const phraseEnded = createPhraseDetector(PAUSE_MS, MIN_SPEECH_MS);
   let stopped = false;
@@ -69,13 +71,14 @@ export function startTriggerListener(
     try {
       const ext = extensionForMimeType(phrase.type);
       const text = await transcribeSnippet(phrase, `phrase.${ext}`);
-      if (!stopped && stripTriggerPhrase(text).found) {
+      const command = parseVoiceCommand(text);
+      if (!stopped && command) {
         stop();
-        onHeard();
+        onHeard(command);
       }
     } catch (err) {
-      // Not fatal: the waiting time and the button still finish the answer.
-      console.warn('Could not check for "I\'m done":', err);
+      // Not fatal: the waiting time and the buttons still work.
+      console.warn('Could not check for a voice command:', err);
     } finally {
       checking = false;
       const next = waiting;

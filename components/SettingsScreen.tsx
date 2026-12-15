@@ -77,11 +77,13 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
           sayDone ? 'border-accent bg-accent-soft' : 'border-line bg-white'
         }`}
       >
-        <span className="text-sm font-semibold text-ink">Say &ldquo;I&rsquo;m done&rdquo; to finish</span>
+        <span className="text-sm font-semibold text-ink">Voice commands</span>
         <span className="text-sm font-semibold text-accent">{sayDone ? 'On' : 'Off'}</span>
       </button>
       <p className="mb-8 mt-2 text-xs leading-normal text-muted">
-        Say it, then pause. To hear it, what you say is sent for transcription each time you pause.
+        Say &ldquo;done&rdquo; to check your answer, &ldquo;skip&rdquo; for the next question,
+        &ldquo;restart&rdquo; to start the answer again, or &ldquo;end session&rdquo;. Say one on its
+        own, then pause. To hear them, what you say is sent for transcription each time you pause.
       </p>
 
       <div className="mb-1.5 text-xl font-semibold text-ink">Feedback</div>
