@@ -14,7 +14,6 @@ import {
   migrateFeedbackLevel,
   type FeedbackLevel,
 } from './feedbackLevels';
-import { ALL_SET_ID } from './questionSets';
 import { DEFAULT_LISTEN_WAIT, LISTEN_WAITS, type ListenWait } from './handsFreeConfig';
 import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './scoring';
 
@@ -142,6 +141,20 @@ export function getMarkCounts(
   return counts;
 }
 
+/**
+ * The lowest medal across these questions, or null while any of them has no
+ * medal yet. A petal of the window, and its centre, colour in only then.
+ */
+export function lowestMedal(state: ProgressState, ids: number[]): Level | null {
+  let low: Level | null = null;
+  for (const id of ids) {
+    const m = questionMark(state, id);
+    if (m === 'new' || m === 'none') return null;
+    if (!low || LEVEL_RANK[m] < LEVEL_RANK[low]) low = m;
+  }
+  return low;
+}
+
 // --- recording --------------------------------------------------------------
 
 /** Call after every graded answer (spoken or typed). */
@@ -187,14 +200,9 @@ export interface Settings {
   feedbackLevel: FeedbackLevel;
   /** Read the catechism answer aloud after the result. */
   readAnswer: boolean;
-  /** id of the chosen question set (see lib/questionSets.ts). */
-  questionSetId: string;
   /** How long a quiet pause lasts before the answer is checked. */
   listenWait: ListenWait;
-  /**
-   * 'review' means "Edit text before submitting" is on. Home still calls it
-   * Speak & edit; both write this one field until Home is redesigned.
-   */
+  /** 'review' means "Edit text before submitting" is on. */
   answerStyle: AnswerStyle;
   /** After the result, count down to the next question by itself. Off: tap Next. */
   handsFree: boolean;
@@ -207,7 +215,6 @@ export type AnswerStyle = 'hands-free' | 'review';
 const DEFAULT_SETTINGS: Settings = {
   feedbackLevel: DEFAULT_FEEDBACK_LEVEL,
   readAnswer: false,
-  questionSetId: ALL_SET_ID,
   listenWait: DEFAULT_LISTEN_WAIT,
   answerStyle: 'hands-free',
   handsFree: true,

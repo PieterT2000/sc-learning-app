@@ -10,6 +10,7 @@ import {
   isSlipping,
   loadProgress,
   loadSettings,
+  lowestMedal,
   questionMark,
   recordAnswer,
   recordSessionComplete,
@@ -55,6 +56,10 @@ console.log('marks');
   recordAnswer(2, 'bronze');
   recordAnswer(3, 'silver');
   check('all passed -> starts at the first below gold', getSessionQuestions([1, 2, 3])[0].id === 2);
+  check('the window shows the lowest medal', lowestMedal(loadProgress(), [1, 2, 3]) === 'bronze');
+  check('...only once every question has one', lowestMedal(loadProgress(), [1, 2, 3, 4]) === null);
+  recordAnswer(4, 'none');
+  check('...and no grade is not a medal', lowestMedal(loadProgress(), [1, 4]) === null);
 }
 
 console.log('sessions');

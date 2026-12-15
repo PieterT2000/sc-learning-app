@@ -39,7 +39,7 @@ export function ProgressScreen({
   onPractiseSet,
 }: {
   onBack: () => void;
-  /** Choose a question set for the next session and go back to Home. */
+  /** Start a session on a question set. */
   onPractiseSet: (setId: string) => void;
 }) {
   const [progress, setProgress] = useState<ProgressState | null>(null);
