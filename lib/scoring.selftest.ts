@@ -87,7 +87,31 @@ is('an added "not" turns the meaning round', 1, 'Man’s chief end is not to glo
 is('nothing said', 1, '', 'none');
 {
   const g = grade(4, 'God is a Spirit');
-  check('a big miss is summarised, not listed', /key ideas/.test(g.feedback) && !g.feedback.includes('“truth”'), g.feedback);
+  check('a big miss is answered with the answer', g.answerAsFeedback && g.feedback === `The answer is: ${seed[3].answer}`, g.feedback);
+}
+
+console.log('feedback');
+{
+  const q92 = (order: string, covenant: string) => `A Sacrament is a holy ordinance ${order} by Christ; wherein, by sensible signs, Christ and the benefits of the ${covenant} are represented, sealed, and applied to believers`;
+  const swapped = grade(92, q92('instituted', 'covenant of life')).feedback;
+  check('a swapped key word is told in its phrase, with the idea', swapped.includes('The concept of Christ and the benefits of the new covenant was missing.') && swapped.includes('“benefits of the covenant of life” instead of “benefits of the new covenant”'), swapped);
+  const q20 = grade(20, seed[19].answer.replace('covenant of grace', 'covenant of life')).feedback;
+  check('"covenant of life" instead of "covenant of grace"', q20 === 'You’ve got most of it. The concept of a covenant of grace was missing. You said “covenant of life” instead of “covenant of grace”.', q20);
+  const two = grade(4, 'God is a Spirit, infinite, and unchangeable, in his being, wisdom and power').feedback;
+  check('several ideas are named together', two === 'You’ve got most of it. The concepts of God being eternal and of his holiness, justice, goodness and truth were missing.', two);
+  check('under half met gets no "most of it"', !grade(4, 'God is a Spirit, infinite and eternal').feedback.includes('most of it'));
+  check('nothing said on a one-idea question gives the answer', grade(5, '').answerAsFeedback);
+  // Q57 has 8 ideas and 80% of 8 rounds to 6; Q1 has 3 and rounds to 2.
+  check('two of three ideas missing gives the answer', grade(1, 'glorify God').answerAsFeedback);
+  check('one of three missing does not', !grade(1, 'glorify God and enjoy him').answerAsFeedback);
+  const silver = grade(7, 'The decrees of God are his eternal purpose according to the counsel of the will whereby for his own glory he hath foreordained whatsoever comes to pass');
+  check('a small word is corrected in context', silver.level === 'silver' && silver.wordChanges === 'You said “counsel of the will” instead of “counsel of his will”.', silver.wordChanges);
+  const left = grade(2, seed[1].answer.replace('which is contained', 'which contained')).wordChanges;
+  check('a left-out word is told with both neighbours', left === 'You left out “is” in “which is contained”.', left);
+  const messy = grade(6, 'There is three persons in Godhead Father Son and Holy Ghost and three are one God same in substance equal in power and glory').wordChanges;
+  check('many corrections are cut to three', (messy.match(/“[^”]*”\./g) ?? []).length === 3 && messy.endsWith('Plus a few other small words.'), messy);
+  check('no feedback uses the removed phrases', seed.every((q) => !/relearn|almost the entire|none of the key/i.test(grade(q.id, '').feedback)));
+  check('every idea name fits "the concept of"', dictionary.questions.every((q) => q.ideas.every((i) => !/^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(i.idea))), dictionary.questions.flatMap((q) => q.ideas.map((i) => i.idea)).filter((n) => /^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(n)));
 }
 
 console.log('grading dictionary');

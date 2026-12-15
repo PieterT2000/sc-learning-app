@@ -32,7 +32,6 @@ export function wordLevelDiff(
   const hypWords = tokenize(hypothesis);
 
   const wordToChar = new Map<string, string>();
-  const charToWord: string[] = [];
   let nextCode = 0;
 
   // Start well above common Latin/control ranges to avoid any collision
@@ -54,7 +53,6 @@ export function wordLevelDiff(
       if (code === undefined) {
         code = String.fromCharCode(BASE_CODE + nextCode);
         wordToChar.set(key, code);
-        charToWord[nextCode] = w;
         nextCode++;
       }
       out += code;
@@ -70,11 +68,15 @@ export function wordLevelDiff(
   const wordDiffs: Array<{ op: -1 | 0 | 1; word: string }> = [];
   let correctWords = 0;
 
+  // Show each word as written where it stands (the reference's, or what was said
+  // for an extra word), not as it was first written anywhere.
+  let ref = 0;
+  let hyp = 0;
   for (const [op, chars] of diffs) {
-    for (const ch of chars) {
-      const idx = ch.charCodeAt(0) - BASE_CODE;
-      const word = charToWord[idx];
-      if (word === undefined) continue;
+    for (let i = 0; i < chars.length; i++) {
+      const word = op === 1 ? hypWords[hyp] : refWords[ref];
+      if (op !== 1) ref++;
+      if (op !== -1) hyp++;
       wordDiffs.push({ op: op as -1 | 0 | 1, word });
       if (op === 0) correctWords++;
     }
