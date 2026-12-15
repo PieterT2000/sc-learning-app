@@ -27,7 +27,7 @@ npm run dev                  # http://localhost:3000
 
 ### Keys
 
-**Groq (required)** for speech-to-text and some feedback sentences. Get a free key at <https://console.groq.com/keys> (2,000 requests a day).
+**Groq (required)** for speech-to-text. Get a free key at <https://console.groq.com/keys> (2,000 requests a day).
 
 ```
 GROQ_API_KEY=gsk_...
