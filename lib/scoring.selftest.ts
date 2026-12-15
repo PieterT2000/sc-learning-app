@@ -219,6 +219,11 @@ console.log('misheard words (grading and edit screen suggestions)');
   check('a word the answer has is never flagged', suggestionsFor('six', q9).length === 0);
   check('a fix keeps punctuation and a capital', replaceWord('Sick,', 'six') === 'Six,');
   check('grading forgives "sick" for "six"', grade(9, q9.replace('six', 'sick')).level === 'gold');
+  const ans = (id: number) => (seed as Array<{ id: number; answer: string }>).find((q) => q.id === id)!.answer;
+  check('grading forgives "there" for "their"', grade(11, ans(11).replace(/\btheir\b/, 'there')).level === 'gold');
+  check('grading forgives "eight" for "eat"', grade(12, ans(12).replace(/\beat\b/, 'eight')).level === 'gold');
+  check('no "their" suggestion where the answer has "there"', suggestionsFor('there', ans(5)).length === 0);
+  check('phrase entries ("a state") give no edit-screen suggestion', suggestionsFor('state', ans(19)).length === 0);
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);

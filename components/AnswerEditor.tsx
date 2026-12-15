@@ -95,6 +95,7 @@ export function AnswerEditor({
   };
 
   const openPop = (i: number, span: HTMLElement) => {
+    if (!choicesFor(i).length) return; // nothing to offer: no empty pop-up
     const wrap = wrapRef.current!.getBoundingClientRect();
     const r = span.getBoundingClientRect();
     setPop({ i, mid: r.left - wrap.left + r.width / 2, top: r.bottom - wrap.top + 10 });
@@ -137,7 +138,7 @@ export function AnswerEditor({
             <button
               onClick={() => areaRef.current?.blur()}
               aria-label="Hide keyboard"
-              className="h-[34px] w-[34px] cursor-pointer rounded-full border-0 bg-transparent flex items-center justify-center text-muted"
+              className="-ml-[5px] flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted"
             >
               <ChevronDown size={22} strokeWidth={1.75} aria-hidden />
             </button>
@@ -177,8 +178,19 @@ export function AnswerEditor({
               <span
                 key={i}
                 role="button"
-                aria-label={`${t}: probably misheard, tap for suggestions`}
+                tabIndex={0}
+                aria-label={
+                  kind === 'misheard'
+                    ? `${t}: probably misheard, tap for suggestions`
+                    : `${t}: changed from ${changed[i]}, tap for other choices`
+                }
                 onClick={(e) => {
+                  e.stopPropagation();
+                  openPop(i, e.currentTarget);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return;
+                  e.preventDefault();
                   e.stopPropagation();
                   openPop(i, e.currentTarget);
                 }}

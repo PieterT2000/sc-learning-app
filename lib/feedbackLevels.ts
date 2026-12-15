@@ -1,6 +1,6 @@
 /**
  * How much the app shows and says after each answer, chosen in the session's
- * Settings sheet and remembered in localStorage (see progressStore.ts).
+ * Options sheet and remembered in localStorage (see progressStore.ts).
  *
  * - none: the grade only.
  * - limited: the grade and the word chips.

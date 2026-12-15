@@ -92,6 +92,13 @@ console.log('settings migration');
   check('a 3 second wait becomes 1.5 seconds', s.listenWait === '1.5', s);
   store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'brief' }));
   check('Brief becomes Limited', loadSettings().feedbackLevel === 'limited');
+  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'repeat', listenWait: 'bogus' }));
+  const r = loadSettings();
+  check('Say answer becomes Limited, read answer back', r.feedbackLevel === 'limited' && r.readAnswer, r);
+  check('an unknown wait falls back to 10 seconds', r.listenWait === '10', r);
+  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'nonsense', readAnswer: true }));
+  const u = loadSettings();
+  check('an unknown level falls back to Full and keeps read answer back', u.feedbackLevel === 'full' && u.readAnswer, u);
 }
 
 console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);

@@ -241,8 +241,10 @@ export function normaliseSettings(s: Settings): Settings {
 
 export function saveSettings(patch: Partial<Settings>): Settings {
   const next = { ...loadSettings(), ...patch };
-  if (typeof window !== 'undefined') {
+  try {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // Storage full or blocked: the change lasts until the page is reloaded.
   }
   return next;
 }

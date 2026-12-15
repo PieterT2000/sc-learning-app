@@ -1,11 +1,11 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Check, ChevronRight } from 'lucide-react';
 import { LEVEL_RANK, type Level } from '@/lib/scoring';
 import { MARK_RANK, type CatechismQuestion, type Mark } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
-import { WordChips } from './DiffResult';
+import { WordChips } from './WordChips';
 import { DockButton, GradeBar } from './HandsFreeMode';
 
 const LEVELS: readonly Level[] = ['gold', 'silver', 'bronze', 'none'];
@@ -14,9 +14,11 @@ type Filter = Level | 'up' | null;
 /** The overall mark went up this session (to a medal, not just to "no grade"). */
 const isUp = (a: SessionAnswer) => a.after !== 'none' && MARK_RANK[a.after] > MARK_RANK[a.before];
 
+const MEDAL_NAMES: Record<Mark, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: 'No grade', new: 'Not tried' };
+
 function Medal({ level, size, up }: { level: Mark; size: number; up?: boolean }) {
   return (
-    <span className="relative inline-flex flex-none">
+    <span role="img" aria-label={MEDAL_NAMES[level] + (up ? ', improved' : '')} className="relative inline-flex flex-none">
       <span
         className={`medal-${level === 'new' ? 'none' : level} inline-block rounded-full`}
         style={{ width: size, height: size }}
@@ -60,6 +62,12 @@ export function SessionSummary({
   const [filter, setFilter] = useState<Filter>(null);
   const [openIds, setOpenIds] = useState<Set<number>>(new Set());
   const [secs] = useState(() => Math.round((Date.now() - startedAt) / 1000));
+  // A second tap on Next for the last question lands here: ignore the bottom buttons briefly.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setReady(true), 600);
+    return () => clearTimeout(timer);
+  }, []);
   const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 
   const count = (l: Level) => answers.filter((a) => a.result.level === l).length;
@@ -85,6 +93,7 @@ export function SessionSummary({
     const first = before.current;
     if (!first) return;
     before.current = null;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const els = flipEls();
     els.forEach((e, i) => {
       const now = e.getBoundingClientRect();
@@ -119,9 +128,11 @@ export function SessionSummary({
       const y0 = e.clientY;
       const up = (ev: PointerEvent) => {
         window.removeEventListener('pointerup', up);
-        if (ev.clientY - y0 > 60) back();
+        window.removeEventListener('pointercancel', up);
+        if (ev.type === 'pointerup' && ev.clientY - y0 > 60) back();
       };
       window.addEventListener('pointerup', up);
+      window.addEventListener('pointercancel', up);
     },
   };
 
@@ -134,8 +145,8 @@ export function SessionSummary({
 
   // empty: greyed out (the improved figure only; medals stay in full colour at 0).
   const tile = (selected: boolean, empty = false) =>
-    `cursor-pointer rounded-xl border-0 bg-transparent transition-[background-color,opacity] duration-200 disabled:cursor-default ${
-      selected ? '!bg-accent-soft' : ''
+    `cursor-pointer rounded-xl border-0 transition-[background-color,opacity] duration-200 disabled:cursor-default ${
+      selected ? 'bg-accent-soft' : 'bg-transparent'
     } ${empty ? 'opacity-20' : filter && !selected ? 'opacity-40' : ''}`;
 
   const list = filter === 'up' ? improved : answers.filter((a) => a.result.level === filter);
@@ -163,6 +174,7 @@ export function SessionSummary({
                   <button
                     key={l}
                     onClick={() => choose(l)}
+                    aria-pressed={filter === l}
                     disabled={n === 0}
                     aria-label={`${n} ${l === 'none' ? 'with no grade' : l}`}
                     className={`flex items-center justify-center text-ink ${small ? 'gap-2 py-[7px]' : 'gap-3.5'} ${tile(filter === l)}`}
@@ -196,6 +208,7 @@ export function SessionSummary({
               ))}
               <button
                 onClick={() => choose('up')}
+                aria-pressed={filter === 'up'}
                 disabled={improved.length === 0}
                 className={`flex items-center ${small ? 'flex-row items-baseline justify-center gap-[5px] py-1.5' : 'flex-col gap-[3px] py-1'} ${tile(filter === 'up', improved.length === 0)}`}
               >
@@ -215,7 +228,7 @@ export function SessionSummary({
             <div
               ref={listRef}
               {...swipe}
-              className="min-h-0 flex-1 animate-rise overflow-y-auto px-[22px] pb-5 pt-1 [scrollbar-width:none]"
+              className="min-h-0 flex-1 animate-rise overflow-y-auto motion-reduce:animate-none px-[22px] pb-5 pt-1 [scrollbar-width:none]"
             >
               {filter
                 ? list.map((a) => (
@@ -265,13 +278,13 @@ export function SessionSummary({
         </div>
 
         <div className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-3">
-          <DockButton label="Retry ungraded" wide disabled={!ungradedIds.length} onClick={() => onPractiseAgain(ungradedIds)}>
+          <DockButton label="Retry ungraded" wide disabled={!ungradedIds.length} onClick={() => ready && onPractiseAgain(ungradedIds)}>
             <Medal level="none" size={20} />
           </DockButton>
-          <DockButton label="Done" primary onClick={onDone}>
+          <DockButton label="Done" primary onClick={() => ready && onDone()}>
             <Check size={30} strokeWidth={1.75} aria-hidden />
           </DockButton>
-          <DockButton label="Retry silver and below" wide disabled={!belowGoldIds.length} onClick={() => onPractiseAgain(belowGoldIds)}>
+          <DockButton label="Retry silver and below" wide disabled={!belowGoldIds.length} onClick={() => ready && onPractiseAgain(belowGoldIds)}>
             <span className="flex">
               {(['silver', 'bronze', 'none'] as const).map((l, i) => (
                 <span

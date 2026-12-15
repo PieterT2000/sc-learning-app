@@ -1,18 +1,16 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
 import { transcribeAudio } from '@/lib/transcribeAudio';
-import { speak, abortSpeech } from '@/lib/tts';
+import { speak, abortSpeech, setSpeechMuted } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { ArrowRight, Check, ChevronsRight, Ellipsis, MicOff, RotateCcw, X } from 'lucide-react';
 
-// Lucide icons, drawn a little thinner than their default 2 to sit with Noto Serif.
-const ICON = { strokeWidth: 1.75, 'aria-hidden': true } as const;
 import { stripTriggerPhrase, type VoiceCommand } from '@/lib/triggerPhrase';
 import { startTriggerListener, type TriggerListener } from '@/lib/triggerListener';
 import {
@@ -22,13 +20,13 @@ import {
   type Settings,
 } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
-import { WordChips } from './DiffResult';
+import { WordChips } from './WordChips';
 import { MARK_STYLE } from './markStyles';
 import { AnswerEditor } from './AnswerEditor';
 import { SettingsSheet } from './SettingsSheet';
 
-// How many questions to spell out on the start-screen overview before
-// collapsing the rest into a "+ N more" line.
+// Lucide icons, drawn a little thinner than their default 2 to sit with Noto Serif.
+const ICON = { strokeWidth: 1.75, 'aria-hidden': true } as const;
 
 type Phase =
   | 'off'
@@ -44,7 +42,7 @@ type Phase =
 /** The circle's size and centre on the stage, and its ring width and inner gap. */
 type Orb = { cx: number; cy: number; s: number; rw: number; gap: number };
 
-const MOVE = 'duration-[600ms] ease-[cubic-bezier(.45,0,.2,1)]';
+const MOVE = 'duration-[600ms] ease-[cubic-bezier(.45,0,.2,1)] motion-reduce:transition-none';
 const BARS = [0, 1, 2, 3, 4, 5, 6];
 
 export function DockButton({
@@ -86,7 +84,7 @@ export function DockButton({
 }
 
 /** One segment per question in session order, coloured by the grade given this session. */
-export function GradeBar({
+export const GradeBar = memo(function GradeBar({
   questions,
   given,
   current,
@@ -115,7 +113,7 @@ export function GradeBar({
       })}
     </div>
   );
-}
+});
 
 export function HandsFreeMode({
   title,
@@ -125,7 +123,7 @@ export function HandsFreeMode({
   /** The question set's name, shown at the top of the session. */
   title: string;
   questions: CatechismQuestion[];
-  onExit: (answers: SessionAnswer[], completed: boolean) => void;
+  onExit: (answers: SessionAnswer[]) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
   const [index, setIndex] = useState(0);
@@ -159,7 +157,7 @@ export function HandsFreeMode({
 
   const { acquire: acquireWakeLock, release: releaseWakeLock } = useWakeLock();
 
-  const { record, addFeedback, answers, progress } = useSessionLog();
+  const { record, addFeedback, answers } = useSessionLog();
 
   // Whether voice commands ("done", "skip", ...) are on (switched in Settings).
   const [sayDone] = useState(() => loadSettings().sayDone);
@@ -168,7 +166,6 @@ export function HandsFreeMode({
   const saidDoneRef = useRef(false); // the answer was finished by saying "done" on its own
 
   const activeRef = useRef(false); // false once the session has been torn down
-  const completedRef = useRef(false); // every question in the set has been answered
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
@@ -178,6 +175,7 @@ export function HandsFreeMode({
   const silenceStartRef = useRef<number | null>(null);
   const captureFinishedRef = useRef(false); // guards against double-firing finishCapture
   const skipRequestedRef = useRef(false); // set while showing a result, when the user taps Next
+  const onSkipRef = useRef<() => void>(); // wakes a result still waiting for its feedback sentence
   const mutedRef = useRef(false);
   const pausedRef = useRef(false);
   const sheetOpenRef = useRef(false);
@@ -206,9 +204,10 @@ export function HandsFreeMode({
     stopListener();
     vadRef.current?.stop();
     vadRef.current = null;
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+    if (recorderRef.current) {
+      // A recorder already stopping has state 'inactive' but its onstop is still to come.
       recorderRef.current.onstop = null;
-      recorderRef.current.stop();
+      if (recorderRef.current.state !== 'inactive') recorderRef.current.stop();
     }
     recorderRef.current = null;
   }, [stopListener]);
@@ -237,15 +236,19 @@ export function HandsFreeMode({
     }
   }, [stopListener, startListener]);
 
+  // Muting (the question being read, then listening) and pausing (the result)
+  // both silence whatever is being read out; it carries on without sound.
   const toggleMute = useCallback(() => {
     mutedRef.current = !mutedRef.current;
     setMuted(mutedRef.current);
+    setSpeechMuted(mutedRef.current || pausedRef.current);
     syncHold();
   }, [syncHold]);
 
   const togglePause = useCallback(() => {
     pausedRef.current = !pausedRef.current;
     setPaused(pausedRef.current);
+    setSpeechMuted(mutedRef.current || pausedRef.current);
   }, []);
 
   const setSheet = useCallback(
@@ -256,12 +259,17 @@ export function HandsFreeMode({
     },
     [syncHold]
   );
+  // Stable, so the memoised sheet doesn't redraw on every mic-level frame.
+  const setSheetRef = useRef(setSheet);
+  setSheetRef.current = setSheet;
+  const closeSheet = useCallback(() => setSheetRef.current(false), []);
 
   // Cuts short whatever result is being read aloud (the Next button) and lets the loop advance.
   const requestSkip = useCallback(() => {
     if (skipRequestedRef.current) return;
     skipRequestedRef.current = true;
     abortSpeech();
+    onSkipRef.current?.();
   }, []);
 
   /**
@@ -289,8 +297,10 @@ export function HandsFreeMode({
   }, []);
 
   const endSession = useCallback(() => {
+    if (!activeRef.current) return; // already ended (a double tap, or End during the last result)
     activeRef.current = false;
     abortSpeech();
+    setSpeechMuted(false);
     releaseWakeLock();
     teardownAudio();
     clearTimeout(resultTimerRef.current);
@@ -298,7 +308,7 @@ export function HandsFreeMode({
     streamRef.current = null;
     setPhase('off');
     setMicLevel(0);
-    onExit(answers(), completedRef.current);
+    onExit(answers());
   }, [teardownAudio, releaseWakeLock, onExit, answers]);
 
   // Safety net if the user navigates away or switches modes mid-session.
@@ -306,6 +316,7 @@ export function HandsFreeMode({
     return () => {
       activeRef.current = false;
       abortSpeech();
+      setSpeechMuted(false);
       clearTimeout(resultTimerRef.current);
       vadRef.current?.stop();
       listenerRef.current?.stop();
@@ -315,6 +326,8 @@ export function HandsFreeMode({
 
   const finishCapture = useCallback((outcome: 'answered' | 'no-answer') => {
     if (captureFinishedRef.current) return;
+    // Submit tapped the instant listening began: too short a clip to transcribe.
+    if (outcome === 'answered' && performance.now() - listenStartRef.current < 500) outcome = 'no-answer';
     captureFinishedRef.current = true;
 
     vadRef.current?.stop();
@@ -417,7 +430,9 @@ export function HandsFreeMode({
   }, []);
 
   const goToQuestion = useCallback(
-    async (qIndex: number) => {
+    // retry: asking the same question again after a miss, which keeps the miss count.
+    async (qIndex: number, retry = false) => {
+      if (!activeRef.current) return;
       const turn = ++turnRef.current;
       currentIndexRef.current = qIndex;
       appliedRef.current = loadSettings();
@@ -434,8 +449,9 @@ export function HandsFreeMode({
       setMuted(false);
       pausedRef.current = false;
       setPaused(false);
+      setSpeechMuted(false);
       skipRequestedRef.current = false;
-      noAnswerCountRef.current = 0;
+      if (!retry) noAnswerCountRef.current = 0;
       setPhase('asking');
 
       await speak(questions[qIndex].question);
@@ -460,7 +476,7 @@ export function HandsFreeMode({
     const turn = turnRef.current;
     await speak("I didn't catch that. Let's try again.");
     if (!activeRef.current || turn !== turnRef.current) return; // skipped meanwhile
-    await goToQuestion(currentIndexRef.current);
+    await goToQuestion(currentIndexRef.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goToQuestion, startTyping]);
 
@@ -489,7 +505,9 @@ export function HandsFreeMode({
       // off). Any of it can be cut short by tapping Next.
       skipRequestedRef.current = false;
 
-      const utterances = await resultUtterances(
+      // Next must work while a feedback sentence is still being fetched (up to 7s).
+      const skipped = new Promise<[]>((resolve) => (onSkipRef.current = () => resolve([])));
+      const utterances = await Promise.race([skipped, resultUtterances(
         scored,
         q.answer,
         answerText,
@@ -499,7 +517,8 @@ export function HandsFreeMode({
           addFeedback(q.id, feedback);
           setResult((cur) => (cur ? { ...cur, feedback } : cur));
         }
-      );
+      )]);
+      onSkipRef.current = undefined;
       if (!activeRef.current) return;
 
       for (const u of utterances) {
@@ -522,7 +541,6 @@ export function HandsFreeMode({
         await goToQuestion(currentIndexRef.current + 1);
       } else {
         recordSessionComplete();
-        completedRef.current = true;
         if (!wasSkipped) await speak("That's this session's questions done. Nicely done.");
         if (activeRef.current) endSession(); // End may already have done it
       }
@@ -533,48 +551,58 @@ export function HandsFreeMode({
 
   const handleAnswer = useCallback(async () => {
     const q = questions[currentIndexRef.current];
+    const turn = turnRef.current;
     setPhase('transcribing');
+    let heard: string;
     try {
       const mimeType = mimeTypeRef.current || 'audio/webm';
       const blob = new Blob(chunksRef.current, { type: mimeType });
-      const ext = extensionForMimeType(mimeType);
-
-      const heard = await transcribeAudio(blob, `answer.${ext}`, q.id);
-      if (!activeRef.current) return;
-      const { text, found: saidDone } = stripTriggerPhrase(heard, { bare: saidDoneRef.current });
-
-      // Groq reached but returned nothing usable - treat as a miss. Just "I'm
-      // done" is different: they don't know it, so grade it and move on.
-      if (!text.trim() && !saidDone) {
-        await handleNoAnswer();
-        return;
-      }
-
-      noAnswerCountRef.current = 0;
-      if (appliedRef.current.answerStyle === 'review' && text.trim()) {
-        setDraft(text);
-        setPhase('editing');
-        return;
-      }
-      await presentResult(gradeAnswer(q, text), text);
+      heard = await transcribeAudio(blob, `answer.${extensionForMimeType(mimeType)}`, q.id);
     } catch (err) {
       console.error(err);
-      if (!activeRef.current) return;
+      if (!activeRef.current || turn !== turnRef.current) return;
       // Transcription service unreachable (rate limit / outage). Stop recording
       // for the rest of the session and let them type - the diff and scoring
       // are identical either way.
       sttDownRef.current = true;
       setDegraded((d) => d || 'stt-down');
+      // Nothing is recorded from here on, so let go of the mic (the phone's "in use" light).
+      teardownAudio();
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
       startTyping();
+      return;
     }
+    if (!activeRef.current || turn !== turnRef.current) return; // skipped or restarted meanwhile
+    const { text, found: saidDone } = stripTriggerPhrase(heard, { bare: saidDoneRef.current });
+
+    // Groq reached but returned nothing usable - treat as a miss. Just "I'm
+    // done" is different: they don't know it, so grade it and move on.
+    if (!text.trim() && !saidDone) {
+      await handleNoAnswer();
+      return;
+    }
+
+    noAnswerCountRef.current = 0;
+    if (appliedRef.current.answerStyle === 'review' && text.trim()) {
+      setDraft(text);
+      setPhase('editing');
+      return;
+    }
+    await presentResult(gradeAnswer(q, text), text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentResult, handleNoAnswer, startTyping, questions]);
+  }, [presentResult, handleNoAnswer, startTyping, teardownAudio, questions]);
 
   const startSession = useCallback(async () => {
     activeRef.current = true;
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!activeRef.current) {
+        // Ended while the permission prompt was up.
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       micAvailableRef.current = true;
       void acquireWakeLock(); // keep the screen on for the whole session
@@ -645,9 +673,17 @@ export function HandsFreeMode({
   };
 
   const tapStage = () => {
-    if (isListening) toggleMute();
-    else if (phase === 'result' && applied.handsFree) togglePause();
+    if (isListening || phase === 'asking') toggleMute();
+    else if (phase === 'result') togglePause();
   };
+  // The same as tapping the middle, for keyboard and screen-reader users.
+  const stageAction = isListening || phase === 'asking'
+    ? { label: muted ? 'Unmute' : 'Mute', pressed: muted }
+    : phase === 'result'
+      ? applied.handsFree
+        ? { label: paused ? 'Resume countdown' : 'Pause countdown', pressed: paused }
+        : { label: paused ? 'Unmute' : 'Mute', pressed: paused }
+      : null;
 
   // --- layout -----------------------------------------------------------------
   // The circle moves between three places, so it is positioned from measured sizes.
@@ -684,16 +720,18 @@ export function HandsFreeMode({
   };
   const orb = phase === 'result' ? orbs[resultView] : orbs.listen;
   const small = phase === 'result' || typing; // the question shrinks to the top
-  const grey = (isListening && muted) || (phase === 'result' && paused);
+  const grey = ((isListening || phase === 'asking') && muted) || (phase === 'result' && paused);
 
   // One segment per question in session order, coloured by this session's grade.
-  const given = new Map(answers().map((a) => [a.question.id, a.result.level]));
+  // Rebuilt only when an answer is added, not on every mic-level frame.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const given = useMemo(() => new Map(answers().map((a) => [a.question.id, a.result.level])), [index, phase, answers]);
 
   if (!questions.length) {
     return (
       <div>
         <p className="mb-3 text-[15px] text-[#555]">No questions available for this session.</p>
-        <button onClick={() => onExit([], false)} className="mt-3 w-full cursor-pointer border-0 bg-transparent py-3 text-sm text-muted">
+        <button onClick={() => onExit([])} className="mt-3 w-full cursor-pointer border-0 bg-transparent py-3 text-sm text-muted">
           ← Back to Home
         </button>
       </div>
@@ -739,6 +777,19 @@ export function HandsFreeMode({
           onClick={tapStage}
           className={`relative flex-1 ${phase === 'editing' ? 'overflow-y-auto' : 'cursor-pointer overflow-hidden'}`}
         >
+          {stageAction && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                tapStage();
+              }}
+              aria-pressed={stageAction.pressed}
+              className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-1/2 focus-visible:top-2 focus-visible:z-20 focus-visible:-translate-x-1/2 focus-visible:rounded-full focus-visible:bg-accent focus-visible:px-3 focus-visible:py-1 focus-visible:text-sm focus-visible:text-white"
+            >
+              {stageAction.label}
+            </button>
+          )}
           {/* Hidden copies of the question at both sizes, to measure */}
           <div className="invisible absolute inset-x-7 top-0" aria-hidden>
             <div ref={bigQRef} className="text-[34px] font-semibold leading-[1.2] tracking-[-0.3px]">
@@ -752,7 +803,7 @@ export function HandsFreeMode({
           <div className={`absolute inset-x-7 transition-[top] ${MOVE} ${small ? 'top-[22px]' : 'top-10'}`}>
             <div
               className={`transition-all ${MOVE} ${small ? 'mb-1 text-xs' : 'mb-3 text-sm'} ${
-                grey ? 'text-[#a3a3a3]' : 'text-muted'
+                'text-muted'
               }`}
             >
               Question {question.id}
@@ -779,6 +830,8 @@ export function HandsFreeMode({
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
+                      abortSpeech(); // or the app's own "type the answer instead" is recorded
+                      noAnswerCountRef.current = 0;
                       setTypeFallback(false);
                       startCapture();
                     }}
@@ -796,8 +849,12 @@ export function HandsFreeMode({
             <div
               className={`pointer-events-none absolute transition-all ${MOVE} ${phase === 'editing' ? 'opacity-0' : ''}`}
               style={{ left: orb.cx - orb.s / 2, top: orb.cy - orb.s / 2, width: orb.s, height: orb.s }}
-              role={isListening ? 'img' : undefined}
-              aria-label={isListening ? (muted ? 'Muted. Tap to carry on.' : 'Listening. Tap to mute.') : undefined}
+              role={isListening || phase === 'asking' ? 'img' : undefined}
+              aria-label={
+                isListening ? (muted ? 'Muted. Tap to carry on.' : 'Listening. Tap to mute.')
+                : phase === 'asking' ? (muted ? 'Muted. Tap to unmute.' : 'Reading the question. Tap to mute.')
+                : undefined
+              }
             >
               <div
                 className={`absolute inset-0 rounded-full transition-opacity ${
@@ -812,10 +869,10 @@ export function HandsFreeMode({
               <div
                 className={`absolute flex items-center justify-center rounded-full transition-all ${MOVE} ${
                   phase === 'result' ? 'opacity-0' : ''
-                } ${grey ? 'bg-[#e4e1da]' : 'bg-accent-soft'} ${phase === 'transcribing' ? 'animate-pulse' : ''}`}
+                } ${grey ? 'bg-[#e4e1da]' : 'bg-accent-soft'} ${phase === 'transcribing' ? 'animate-pulse motion-reduce:animate-none' : ''}`}
                 style={{ inset: orb.gap }}
               >
-                {muted && isListening ? (
+                {muted && (isListening || phase === 'asking') ? (
                   <MicOff size={44} {...ICON} className="text-muted" />
                 ) : (
                   <div className="flex h-11 items-center gap-1">
@@ -841,8 +898,13 @@ export function HandsFreeMode({
                   style={{ inset: orb.gap }}
                 />
               )}
-              {phase === 'result' && paused && (
-                <div className="absolute inset-0 flex items-center justify-center" style={{ gap: orb.s * 0.07 }} aria-label="Paused">
+              {phase === 'result' && paused && !applied.handsFree && (
+                <div className="absolute inset-0 flex items-center justify-center" role="img" aria-label="Muted">
+                  <MicOff size={44} {...ICON} className="text-accent" />
+                </div>
+              )}
+              {phase === 'result' && paused && applied.handsFree && (
+                <div className="absolute inset-0 flex items-center justify-center" style={{ gap: orb.s * 0.07 }} role="img" aria-label="Paused">
                   <i className="rounded-sm bg-accent" style={{ width: orb.s * 0.075, height: orb.s * 0.26 }} />
                   <i className="rounded-sm bg-accent" style={{ width: orb.s * 0.075, height: orb.s * 0.26 }} />
                 </div>
@@ -873,7 +935,7 @@ export function HandsFreeMode({
               </div>
               {resultView === 'compact' && result && (
                 <div
-                  className="absolute inset-x-[26px] bottom-0 animate-rise overflow-y-auto pb-4"
+                  className="absolute inset-x-[26px] bottom-0 animate-rise overflow-y-auto pb-4 motion-reduce:animate-none"
                   style={{ top: orbs.compact.cy + 34 + 22 }}
                 >
                   {applied.feedbackLevel === 'full' && level !== 'gold' && (
@@ -896,7 +958,7 @@ export function HandsFreeMode({
             </DockButton>
             {phase !== 'result' && (
               // Clears what was heard, reads the question again and listens again.
-              <DockButton label="Restart" onClick={repeatQuestion} disabled={phase === 'transcribing'}>
+              <DockButton label="Restart" onClick={repeatQuestion} disabled={phase === 'transcribing' || phase === 'off'}>
                 <RotateCcw size={21} {...ICON} />
               </DockButton>
             )}
@@ -909,14 +971,14 @@ export function HandsFreeMode({
               {phase === 'result' ? <ArrowRight size={28} {...ICON} /> : <Check size={30} {...ICON} />}
             </DockButton>
             {phase !== 'result' && (
-              <DockButton label="Skip" onClick={skipQuestion} disabled={phase === 'transcribing'}>
+              <DockButton label="Skip" onClick={skipQuestion} disabled={phase === 'transcribing' || phase === 'off'}>
                 <ChevronsRight size={24} {...ICON} />
               </DockButton>
             )}
           </div>
         )}
 
-        <SettingsSheet open={sheetOpen} onClose={() => setSheet(false)} />
+        <SettingsSheet open={sheetOpen} onClose={closeSheet} />
       </div>
     </div>
   );

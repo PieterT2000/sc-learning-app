@@ -28,7 +28,7 @@ export const HANDS_FREE_CONFIG = {
   resultCountdownMs: { none: 3000, limited: 5000, full: 7000 },
 };
 
-/** How long a quiet pause lasts before hands-free checks the answer (Settings). */
+/** How long a quiet pause lasts before hands-free checks the answer (Options sheet). */
 export type ListenWait = '1.5' | '10' | '30' | 'forever';
 
 export const DEFAULT_LISTEN_WAIT: ListenWait = '10';
@@ -37,7 +37,7 @@ export const LISTEN_WAITS: ReadonlyArray<{ id: ListenWait; label: string; blurb:
   { id: '1.5', label: '1.5s', blurb: 'Quick-fire, for answers you know well' },
   { id: '10', label: '10s', blurb: 'Room to remember the next phrase' },
   { id: '30', label: '30s', blurb: 'Plenty of thinking time' },
-  { id: 'forever', label: '∞', blurb: 'Only checks when you say or tap “Done”' },
+  { id: 'forever', label: '∞', blurb: 'Only checks when you say “done” or tap Submit' },
 ];
 
 export interface ListenTimings {

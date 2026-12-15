@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { loadSettings, saveSettings, type Settings } from '@/lib/progressStore';
 import { FEEDBACK_LEVELS } from '@/lib/feedbackLevels';
 import { LISTEN_WAITS } from '@/lib/handsFreeConfig';
@@ -29,19 +29,22 @@ function Toggle({ label, on, onChange, last }: { label: string; on: boolean; onC
 
 function Radios<T extends string>({
   name,
+  labelledBy,
   options,
   value,
   onChange,
   last,
 }: {
   name: string;
+  /** id of the heading that names the group */
+  labelledBy: string;
   options: ReadonlyArray<{ id: T; label: string; blurb: string }>;
   value: T;
   onChange: (v: T) => void;
   last?: boolean;
 }) {
   return (
-    <div role="radiogroup" className={`${row} ${last ? 'border-b-0' : ''}`}>
+    <div role="radiogroup" aria-labelledby={labelledBy} className={`${row} ${last ? 'border-b-0' : ''}`}>
       {options.map((o) => (
         <label key={o.id} title={o.blurb} className="flex cursor-pointer items-center gap-[7px]">
           <input
@@ -49,13 +52,13 @@ function Radios<T extends string>({
             name={name}
             checked={o.id === value}
             onChange={() => onChange(o.id)}
-            aria-label={o.blurb}
             className="peer sr-only"
           />
           <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full border-[1.5px] border-line peer-checked:border-accent peer-checked:[&>span]:scale-100 peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
             <span className="h-2.5 w-2.5 scale-0 rounded-full bg-accent transition-transform" />
           </span>
           {o.label}
+          <span className="sr-only">, {o.blurb}</span>
         </label>
       ))}
     </div>
@@ -67,7 +70,7 @@ function Radios<T extends string>({
  * session. Each change is saved straight away; the session reads the settings
  * again at the start of each question.
  */
-export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+export const SettingsSheet = memo(function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [s, setS] = useState<Settings>(loadSettings);
 
   useEffect(() => {
@@ -75,6 +78,24 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
   }, [open]);
 
   const set = (patch: Partial<Settings>) => setS(saveSettings(patch));
+
+  // Behaves as a dialog: focus moves in on open, Escape closes, focus goes back on close.
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    // After the sheet has become visible: a hidden element can't take focus.
+    const timer = setTimeout(() => closeRef.current?.focus(), 50);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current();
+    document.addEventListener('keydown', onKey);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('keydown', onKey);
+      opener?.focus();
+    };
+  }, [open]);
 
   return (
     <>
@@ -86,6 +107,7 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       />
       <div
         role="dialog"
+        aria-modal={open}
         aria-label="Options"
         className={`absolute inset-x-2.5 bottom-2.5 z-30 rounded-[26px] border border-line bg-page px-[22px] pb-5 pt-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] ${
           open ? 'opacity-100' : 'invisible translate-y-6 scale-[.98] opacity-0'
@@ -95,17 +117,21 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
         <div className="mb-0.5 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-ink">Options</h2>
           <button
+            ref={closeRef}
             onClick={onClose}
             aria-label="Close options"
-            className="h-[30px] w-[30px] cursor-pointer rounded-full border border-line bg-white flex items-center justify-center text-muted"
+            className="-mr-[7px] flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-muted"
           >
-            <X size={16} strokeWidth={1.75} aria-hidden />
+            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-white">
+              <X size={16} strokeWidth={1.75} aria-hidden />
+            </span>
           </button>
         </div>
 
-        <div className={group}>Feedback</div>
+        <div id="opt-feedback" className={group}>Feedback</div>
         <Radios
           name="feedback"
+          labelledBy="opt-feedback"
           options={FEEDBACK_LEVELS}
           value={s.feedbackLevel}
           onChange={(feedbackLevel) => set({ feedbackLevel })}
@@ -121,9 +147,10 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
           last
         />
 
-        <div className={group}>Listening time</div>
+        <div id="opt-listen" className={group}>Listening time</div>
         <Radios
           name="listen-wait"
+          labelledBy="opt-listen"
           options={LISTEN_WAITS}
           value={s.listenWait}
           onChange={(listenWait) => set({ listenWait })}
@@ -136,4 +163,4 @@ export function SettingsSheet({ open, onClose }: { open: boolean; onClose: () =>
       </div>
     </>
   );
-}
+});
