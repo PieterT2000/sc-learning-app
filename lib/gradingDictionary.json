@@ -3,6 +3,7 @@
   "howGradingUsesThis": [
     "Gold (word perfect): every word of the answer, in order. Only sameSpelling, sameSpacing, hesitations and a one-letter slip in a hardToHear word are forgiven.",
     "oldForms and modernNames are forgiven for Silver and Bronze, never for Gold.",
+    "misheard lists what speech-to-text writes for a word it struggles with (first entry is the right word). Only applied to a question whose answer has that word, and never to a variant the answer itself uses.",
     "Silver (almost there): the first entry of every \"words\" list, exactly, in the order listed.",
     "Bronze (getting there): every idea present in any order; any entry in a \"words\" list will do, plus bronzeSynonyms and simple word endings.",
     "No grade: any idea missing, or a \"not\" / \"never\" added that the answer does not have."
@@ -25,6 +26,9 @@
     ["endeavours", "endeavors"],
     ["saviour", "savior"],
     ["practise", "practice"],
+    ["baptize", "baptise"],
+    ["baptized", "baptised"],
+    ["baptizing", "baptising"],
     ["worshipping", "worshiping"],
     ["judgment", "judgement"],
     ["acknowledgment", "acknowledgement"],
@@ -85,7 +89,11 @@
   "modernNames": [
     ["holy ghost", "holy spirit"]
   ],
-  "hardToHear": ["Scriptures", "Godhead", "foreordained", "whatsoever", "executeth", "providence", "dominion", "preserving", "governing", "covenant", "forbidding", "posterity", "transgression", "conformity", "righteousness", "corruption", "communion", "everlasting", "salvation", "Redeemer", "continueth", "conceived", "exaltation", "consisteth", "humiliation", "intercession", "subduing", "restraining", "partakers", "effectual", "applieth", "enlightening", "justification", "adoption", "sanctification", "imputed", "pardoneth", "accepteth", "perseverance", "conscience", "acquitted", "requireth", "summarily", "comprehended", "bondage", "forbiddeth", "iniquity", "ordinances", "sovereignty", "propriety", "profaning", "guiltless", "hallowed", "recreations", "employments", "idleness", "superiors", "inferiors", "prosperity", "endeavours", "tendeth", "thereunto", "adultery", "chastity", "unchaste", "procuring", "furthering", "prejudicial", "injurious", "discontentment", "inordinate", "affections", "heinous", "aggravations", "deserveth", "communicateth", "Sacraments", "instituted", "sensible", "ingrafting", "engagement", "corporal", "carnal", "nourishment", "discern", "unworthily", "acknowledgment", "petition", "hastened", "competent", "temptation", "ascribing", "testimony"],
+  "misheard": [
+    ["whereinto", "where into", "wherein to", "wearing to", "we're into", "we're on to", "wear onto", "were into"],
+    ["fall", "fool", "full"]
+  ],
+  "hardToHear": ["whereinto", "baptized", "Scriptures", "Godhead", "foreordained", "whatsoever", "executeth", "providence", "dominion", "preserving", "governing", "covenant", "forbidding", "posterity", "transgression", "conformity", "righteousness", "corruption", "communion", "everlasting", "salvation", "Redeemer", "continueth", "conceived", "exaltation", "consisteth", "humiliation", "intercession", "subduing", "restraining", "partakers", "effectual", "applieth", "enlightening", "justification", "adoption", "sanctification", "imputed", "pardoneth", "accepteth", "perseverance", "conscience", "acquitted", "requireth", "summarily", "comprehended", "bondage", "forbiddeth", "iniquity", "ordinances", "sovereignty", "propriety", "profaning", "guiltless", "hallowed", "recreations", "employments", "idleness", "superiors", "inferiors", "prosperity", "endeavours", "tendeth", "thereunto", "adultery", "chastity", "unchaste", "procuring", "furthering", "prejudicial", "injurious", "discontentment", "inordinate", "affections", "heinous", "aggravations", "deserveth", "communicateth", "Sacraments", "instituted", "sensible", "ingrafting", "engagement", "corporal", "carnal", "nourishment", "discern", "unworthily", "acknowledgment", "petition", "hastened", "competent", "temptation", "ascribing", "testimony"],
   "bronzeSynonyms": [
     ["man", "mankind", "humanity", "humankind", "people"],
     ["redeemer", "saviour"],

@@ -115,6 +115,26 @@ function toWords(text: string, keyOf: (raw: string) => string = wordKey): Word[]
     .filter((w) => w.key);
 }
 
+const phrasePattern = (phrase: string, flags: string) =>
+  new RegExp(`\\b${phrase.replace(/'/g, "['’]?").replace(/\s+/g, '[\\s,-]+')}\\b`, flags);
+
+/**
+ * Puts right what speech-to-text writes for a word it struggles with ("fool"
+ * for "fall"). Only for a word this answer has, and never a variant the answer
+ * itself uses, so a real "full" is left alone.
+ */
+function fixMisheard(spoken: string, answer: string): string {
+  const inAnswer = (phrase: string) => phrasePattern(phrase, 'i').test(answer);
+  let out = spoken ?? '';
+  for (const [right, ...heard] of dictionary.misheard) {
+    if (!inAnswer(right)) continue;
+    for (const phrase of heard) {
+      if (!inAnswer(phrase)) out = out.replace(phrasePattern(phrase, 'gi'), right);
+    }
+  }
+  return out;
+}
+
 /** Whether a and b differ by no more than one letter added, dropped or changed. */
 function oneLetterApart(a: string, b: string): boolean {
   if (Math.abs(a.length - b.length) > 1) return false;
@@ -196,8 +216,11 @@ export function hardWordsFor(questionId: number): string[] {
   const names = dictionary.modernNames
     .map(([main]) => main)
     .filter((name) => entry.answer.toLowerCase().includes(name));
+  const misheard = dictionary.misheard.map(([right]) => right);
   return [
-    ...new Set([...dictionary.hardToHear, ...old].filter((w) => inAnswer.has(exactKey(w)))),
+    ...new Set(
+      [...dictionary.hardToHear, ...old, ...misheard].filter((w) => inAnswer.has(exactKey(w)))
+    ),
     ...names,
   ];
 }
@@ -216,9 +239,10 @@ function listOrCount(verb: string, words: string[]): string {
 
 const trimEdges = (raw: string) => raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
 
-export function gradeAnswer(question: { id: number }, spoken: string): Grade {
+export function gradeAnswer(question: { id: number }, heard: string): Grade {
   const entry = ENTRIES.get(question.id);
   if (!entry) throw new Error(`No grading entry for question ${question.id}`);
+  const spoken = fixMisheard(heard, entry.answer);
   const ideas: Idea[] = entry.ideas;
 
   const answer = toWords(entry.answer);

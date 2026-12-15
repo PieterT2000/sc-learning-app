@@ -37,6 +37,18 @@ is('Q6 digits for numbers', 6, 'There are 3 persons in the Godhead, the Father, 
 is('American spelling and joined words', 63, 'The fifth commandment is, Honour thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee', 'gold');
 is('"um" and a stutter are ignored', 1, "Um, man's chief end is is to glorify God, and to, er, enjoy him for ever", 'gold');
 is('a one-letter slip in a hard word is forgiven', 33, "Justification is an act of God's free grace, wherein he pardoneth all our sins, and accepteth us as righteous in his sight, only for the righteousness of Christ inputed to us, and received by faith alone", 'gold');
+{
+  const q18 = (said: string) => `The sinfulness of that estate ${said} man fell, consists in the guilt of Adam's first sin, the want of original righteousness, and the corruption of his whole nature, which is commonly called original sin; together with all actual transgressions which proceed from it`;
+  for (const heard of ['wearing to', 'where into', 'wherein to', "we're into", "we’re on to", 'wear onto', 'were into', 'Where-into']) {
+    is(`Q18 "whereinto" heard as "${heard}" is still Gold`, 18, q18(heard), 'gold');
+  }
+  is('Q18 a different word there is not forgiven', 18, q18('wherein'), 'silver');
+}
+is('Q17 "fall" heard as "fool"', 17, 'The fool brought mankind into an estate of sin and misery', 'gold');
+is('Q17 "fall" heard as "full"', 17, 'The full brought mankind into an estate of sin and misery', 'gold');
+is('Q19 "fall" heard as "full"', 19, 'All mankind, by their full, lost communion with God, are under his wrath and curse, and so made liable to all miseries in this life, to death itself, and to the pains of hell for ever', 'gold');
+is('Q95 "baptised" is the same word as "baptized"', 95, 'Baptism is not to be administered to any that are out of the visible Church, till they profess their faith in Christ, and obedience to him; but the infants of such as are members of the visible Church are to be baptised', 'gold');
+check('words speech-to-text mishears are hinted to it', hardWordsFor(18).includes('whereinto') && hardWordsFor(17).includes('fall') && hardWordsFor(95).includes('baptized'), [hardWordsFor(18), hardWordsFor(17), hardWordsFor(95)]);
 check(
   'every catechism answer, recited exactly, is Gold',
   seed.every((q) => grade(q.id, q.answer).level === 'gold'),
