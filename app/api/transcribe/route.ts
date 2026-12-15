@@ -12,7 +12,7 @@ const ARCHAIC_PROMPT =
   'Westminster Shorter Catechism. Archaic English: thou shalt, doth, maketh, ' +
   'continueth, applieth, effectual calling, sanctification, justification, ' +
   'imputed, pardoneth, accepteth, requireth, communicateth, teacheth, thine, ' +
-  'therein, thereof, whereby, wherein, unto.';
+  'therein, thereof, whereby, wherein, unto. An estate, that estate, the estate.';
 
 export async function POST(req: NextRequest) {
   const apiKey = process.env.GROQ_API_KEY;
