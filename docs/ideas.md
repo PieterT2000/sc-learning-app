@@ -2,6 +2,10 @@
 
 Possible features that aren't in the [roadmap](roadmap.md) yet.
 
+## Gold mode
+
+Choose one or more questions, and the app keeps asking them until each one is answered at Gold. A question drops out once it gets Gold; the session ends when all of them have.
+
 ## Speed achievement
 
 An achievement for reciting a whole answer correctly in under 3 seconds.
