@@ -2,6 +2,7 @@
  * Puts the differences between the answer and what was said into sentences that
  * make sense heard rather than seen. The neighbouring words come too: "You said
  * “covenant of life” instead of “covenant of grace”", not "life" for "grace".
+ * A quote never reaches past the answer's punctuation, which separates ideas.
  */
 import { SKIPPED_IN_BRONZE } from './scoringConfig';
 
@@ -28,25 +29,55 @@ const carries = (d: Diff) => !SKIPPED_IN_BRONZE.has(key(d.word));
 const join = (words: Diff[]) =>
   words.map((d) => d.word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '')).join(' ');
 const beginning = (words: Diff[]) => join(words.slice(0, 3));
+/** Whether the answer has a comma, full stop or the like after this word. */
+const endsClause = (d: Diff) => d.op !== 1 && /[,;:.!?]["'”’)]*$/.test(d.word);
 
 export function findCorrections(diffs: Diff[]): Correction[] {
-  // Differences only a word apart are told together, so phrases don't overlap.
+  // Differences only a word apart are told together, so phrases don't overlap,
+  // unless there is punctuation between them.
   const runs: Array<[number, number]> = [];
   diffs.forEach((d, i) => {
     if (d.op === 0) return;
     const last = runs[runs.length - 1];
-    if (last && i - last[1] <= 2) last[1] = i;
+    const joins =
+      last &&
+      // Side by side they are one change ("life," for "grace,").
+      (i - last[1] === 1 || (i - last[1] === 2 && !diffs.slice(last[1], i).some(endsClause)));
+    if (joins) last[1] = i;
     else runs.push([i, i]);
   });
 
-  /** Matching words next to a run, out to the first one that says something. */
-  const context = (from: number, step: 1 | -1) => {
+  /** Matching words before a run, back to the first one that says something. */
+  const wordsBefore = (start: number) => {
     const words: Diff[] = [];
-    for (let i = from; diffs[i]?.op === 0 && words.length < MAX_CONTEXT; i += step) {
-      words.push(diffs[i]);
-      if (carries(diffs[i])) break;
+    for (let i = start - 1; diffs[i]?.op === 0 && !endsClause(diffs[i]); i--) {
+      words.unshift(diffs[i]);
+      if (carries(diffs[i]) || words.length === MAX_CONTEXT) break;
     }
-    return step < 0 ? words.reverse() : words;
+    return words;
+  };
+
+  /**
+   * Matching words after a run. When the run opens its clause, the rest of the
+   * clause if it is short enough to quote; otherwise out to the first word that
+   * says something.
+   */
+  const wordsAfter = (start: number, end: number) => {
+    const inside = diffs.slice(start, end + 1).filter((d) => d.op !== 1);
+    if (inside.length && endsClause(inside[inside.length - 1])) return [];
+
+    const rest: Diff[] = [];
+    let i = end + 1;
+    for (; diffs[i]?.op === 0; i++) {
+      rest.push(diffs[i]);
+      if (endsClause(diffs[i])) break;
+    }
+    const opensClause = start === 0 || endsClause(diffs[start - 1]);
+    const wholeClause = i >= diffs.length || endsClause(diffs[i]);
+    if (opensClause && wholeClause && inside.length + rest.length <= MAX_PHRASE) return rest;
+
+    const first = rest.findIndex(carries);
+    return rest.slice(0, Math.min(first === -1 ? rest.length : first + 1, MAX_CONTEXT));
   };
 
   return runs.map(([start, end]) => {
@@ -56,11 +87,14 @@ export function findCorrections(diffs: Diff[]): Correction[] {
     const onlyRemoved = removed.length === inside.length;
     const onlyAdded = added.length === inside.length;
 
-    const before = context(start - 1, -1);
+    const before = wordsBefore(start);
     // What follows is needed too when the words before don't pin the place down.
     const needsAfter =
       onlyRemoved || onlyAdded || before.length === 0 || ![...removed, ...added].some(carries);
-    const after = needsAfter ? context(end + 1, 1) : [];
+    const after = needsAfter ? wordsAfter(start, end) : [];
+    // With a whole clause added or left out there is nothing beside it to quote.
+    const alone = before.length === 0 && after.length === 0;
+    const follows = before.length ? join(before) : start > 0 ? join([diffs[start - 1]]) : '';
 
     const expected = [...before, ...inside.filter((d) => d.op !== 1), ...after];
     const said = [...before, ...inside.filter((d) => d.op !== -1), ...after];
@@ -70,12 +104,16 @@ export function findCorrections(diffs: Diff[]): Correction[] {
       sentence =
         removed.length > MAX_QUOTED
           ? `You left out the part beginning “${beginning(removed)}”.`
-          : `You left out “${join(removed)}” in “${join(expected)}”.`;
+          : alone
+            ? `You left out “${join(removed)}”.`
+            : `You left out “${join(removed)}” in “${join(expected)}”.`;
     } else if (onlyAdded) {
       sentence =
         added.length > MAX_QUOTED
-          ? `You added some words ${before.length ? `after “${join(before)}”` : 'at the start'}.`
-          : `You added “${join(added)}” in “${join(said)}”.`;
+          ? `You added some words ${follows ? `after “${follows}”` : 'at the start'}.`
+          : alone && follows
+            ? `You added “${join(added)}” after “${follows}”.`
+            : `You added “${join(added)}” in “${join(said)}”.`;
     } else {
       sentence =
         expected.length > MAX_PHRASE || said.length > MAX_PHRASE || said.length === 0
