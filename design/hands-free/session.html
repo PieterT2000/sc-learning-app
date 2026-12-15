@@ -277,18 +277,64 @@
   .radio input:checked + .dot::after { transform: scale(1); }
   .footnote { margin-top: 12px; font-size: 13px; color: var(--mid); text-align: center; }
 
-  /* ---------- end of session placeholder ---------- */
-  .endscreen {
-    position: absolute; left: 0; right: 0; top: 90px; bottom: 0; z-index: 4; background: #fff;
-    display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;
-  }
+  /* ---------- session summary ---------- */
+  .endscreen { position: absolute; left: 0; right: 0; top: 90px; bottom: 0; z-index: 4; background: #fff; display: none; flex-direction: column; }
   .ended .endscreen { display: flex; }
-  .endscreen b { font-size: 20px; }
-  .endscreen span { font-size: 14px; color: var(--mid); }
-  .endscreen button {
-    margin-top: 14px; border: 0; background: var(--ink); color: #fff; border-radius: 999px; padding: 10px 20px;
-    font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
-  }
+  .ended .section { font-size: 19px; font-weight: 600; color: var(--ink); }
+  .ended .count { display: none; }
+  #su .medal { display: inline-block; border-radius: 50%; flex: none; vertical-align: middle; }
+  .su-stage { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .su-center { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 0 22px; touch-action: none; }
+  .su-small .su-center { flex: none; justify-content: flex-start; padding: 4px 22px 8px; border-bottom: 1px solid var(--fill-2); }
+  .su-t4 { display: grid; grid-template-columns: 1fr 1fr; gap: 30px 10px; }
+  .su-ti { display: flex; align-items: center; justify-content: center; gap: 14px; background: none; border: 0; padding: 0; border-radius: 12px; color: inherit; font-family: inherit; cursor: pointer; transition: background .2s, opacity .2s; }
+  .su-ti .medal { width: 72px; height: 72px; }
+  .su-ti b { display: inline-block; font-size: 46px; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+  .su-small .su-t4 { grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .su-small .su-ti { gap: 8px; padding: 7px 0; }
+  .su-small .su-ti .medal { width: 28px; height: 28px; box-shadow: none; }
+  .su-small .su-ti b { font-size: 20px; }
+  .su-ti.sel, .su-st.sel { background: var(--fill); }
+  .su-filtering .su-ti:not(.sel), .su-filtering .su-st.tap:not(.sel) { opacity: .4; }
+  .su-ti.off, .su-st.off { opacity: .2 !important; pointer-events: none; }
+  .su-sum { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 36px; padding: 14px 0; border-top: 1px solid var(--fill-2); border-bottom: 1px solid var(--fill-2); }
+  .su-st { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: 0; color: inherit; font-family: inherit; border-radius: 10px; padding: 4px 0; transition: background .2s, opacity .2s; }
+  button.su-st { cursor: pointer; }
+  .su-st b { display: inline-block; font-size: 24px; font-weight: 600; line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .su-st span { display: inline-block; font-size: 12px; color: var(--mid); }
+  .su-small .su-sum { margin-top: 4px; padding: 2px 0 0; border: 0; }
+  .su-small .su-st { flex-direction: row; gap: 5px; justify-content: center; align-items: baseline; padding: 6px 0; }
+  .su-small .su-st b { font-size: 15px; }
+  .su-hint { text-align: center; font-size: 15px; color: var(--mid); margin-top: 24px; }
+  .su-small .su-hint { display: none; }
+  .su-below { display: none; flex: 1; overflow-y: auto; padding: 4px 22px 20px; scrollbar-width: none; }
+  .su-below::-webkit-scrollbar { display: none; }
+  .su-small .su-below { display: block; animation: su-rise .45s .35s both cubic-bezier(.2,.8,.2,1); }
+  .su-small.su-settled .su-below { animation: none; }
+  @keyframes su-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+  .su-mw { position: relative; display: inline-flex; flex: none; }
+  .su-up { position: absolute; top: -4px; right: -6px; width: 17px; height: 17px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 2px #fff; }
+  .su-card { padding: 16px 0 18px; border-bottom: 1px solid var(--fill-2); }
+  .su-card .h { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 13px; color: var(--mid); }
+  .su-card .ba { margin-left: auto; display: flex; align-items: center; gap: 5px; }
+  .su-q { font-size: 15px; line-height: 1.35; }
+  .su-card .su-q { font-weight: 600; margin-bottom: 10px; }
+  .su-row { border-bottom: 1px solid var(--fill-2); }
+  .su-row > button { width: 100%; display: flex; gap: 12px; align-items: center; background: none; border: 0; text-align: left; padding: 12px 0; cursor: pointer; color: inherit; font-family: inherit; }
+  .su-row .n { width: 30px; flex: none; font-size: 13px; color: var(--mid); }
+  .su-row .su-q { flex: 1; }
+  .su-row .chev { color: var(--soft); font-size: 13px; transition: transform .2s; }
+  .su-row.open .chev { transform: rotate(90deg); }
+  .su-row .det { padding: 0 0 16px 42px; }
+  #su .chips { font-size: 15px; }
+  .su-answer { margin-top: 10px; padding: 10px 12px; border-left: 3px solid var(--line); font-size: 14px; line-height: 1.55; color: #444; }
+  .su-dock .ctl { width: 100px; text-align: center; line-height: 1.25; }
+  .su-dock .ctl.off { opacity: .35; pointer-events: none; }
+  .su-stack { display: flex; }
+  #su .su-stack .medal { width: 15px; height: 15px; margin-left: -5px; box-shadow: 0 0 0 1.5px #fff; }
+  #su .su-stack .medal:first-child { margin-left: 0; }
+  #su .ctl.primary .su-stack .medal { box-shadow: 0 0 0 1.5px var(--ink); }
+  #su .ctl .c > .medal.none { width: 20px; height: 20px; box-shadow: inset 0 0 0 2px var(--soft); }
 
   .measure { position: absolute; visibility: hidden; width: 319px; font-size: 20px; line-height: 1.25; font-weight: 600; }
 </style>
@@ -297,7 +343,7 @@
 
 <header>
   <h1>Hands-Free session · approved screens</h1>
-  <p>The three approved screens working together: listening, editing your answer (when "Edit text before submitting" is on) and the result. Four questions from Creation &amp; providence. Settings changed with the cog apply from the next question.</p>
+  <p>The four approved screens working together: listening, editing your answer (when "Edit text before submitting" is on), the result and the session summary. Four questions from Creation &amp; providence. Settings changed with the cog apply from the next question.</p>
 </header>
 
 <div class="row">
@@ -367,11 +413,7 @@
     </div>
     <div class="pop" id="pop"></div>
 
-    <div class="endscreen">
-      <b>Session summary</b>
-      <span>Not designed yet</span>
-      <button id="restartInPhone">Start again</button>
-    </div>
+    <div class="endscreen" id="su"></div>
 
     <div class="scrim" id="scrim"></div>
     <div class="sheet" id="sheet" role="dialog" aria-label="Settings">
@@ -424,11 +466,18 @@
       <li>The circle turns into the medal and moves to the middle. Feedback None stays there; Limited and Full then move the medal up beside the grade and show the word chips (Full adds the feedback sentence).</li>
       <li>Hands-free on: the ring counts down to the next question; tap the middle to pause. Hands-free off: tap Next.</li>
     </ul>
+    <h3>Session summary (End, or after the last question)</h3>
+    <ul>
+      <li>The four medals with their counts, then answered, time and ↑ improved. Nothing moves until you tap.</li>
+      <li>Tap a medal (or “improved”): the medals and the summary row move to the top, and the answers with that medal appear, each with its chips and the catechism answer.</li>
+      <li>At the top, tap another medal to switch, or the selected one again to see every answer. Swipe down, or scroll up, at the top of the list to go back.</li>
+      <li>Retry ungraded and Retry silver and below start a session of just those questions.</li>
+    </ul>
     <h3>In this mockup only</h3>
     <ul>
       <li>The grade is worked out by counting word differences, so fixing the misheard words improves it. The app's real grading is not part of the redesign.</li>
       <li>Nothing is spoken aloud, so "Read answer back" and the spoken part of Feedback have no effect here.</li>
-      <li>End, or finishing the last question, shows a placeholder for the session summary, which is the next screen to design.</li>
+      <li>“Improved” compares with a made-up mark from before the session (Q9 Bronze, Q10 Silver, Q11 and Q12 none). Done starts the session again; in the app it goes back to Home.</li>
     </ul>
   </div>
 </div>
@@ -436,28 +485,30 @@
 <script>
   // ---------- content ----------
   // In "heard", {word|suggestion|suggestion} marks a likely mishearing and what it was probably meant to be.
-  const QUESTIONS = [
+  // prev: the overall mark before this session (stand-in; the app reads it from saved progress).
+  const ALL = [
     {
-      id: 9, q: 'What is the work of creation?',
+      id: 9, prev: 'bronze', q: 'What is the work of creation?',
       a: "The work of creation is, God's making all things of nothing, by the word of his power, in the space of six days, and all very good.",
       heard: "The work of creation is God's making all things of nothing by the word of his power in the space of {sick|six} days and all very good",
     },
     {
-      id: 10, q: 'How did God create man?',
+      id: 10, prev: 'silver', q: 'How did God create man?',
       a: 'God created man male and female, after his own image, in knowledge, righteousness, and holiness, with dominion over the creatures.',
       heard: 'God created man male and female after his own image in knowledge righteousness and {wholeness|holiness} with dominion over the creatures',
     },
     {
-      id: 11, q: "What are God's works of providence?",
+      id: 11, prev: 'none', q: "What are God's works of providence?",
       a: "God's works of providence are, his most holy, wise, and powerful preserving and governing all his creatures, and all their actions.",
       heard: "God's works of {prudence|providence} are his most holy wise and powerful {persevering|preserving} and ruling all his creatures and all {there|their|they're} actions",
     },
     {
-      id: 12, q: 'What special act of providence did God exercise toward man in the estate wherein he was created?',
+      id: 12, prev: 'none', q: 'What special act of providence did God exercise toward man in the estate wherein he was created?',
       a: 'When God had created man, he entered into a covenant of life with him, upon condition of perfect obedience; forbidding him to eat of the tree of the knowledge of good and evil, upon the pain of death.',
       heard: 'When God had created man he entered into a covenant of life with him upon condition of perfect obedience forbidding him to {eight|eat} of the tree of the knowledge of good and evil',
     },
   ];
+  let QUESTIONS = ALL;
   const LABEL = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: 'No grade' };
   const BLURB = { gold: 'Word perfect', silver: 'Almost there', bronze: 'Getting there', none: 'A key idea is missing' };
 
@@ -507,7 +558,7 @@
 
   // ---------- state ----------
   let qi = 0;
-  let grades = [];
+  let grades = [], outs = [], startedAt = Date.now();
   let applied = {};
   let phase = 'listening';     // listening | editing | result | ended
   let muted = false, paused = false, counting = false, sheetOpen = false;
@@ -595,7 +646,7 @@
     clearTimers(); kbDown();
     const Q = QUESTIONS[qi];
     const r = grade(Q.a, said);
-    grades[qi] = r.level;
+    grades[qi] = r.level; outs[qi] = r.ops;
     phase = 'result'; paused = false; counting = false;
     setP(0);
     medal.className = 'face medal ' + r.level;
@@ -637,10 +688,13 @@
     phase = 'ended'; counting = false;
     setClasses('ended');
     drawSegs();
+    openSummary();
   }
 
-  function restart() {
-    grades = [];
+  // ids: retry just these questions; otherwise the whole set.
+  function restart(ids) {
+    QUESTIONS = Array.isArray(ids) ? ALL.filter(q => ids.includes(q.id)) : ALL;
+    grades = []; outs = []; startedAt = Date.now();
     startQuestion(0);
   }
 
@@ -684,7 +738,94 @@
   $('skipBtn').addEventListener('click', () => { if (phase === 'listening' || phase === 'editing') { kbDown(); nextQuestion(); } });
   $('endBtn').addEventListener('click', endSession);
   $('restart').addEventListener('click', restart);
-  $('restartInPhone').addEventListener('click', restart);
+
+  // ---------- session summary ----------
+  const RANK = { none: 0, bronze: 1, silver: 2, gold: 3 };
+  const LEVELS = ['gold', 'silver', 'bronze', 'none'];
+  const su = $('su');
+  let sv = { small: false, filter: null, open: new Set(), time: '0:00' };
+  const answered = () => QUESTIONS.map((Q, i) => ({ Q, g: grades[i], ops: outs[i] })).filter(x => x.g);
+  const weakest = () => answered().sort((x, y) => RANK[x.g] - RANK[y.g]);
+  const improved = () => answered().filter(x => RANK[x.g] > RANK[x.Q.prev]);
+  const isUp = x => RANK[x.g] > RANK[x.Q.prev];
+  const md = (lvl, size, up) => `<span class="su-mw"><span class="medal ${lvl}" style="width:${size}px;height:${size}px"></span>${up ? '<span class="su-up">↑</span>' : ''}</span>`;
+  const suDetail = x => `<div class="chips">${x.ops.map(([k, w]) => `<span class="${k}">${esc(k === 'miss' ? '[' + w + ']' : w)}</span>`).join('')}</div><div class="su-answer">${esc(x.Q.a)}</div>`;
+  const nOf = l => answered().filter(x => x.g === l).length;
+
+  function suCenter() {
+    const up = improved().length;
+    return `<div class="su-t4">${LEVELS.map(l => `<button class="su-ti ${sv.filter === l ? 'sel' : ''} ${nOf(l) ? '' : 'off'}" data-filter="${l}"><span class="medal ${l}"></span><b>${nOf(l)}</b></button>`).join('')}</div>
+      <div class="su-sum"><div class="su-st"><b>${answered().length}</b><span>answered</span></div><div class="su-st"><b>${sv.time}</b><span>time</span></div><button class="su-st tap ${sv.filter === 'up' ? 'sel' : ''} ${up ? '' : 'off'}" data-filter="up"><b>↑ ${up}</b><span>improved</span></button></div>
+      <div class="su-hint">Tap a medal to see your answers</div>`;
+  }
+  function suBelow() {
+    if (!sv.filter) return weakest().map(x => {
+      const open = sv.open.has(x.Q.id);
+      return `<div class="su-row ${open ? 'open' : ''}"><button data-toggle="${x.Q.id}">${md(x.g, 22, isUp(x))}<span class="n">Q${x.Q.id}</span><span class="su-q">${esc(x.Q.q)}</span><span class="chev">›</span></button>${open ? `<div class="det">${suDetail(x)}</div>` : ''}</div>`;
+    }).join('');
+    const list = sv.filter === 'up' ? improved() : answered().filter(x => x.g === sv.filter);
+    return list.map(x => `<div class="su-card"><div class="h">${md(x.g, 22, isUp(x))}Question ${x.Q.id}${sv.filter === 'up' ? `<span class="ba">${md(x.Q.prev, 16)}→${md(x.g, 20)}</span>` : ''}</div><div class="su-q">${esc(x.Q.q)}</div>${suDetail(x)}</div>`).join('');
+  }
+  function suParts() {
+    const b = su.querySelector('.su-below'), y = b.scrollTop;
+    su.querySelector('.su-center').innerHTML = suCenter();
+    su.querySelector('.su-center').classList.toggle('su-filtering', !!sv.filter);
+    b.innerHTML = suBelow();
+    b.scrollTop = y;
+  }
+  // Medals and the summary row glide between the big view and the row at the top.
+  function suMove(toSmall) {
+    if (sv.small === toSmall) return;
+    const els = [...su.querySelectorAll('.su-ti .medal, .su-ti b, .su-st b, .su-st span')];
+    const first = els.map(e => e.getBoundingClientRect());
+    sv.small = toSmall;
+    su.classList.toggle('su-small', toSmall);
+    su.classList.remove('su-settled');
+    els.forEach((e, i) => {
+      const l = e.getBoundingClientRect(), k = first[i].height / l.height;
+      e.style.transformOrigin = '0 0'; e.style.transition = 'none';
+      e.style.transform = `translate(${first[i].left - l.left}px, ${first[i].top - l.top}px) scale(${k})`;
+    });
+    su.offsetWidth;
+    els.forEach(e => { e.style.transition = 'transform .6s cubic-bezier(.45,0,.2,1)'; e.style.transform = ''; });
+    if (toSmall) setTimeout(() => sv.small && su.classList.add('su-settled'), 900);
+  }
+  function openSummary() {
+    const secs = Math.round((Date.now() - startedAt) / 1000);
+    sv = { small: false, filter: null, open: new Set(), time: `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}` };
+    const ung = answered().filter(x => x.g === 'none').length, low = answered().filter(x => x.g !== 'gold').length;
+    const stack = `<span class="su-stack">${['silver', 'bronze', 'none'].map(l => `<span class="medal ${l}"></span>`).join('')}</span>`;
+    su.className = 'endscreen';
+    su.innerHTML = `<div class="su-stage"><div class="su-center">${suCenter()}</div><div class="su-below"></div></div>
+      <div class="dock su-dock">
+        <button class="ctl ${ung ? '' : 'off'}" data-act="ung"><span class="c"><span class="medal none"></span></span>Retry ungraded</button>
+        <button class="ctl primary" data-act="done"><span class="c">✓</span>Done</button>
+        <button class="ctl ${low ? '' : 'off'}" data-act="low"><span class="c">${stack}</span>Retry silver and below</button>
+      </div>`;
+    const back = () => { const b = su.querySelector('.su-below'); if (sv.small && b.scrollTop === 0) { sv.filter = null; suParts(); suMove(false); } };
+    su.querySelectorAll('.su-center, .su-below').forEach(el => {
+      el.addEventListener('wheel', e => { if (e.deltaY < -8) back(); });
+      el.addEventListener('pointerdown', e => { const y0 = e.clientY; const up = ev => { window.removeEventListener('pointerup', up); if (ev.clientY - y0 > 60) back(); }; window.addEventListener('pointerup', up); });
+    });
+  }
+  su.addEventListener('click', e => {
+    const t = e.target.closest('[data-filter],[data-toggle],[data-act]');
+    if (!t) return;
+    if (t.dataset.act) {
+      const a = t.dataset.act;
+      if (a === 'done') return restart();   // stand-in: the app goes back to Home
+      return restart(answered().filter(x => a === 'ung' ? x.g === 'none' : x.g !== 'gold').map(x => x.Q.id));
+    }
+    if (t.dataset.filter) {
+      sv.filter = sv.small && sv.filter === t.dataset.filter ? null : t.dataset.filter;
+      suParts();
+      su.querySelector('.su-below').scrollTop = 0;
+      return suMove(true);
+    }
+    const id = +t.dataset.toggle;
+    sv.open.has(id) ? sv.open.delete(id) : sv.open.add(id);
+    suParts();
+  });
 
   // ---------- editing ----------
   function submitEdit() { showResult(editbox.innerText.replace(/\s+/g, ' ').trim()); }
