@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · the rose window, round 2</title>
+<style>
+  :root {
+    --ink: #1f1f1f; --mid: #6b6b6b; --soft: #a3a3a3; --line: #d9d9d9; --fill: #f1f1f1; --fill-2: #e4e4e4;
+    --gold: #e0ac10; --silver: #a9bfd3; --bronze: #a45d2b; --nograde: #55524d; --bad: #c0392b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #e9e9e7; color: var(--ink); padding: 32px 24px 64px; }
+  header { max-width: 1100px; margin: 0 auto 18px; }
+  header h1 { font-size: 20px; font-weight: 600; }
+  header p { font-size: 14px; color: var(--mid); margin-top: 6px; line-height: 1.5; }
+
+  /* ---------- board controls ---------- */
+  .controls { position: sticky; top: 0; z-index: 50; background: #e9e9e7ee; backdrop-filter: blur(6px); padding: 12px 0 14px; margin-bottom: 18px; border-bottom: 1px solid #d4d4d0; }
+  .controls .in { max-width: 1100px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: flex-end; }
+  .ctlgrp b { display: block; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--mid); margin-bottom: 6px; }
+  .seg { display: inline-flex; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 3px; }
+  .seg button { border: 0; background: none; font: inherit; font-size: 15px; padding: 9px 14px; border-radius: 9px; cursor: pointer; color: var(--mid); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .autoline { font-size: 13px; color: var(--mid); }
+  .autoline button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 5px 10px; cursor: pointer; margin-left: 6px; }
+
+  .row { display: flex; gap: 36px 30px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
+  .cell { width: 375px; }
+  .cell h2 { font-size: 15px; font-weight: 600; margin-bottom: 4px; }
+  .cell p.why { font-size: 13px; color: #555; line-height: 1.5; margin-bottom: 12px; min-height: 58px; }
+  .notes { max-width: 1100px; margin: 40px auto 0; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; font-size: 13px; color: #444; line-height: 1.55; }
+  .notes h3 { font-size: 13px; color: var(--ink); margin-bottom: 6px; }
+  .notes ul { padding-left: 18px; } .notes li { margin-bottom: 5px; }
+  .section-title { max-width: 1100px; margin: 48px auto 16px; font-size: 18px; font-weight: 600; }
+
+  /* ---------- phone ---------- */
+  .phone { width: 375px; height: 760px; border-radius: 42px; background: #fff; border: 1px solid #cfcfcb; box-shadow: 0 18px 50px rgba(0,0,0,.12); position: relative; overflow: hidden; }
+  .scr { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 18px 0 0; }
+  .topbar { width: 100%; height: 40px; display: flex; justify-content: space-between; align-items: center; padding: 0 18px; flex: none; }
+  .iconbtn { width: 38px; height: 38px; border-radius: 50%; border: 0; background: none; color: inherit; cursor: pointer; display: flex; align-items: center; justify-content: center; opacity: .75; }
+  .iconbtn svg { width: 21px; height: 21px; }
+  .brand { font-size: 38px; font-weight: 500; letter-spacing: .5px; margin: 0 0 18px; }
+
+
+  /* window */
+  .winwrap { position: relative; flex: none; }
+  .win { position: relative; border-radius: 50%; overflow: hidden; cursor: pointer; }
+  .win svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .win .glass { transition: filter .6s; }
+  .win path { stroke: var(--lead, #2f2f2f); stroke-width: .55; transition: fill-opacity .4s; }
+  .win path.pet { stroke-width: .9; }
+  .win .ring { fill: none; stroke: var(--frame, #f4f4f2); stroke-width: 4; }
+  .win .rim { fill: none; stroke: var(--frame, #f4f4f2); stroke-width: 4; }
+  .win .edge { fill: none; stroke: var(--lead, #2f2f2f); stroke-width: .7; }
+  .win .hub { stroke: var(--lead, #2f2f2f); stroke-width: .8; }
+  .win .emblem { font-size: 20px; filter: grayscale(1) brightness(.5) contrast(1.6); opacity: .8; pointer-events: none; }
+  .win.t-dusk .glass { filter: brightness(.82) saturate(1.05); }
+  .win.t-night .glass { filter: brightness(.5); }
+  .win.w-grey .glass, .win.w-rain .glass { filter: brightness(.9) saturate(.85); }
+  .win.t-night.w-grey .glass, .win.t-night.w-rain .glass { filter: brightness(.42); }
+  .winpage { background: #fff; opacity: 0; pointer-events: none; transition: opacity .35s ease-out; z-index: 4; align-items: stretch; }
+  .in-window .winpage { opacity: 1; pointer-events: auto; }
+  .winpage .head { display: flex; align-items: center; gap: 6px; padding: 0 12px; height: 40px; }
+  .winpage .head h1 { font-size: 20px; font-weight: 600; }
+  .winpage .ph { flex: 1; display: flex; align-items: center; justify-content: center; color: var(--soft); font-size: 15px; }
+
+  /* sky */
+  .sky { position: absolute; inset: 0; overflow: hidden; transition: background .8s; }
+  .sky > * { position: absolute; }
+  .sun { width: 80%; height: 80%; border-radius: 50%; opacity: 0; transition: opacity .6s; }
+  .w-sun .sun, .w-cloud .sun { opacity: 1; }
+  .w-cloud .sun { opacity: .55; }
+  .t-day .sun { top: -22%; right: -18%; background: radial-gradient(circle, #fffbe8 0 9%, rgba(255,246,210,.55) 20%, rgba(255,240,200,0) 60%); }
+  .t-dawn .sun { bottom: -30%; left: -16%; background: radial-gradient(circle, #fff1d8 0 9%, rgba(255,205,160,.6) 22%, rgba(255,190,140,0) 62%); }
+  .t-dusk .sun { bottom: -32%; right: -18%; background: radial-gradient(circle, #ffe2b8 0 8%, rgba(255,150,90,.55) 22%, rgba(255,130,80,0) 62%); }
+  .t-night .sun { width: 26%; height: 26%; top: 10%; right: 14%; background: radial-gradient(circle, #f4f4ff 0 34%, rgba(220,225,255,.25) 46%, rgba(0,0,0,0) 70%); }
+  .stars { inset: 0; opacity: 0; transition: opacity .6s;
+    background-image: radial-gradient(1.2px 1.2px at 12% 22%, #fff 99%, transparent), radial-gradient(1px 1px at 30% 64%, #fff 99%, transparent), radial-gradient(1.3px 1.3px at 47% 18%, #fff 99%, transparent), radial-gradient(1px 1px at 62% 48%, #fff 99%, transparent), radial-gradient(1.2px 1.2px at 80% 72%, #fff 99%, transparent), radial-gradient(1px 1px at 22% 84%, #fff 99%, transparent), radial-gradient(1px 1px at 70% 30%, #fff 99%, transparent), radial-gradient(1.1px 1.1px at 88% 12%, #fff 99%, transparent), radial-gradient(1px 1px at 40% 40%, #fff 99%, transparent), radial-gradient(1px 1px at 8% 50%, #fff 99%, transparent); }
+  .t-night.w-sun .stars { opacity: .9; } .t-night.w-cloud .stars { opacity: .45; }
+  .cloud { border-radius: 50%; background: rgba(255,255,255,.9); filter: blur(7px); opacity: 0; transition: opacity .6s, background .6s; animation: drift 70s linear infinite; }
+  .cloud:nth-of-type(1) { width: 55%; height: 18%; top: 18%; left: -10%; animation-duration: 80s; }
+  .cloud:nth-of-type(2) { width: 42%; height: 15%; top: 44%; left: 40%; animation-duration: 95s; animation-delay: -30s; }
+  .cloud:nth-of-type(3) { width: 60%; height: 20%; top: 66%; left: -20%; animation-duration: 70s; animation-delay: -50s; }
+  .cloud:nth-of-type(4) { width: 36%; height: 13%; top: 8%; left: 55%; animation-duration: 110s; animation-delay: -10s; }
+  @keyframes drift { from { transform: translateX(-30%); } to { transform: translateX(90%); } }
+  .w-sun .cloud:nth-of-type(2) { opacity: .55; }
+  .w-cloud .cloud { opacity: 1; }
+  .w-grey .cloud { opacity: .5; background: rgba(240,240,242,.9); }
+  .w-rain .cloud { opacity: .7; background: rgba(95,100,110,.75); }
+  .t-dusk .cloud { background: rgba(240,190,170,.75); }
+  .t-night .cloud { background: rgba(70,80,105,.7); }
+  .rain { inset: -20%; opacity: 0; transition: opacity .6s; background: repeating-linear-gradient(103deg, transparent 0 11px, rgba(255,255,255,.38) 11px 12px); background-size: 120px 120px; animation: fall .45s linear infinite; }
+  .w-rain .rain { opacity: 1; }
+  @keyframes fall { from { background-position: 0 0; } to { background-position: -26px 120px; } }
+
+  /* links */
+  .links { display: flex; flex-direction: column; align-items: center; gap: 22px; margin-top: 46px; }
+  .links a { font-size: 18px; color: var(--mid); cursor: pointer; text-decoration: none; }
+  /* the practise button */
+  .cta { margin-top: auto; width: 100%; padding: 0 22px 30px; }
+  .go { width: 100%; font: inherit; font-size: 18px; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 10px; color: inherit; }
+  .b-outline { background: none; border: 1.5px solid currentColor; border-radius: 999px; height: 56px; font-weight: 500; }
+
+
+  /* ---------- settings page ---------- */
+  .settings { background: #fff; transform: translateX(100%); transition: transform .3s cubic-bezier(.2,.8,.2,1); align-items: stretch; padding-top: 18px; z-index: 5; color: var(--ink); }
+  .in-settings .settings { transform: none; }
+  .settings .head { display: flex; align-items: center; gap: 6px; padding: 0 12px; height: 40px; }
+  .settings .head h1 { font-size: 20px; font-weight: 600; }
+  .slist { overflow-y: auto; padding: 4px 22px 30px; flex: 1; }
+  .sgroup { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--mid); margin: 22px 0 4px; }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--fill-2); font-size: 16px; cursor: pointer; }
+  .srow .ic { width: 22px; display: flex; justify-content: center; color: var(--mid); }
+  .srow .ic svg { width: 20px; height: 20px; }
+  .srow .val { margin-left: auto; color: var(--mid); font-size: 14px; }
+  .srow .chev { color: var(--soft); font-size: 18px; }
+  .srow.danger { color: var(--bad); }
+
+  /* ---------- sheet (same as the session's Options sheet) ---------- */
+  .scrim { position: absolute; inset: 0; z-index: 10; background: rgba(255,255,255,.35); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); opacity: 0; pointer-events: none; transition: opacity .18s ease-out; }
+  .sheet { position: absolute; left: 10px; right: 10px; bottom: 10px; z-index: 11; background: #fff; border-radius: 26px; border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0,0,0,.14); padding: 10px 22px 22px; transform: translateY(24px) scale(.98); opacity: 0; pointer-events: none; transition: transform .22s cubic-bezier(.2,.8,.2,1), opacity .16s ease-out; color: var(--ink); }
+  .open .scrim { opacity: 1; pointer-events: auto; }
+  .open .sheet { transform: none; opacity: 1; pointer-events: auto; }
+  .grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line); margin: 0 auto 12px; }
+  .sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
+  .sheet-head h2 { font-size: 18px; font-weight: 600; }
+  .close { width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--mid); font-size: 14px; cursor: pointer; }
+  .group { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--mid); margin: 14px 0 0; }
+  .setting { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--fill-2); font-size: 15px; cursor: pointer; }
+  .setting.last { border-bottom: 0; }
+  .toggle { width: 46px; height: 28px; border-radius: 14px; background: var(--fill-2); position: relative; flex: none; transition: background .18s; }
+  .toggle::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .18s cubic-bezier(.2,.8,.2,1); }
+  .on .toggle { background: var(--ink); }
+  .on .toggle::after { transform: translateX(18px); }
+  .radios { display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--fill-2); }
+  .radios.last { border-bottom: 0; }
+  .radio { display: flex; align-items: center; gap: 7px; font-size: 15px; cursor: pointer; }
+  .radio input { position: absolute; opacity: 0; pointer-events: none; }
+  .radio .dot { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--soft); flex: none; display: flex; align-items: center; justify-content: center; }
+  .radio .dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); transform: scale(0); transition: transform .15s cubic-bezier(.2,.8,.2,1); }
+  .radio input:checked + .dot { border-color: var(--ink); }
+  .radio input:checked + .dot::after { transform: scale(1); }
+  .play { border: 1px solid var(--line); background: #fff; border-radius: 50%; width: 26px; height: 26px; font-size: 10px; cursor: pointer; margin-left: 2px; }
+  .sbtn { width: 100%; margin-top: 12px; height: 50px; border-radius: 14px; border: 1.5px solid var(--ink); background: #fff; font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; }
+  .sbtn.primary { background: var(--ink); color: #fff; }
+  .sbtn.danger { border-color: var(--bad); color: var(--bad); }
+  .sbtn.danger.armed { background: var(--bad); color: #fff; }
+  .muted { font-size: 13px; color: var(--mid); margin-top: 12px; text-align: center; }
+  .preview { margin-top: 12px; padding: 14px; background: var(--fill); border-radius: 14px; line-height: 1.4; transition: font-size .15s; }
+  .mic { display: flex; flex-direction: column; align-items: center; padding: 22px 0 6px; gap: 14px; }
+  .mcirc { width: 120px; height: 120px; border-radius: 50%; border: 2px solid var(--ink); display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .mcirc i { width: 6px; height: 14px; border-radius: 3px; background: var(--ink); animation: bar 0.9s ease-in-out infinite; }
+  .mcirc i:nth-child(2) { animation-delay: -.3s; } .mcirc i:nth-child(3) { animation-delay: -.6s; } .mcirc i:nth-child(4) { animation-delay: -.15s; } .mcirc i:nth-child(5) { animation-delay: -.45s; }
+  .mic.ok .mcirc { border-color: #2d8a5e; } .mic.ok .mcirc i { animation: none; background: #2d8a5e; height: 6px; }
+  @keyframes bar { 0%,100% { height: 10px; } 50% { height: 44px; } }
+  .card { margin-top: 12px; border-radius: 18px; padding: 18px 0 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--line); }
+  .card .brand { font-size: 20px; margin: 0; }
+  .card small { font-size: 12px; color: var(--mid); }
+  .shareto { display: flex; justify-content: space-around; margin-top: 16px; }
+  .shareto button { display: flex; flex-direction: column; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: 12px; color: var(--mid); cursor: pointer; }
+  .shareto span { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--soft); display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--ink); }
+  .about p { font-size: 14px; line-height: 1.55; margin-top: 10px; color: #333; }
+
+  .toast { position: absolute; left: 50%; bottom: 120px; transform: translate(-50%, 10px); background: var(--ink); color: #fff; font-size: 14px; padding: 10px 16px; border-radius: 12px; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; z-index: 20; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Home · the rose window, round 2</h1>
+  <p>Option 1 with your changes: an outline Start button, no share button on Home (it lives in Settings), and petals that only colour in when the whole theme has earned that medal. Tap the window to open its page: it spins towards you and fades into a placeholder. Settings opens the Settings page. The petals are the nine categories. The middle is clear glass until every question has a medal, then becomes a bronze, silver or gold plate with its own emblem (try the All bronze+, All silver+ and All gold buttons). The controls below change the sky and how much of the window is filled.</p>
+</header>
+
+<div class="controls"><div class="in">
+  <div class="ctlgrp"><b>Sky</b><div class="seg" data-g="sky"><button data-v="auto">Auto</button><button data-v="sun">Sun</button><button data-v="cloud">Clouds</button><button data-v="grey">Grey</button><button data-v="rain">Rain</button></div></div>
+  <div class="ctlgrp"><b>Time of day</b><div class="seg" data-g="time"><button data-v="auto">Auto</button><button data-v="dawn">Dawn</button><button data-v="day">Day</button><button data-v="dusk">Dusk</button><button data-v="night">Night</button></div></div>
+  <div class="ctlgrp"><b>Progress</b><div class="seg" data-g="prog"><button data-v="new">New</button><button data-v="some">Some</button><button data-v="lots">Lots</button><button data-v="bronze">All bronze+</button><button data-v="silver">All silver+</button><button data-v="complete">All gold</button></div></div>
+  <div class="autoline" id="autoline"></div>
+</div></div>
+
+<div class="row" id="homes"></div>
+
+<div class="notes">
+  <div>
+    <h3>How the sky works</h3>
+    <ul>
+      <li><b>Time of day</b> comes from the phone's clock: dawn, day, dusk or night. The hours shift with the season, so winter evenings get dark earlier.</li>
+      <li><b>Weather</b> is never real weather. It is picked at random, weighted by the season, and holds for three hours.</li>
+      <li><b>Season</b> comes from the date. The southern hemisphere is spotted without asking for location: if the phone's clock goes forward for summer in January rather than July, the seasons flip. Phones in places without daylight saving are treated as northern.</li>
+      <li>At night the glass darkens, because no light comes through it.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Decided</h3>
+    <ul>
+      <li><b>Start</b> will become a smart button that starts the set recommended for you. What it recommends is decided later.</li>
+      <li><b>Petals</b> colour in only when every question in the theme has reached that medal. The petal shows the lowest medal across the theme.</li>
+      <li><b>Tapping the window</b> opens its own page, designed separately.</li>
+      <li><b>The real window</b> (wooden frame, lead between panes, glass, rain on the glass) gets its own design session before Home is built.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="toast"></div>
+
+<script>
+const THEMES = [['God', 1, 12], ['Fall', 13, 19], ['Salvation', 20, 31], ['Benefits of Salvation', 32, 38], ['Moral Law', 39, 44], ['Ten Commandments', 45, 81], ['Keeping the law', 82, 88], ['Word and Sacraments', 89, 97], ['Prayer', 98, 107]];
+const COL = { g: '#e0ac10', s: '#a9bfd3', b: '#a45d2b', n: '#55524d' };
+const NAME = { g: 'Gold', s: 'Silver', b: 'Bronze', n: 'No grade' };
+const G = { sky: 'grey', time: 'day', prog: 'some' };
+let reroll = 0;
+
+const rng = (seed) => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+function progress(level) {
+  if (level === 'complete') return Array(107).fill('g');
+  if (level === 'bronze' || level === 'silver') { const r = rng(11); return Array.from({ length: 107 }, () => { const x = r(); return level === 'silver' ? (x < .55 ? 'g' : 's') : x < .35 ? 'g' : x < .7 ? 's' : 'b'; }); }
+  const upto = { new: 0, some: 30, lots: 88 }[level], w = level === 'lots' ? [.55, .25, .12] : [.3, .3, .22], r = rng(7);
+  return Array.from({ length: 107 }, (_, i) => { if (i >= upto) return null; const x = r(); return x < w[0] ? 'g' : x < w[0] + w[1] ? 's' : x < w[0] + w[1] + w[2] ? 'b' : 'n'; });
+}
+
+/* ---------- sky ---------- */
+// Southern hemisphere: the clock is further ahead of UTC in January than in July (daylight saving in January).
+const SOUTH = (() => { const y = new Date().getFullYear(); return new Date(y, 0, 1).getTimezoneOffset() < new Date(y, 6, 1).getTimezoneOffset(); })();
+const season = (d) => { const m = (d.getMonth() + (SOUTH ? 6 : 0)) % 12; return m < 2 || m === 11 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn'; };
+const WEIGHTS = { summer: [.6, .22, .1], spring: [.35, .3, .15], autumn: [.25, .3, .2], winter: [.15, .2, .35] };
+const HOURS = { summer: [5, 7, 20, 22], spring: [6, 8, 18, 20], autumn: [6, 8, 17, 19], winter: [7, 9, 16, 18] };
+function autoTime(d) { const [a, b, c, e] = HOURS[season(d)], h = d.getHours() + d.getMinutes() / 60; return h < a || h >= e ? 'night' : h < b ? 'dawn' : h < c ? 'day' : 'dusk'; }
+function autoWeather(d) {
+  const w = WEIGHTS[season(d)], x = rng(d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate() + Math.floor(d.getHours() / 3) * 1e6 + reroll * 7919)();
+  return x < w[0] ? 'sun' : x < w[0] + w[1] ? 'cloud' : x < w[0] + w[1] + w[2] ? 'grey' : 'rain';
+}
+const BG = {
+  dawn: { sun: ['#7fa6d6', '#f5cfae'], cloud: ['#8fa7c4', '#ead2bf'], grey: ['#a7abb3', '#d4ccc4'], rain: ['#8a9099', '#b9b6b2'] },
+  day: { sun: ['#4f9be0', '#c4e3f8'], cloud: ['#6ea6d6', '#d3e5f3'], grey: ['#b4b9bf', '#e1e3e6'], rain: ['#868e97', '#b7bdc3'] },
+  dusk: { sun: ['#33467a', '#f0a06a'], cloud: ['#4a5578', '#d59a7c'], grey: ['#5e6370', '#a19a93'], rain: ['#4a4f59', '#7d7f84'] },
+  night: { sun: ['#0a1430', '#22375f'], cloud: ['#141c33', '#2d3a55'], grey: ['#1d2026', '#363b44'], rain: ['#16191f', '#2c3038'] },
+};
+function skyFor(ph) {
+  const d = new Date();
+  let time = G.time === 'auto' ? autoTime(d) : G.time, weather = G.sky === 'auto' ? autoWeather(d) : G.sky;
+  if (!ph.pref.weather) weather = 'sun';
+  if (!ph.pref.timeofday) time = 'day';
+  return { time, weather };
+}
+const skyHTML = ({ time, weather }) => `<div class="sky" style="background:linear-gradient(${BG[time][weather][0]},${BG[time][weather][1]})"><div class="stars"></div><div class="sun"></div><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><i class="cloud"></i><div class="rain"></div></div>`;
+
+/* ---------- window ---------- */
+const pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
+const sector = (r0, r1, a0, a1) => { const L = a1 - a0 > Math.PI ? 1 : 0; return `M${pt(r1, a0)}A${r1} ${r1} 0 ${L} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 ${L} 0 ${pt(r0, a0)}Z`; };
+const V = { g: 3, s: 2, b: 1, n: 0 };
+function themeTint(prog, a, b) {
+  const qs = prog.slice(a - 1, b);
+  if (qs.some((g) => !g || g === 'n')) return null;
+  return { k: qs.reduce((m, g) => (V[g] < V[m] ? g : m)), op: .8 };
+}
+function svg(prog) {
+  const s = 2 * Math.PI / 107; let out = '';
+  THEMES.forEach(([, a, b], ti) => { const t = themeTint(prog, a, b); out += `<path class="pet" data-t="${ti}" d="${sector(21, 60, (a - 1) * s, b * s)}" fill="${t ? COL[t.k] : '#fff'}" fill-opacity="${t ? t.op.toFixed(2) : .07}"/>`; });
+  prog.forEach((g, i) => { out += `<path class="pn" data-q="${i + 1}" d="${sector(64, 96, i * s, (i + 1) * s)}" fill="${g ? COL[g] : '#fff'}" fill-opacity="${g ? .82 : .07}"/>`; });
+  return `<svg viewBox="-100 -100 200 200"><g class="glass">${out}</g><circle r="62" class="ring"/><circle r="60" class="edge"/><circle r="64" class="edge"/><circle r="97.5" class="rim"/><circle r="95.5" class="edge"/><circle r="99.4" class="edge"/>${hub(prog)}</svg>`;
+}
+// The middle is clear glass until every question has a medal. Then it becomes a plate of the lowest medal across
+// the whole catechism, each with its own emblem (artwork to come from the window's design session).
+const PLATE = { b: ['#c98a5a', '#7a4320', '🐅'], s: ['#e6eef5', '#8ea4b8', '🐉'], g: ['#f7dc7a', '#b8860b', '🦅'] };
+function hub(prog) {
+  const low = prog.some((g) => !g || g === 'n') ? null : prog.reduce((m, g) => (V[g] < V[m] ? g : m));
+  if (!low) return '<circle r="20" class="hub" data-set="all" fill="#fff" fill-opacity=".07"/>';
+  const [hi, lo, em] = PLATE[low];
+  return `<defs><radialGradient id="plate-${low}" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="${hi}"/><stop offset="1" stop-color="${lo}"/></radialGradient></defs><circle r="20" class="hub" data-set="all" fill="url(#plate-${low})"/><circle r="17" fill="none" stroke="${lo}" stroke-width=".8" opacity=".7"/><text class="emblem" text-anchor="middle" dominant-baseline="central" y="1.5">${em}</text>`;
+}
+const windowHTML = (ph, size, sk) => `<div class="winwrap"><div class="win t-${sk.time} w-${sk.weather}" style="width:${size}px;height:${size}px">${skyHTML(sk)}${svg(ph.progress())}</div></div>`;
+
+/* ---------- icons ---------- */
+const I = {
+  share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+  cats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.4 6.4M12 12l-7.8 4.5"/></svg>',
+  book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 6c-2-1.5-5-2-8-1.5v14c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-14c-3-.5-6 0-8 1.5z"/><path d="M12 6v14"/></svg>',
+  cog: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+  dots: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>',
+  voice: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/></svg>',
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>',
+  text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19l5-13 5 13M5 14h6M15 19l3-8 3 8M16 16.5h4"/></svg>',
+  sky: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M7 18h10a4 4 0 0 0 0-8 6 6 0 0 0-11.5 1.5A3.3 3.3 0 0 0 7 18z"/></svg>',
+  save: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>',
+};
+
+/* ---------- phones ---------- */
+
+const DEFAULT_PREF = { fb: 'full', read: false, hf: true, edit: false, wait: '10', voice: '1', speed: 'Normal', text: 'Normal', weather: true, timeofday: true };
+const phones = [];
+
+function makePhone(host, cfg, startInSettings) {
+  const ph = { ...cfg, i: phones.length, pref: { ...DEFAULT_PREF }, reset: false, sheet: null };
+  ph.progress = () => progress(ph.reset ? 'new' : G.prog);
+  const cell = document.createElement('div'); cell.className = 'cell';
+  cell.innerHTML = `<div class="phone v${cfg.v}${startInSettings ? ' in-settings' : ''}"><div class="scr home"></div><div class="scr settings"></div><div class="scr winpage"><div class="head"><button class="iconbtn" data-go="winback" aria-label="Back" style="font-size:26px;opacity:1">‹</button><h1>Your window</h1></div><div class="ph">This page is designed next</div></div><div class="toast"></div><div class="scrim"></div><div class="sheet" role="dialog"></div></div>`;
+  host.appendChild(cell);
+  ph.el = cell.querySelector('.phone'); ph.el.dataset.i = ph.i;
+  phones.push(ph);
+  renderHome(ph); renderSettings(ph);
+}
+
+const button = () => `<div class="cta"><button class="go b-outline" data-go="start">Start</button></div>`;
+const links = () => `<nav class="links"><a data-go="categories">Categories</a><a data-go="catechism">Catechism</a><a data-go="settings">Settings</a></nav>`;
+
+function renderHome(ph) {
+  ph.el.querySelector('.home').innerHTML = `<div style="height:40px"></div><div class="brand">Catechesis</div>${windowHTML(ph, 300, skyFor(ph))}${links()}${button()}`;
+}
+
+const VAL = (ph) => ({
+  learn: '', voice: `Voice ${ph.pref.voice}`, mic: '', text: ph.pref.text,
+  sky: ph.pref.weather && ph.pref.timeofday ? 'Changing' : !ph.pref.weather && !ph.pref.timeofday ? 'Always clear day' : ph.pref.weather ? 'Weather only' : 'Time only',
+  share: '', backup: 'Never', reset: '', about: '',
+});
+const ROWS = [
+  ['Learning', [['learn', 'Learning options', I.dots]]],
+  ['Voice', [['voice', 'Reading voice', I.voice], ['mic', 'Test microphone', I.mic]]],
+  ['Appearance', [['text', 'Text size', I.text], ['sky', 'Sky', I.sky]]],
+  ['Your window', [['share', 'Share your window', I.share], ['backup', 'Back up progress', I.save], ['reset', 'Reset progress', I.reset, 'danger']]],
+  ['', [['about', 'About', I.info]]],
+];
+function renderSettings(ph) {
+  const val = VAL(ph);
+  ph.el.querySelector('.settings').innerHTML = `<div class="head"><button class="iconbtn" data-go="home" aria-label="Back" style="font-size:26px;opacity:1">‹</button><h1>Settings</h1></div><div class="slist">${ROWS.map(([g, rows]) => `${g ? `<div class="sgroup">${g}</div>` : '<div style="height:18px"></div>'}${rows.map(([k, t, ic, cls]) => `<div class="srow ${cls || ''}" data-sheet="${k}"><span class="ic">${ic}</span>${t}<span class="val">${val[k]}</span><span class="chev">›</span></div>`).join('')}`).join('')}</div>`;
+}
+
+/* ---------- sheets ---------- */
+const radios = (ph, key, opts, last) => `<div class="radios${last ? ' last' : ''}" role="radiogroup">${opts.map(([v, l]) => `<label class="radio"><input type="radio" name="${key}-${ph.i}" data-pref="${key}" value="${v}"${ph.pref[key] === v ? ' checked' : ''}><span class="dot"></span>${l}</label>`).join('')}</div>`;
+const toggle = (ph, key, label, last) => `<div class="setting${last ? ' last' : ''}${ph.pref[key] ? ' on' : ''}" data-tog="${key}"><span>${label}</span><span class="toggle"></span></div>`;
+const SHEETS = {
+  learn: ['Learning options', (ph) => `<div class="group">Feedback</div>${radios(ph, 'fb', [['full', 'Full'], ['limited', 'Limited'], ['none', 'None']])}${toggle(ph, 'read', 'Read answer back', 1)}<div class="group">Answering</div>${toggle(ph, 'hf', 'Hands-free')}${toggle(ph, 'edit', 'Edit text before submitting', 1)}<div class="group">Listening time</div>${radios(ph, 'wait', [['1.5', '1.5s'], ['10', '10s'], ['30', '30s'], ['inf', '<span aria-label="Until Done" style="font-size:20px;line-height:1">∞</span>']], 1)}`],
+  voice: ['Reading voice', (ph) => `<div class="group">Voice</div>${radios(ph, 'voice', ['1', '2', '3'].map((v) => [v, `Voice ${v} <button class="play" data-go="sample">▶</button>`]))}<div class="group">Speed</div>${radios(ph, 'speed', [['Slower', 'Slower'], ['Normal', 'Normal'], ['Faster', 'Faster']], 1)}`],
+  mic: ['Test microphone', () => `<div class="mic"><div class="mcirc"><i></i><i></i><i></i><i></i><i></i></div><div class="micmsg">Say a few words</div></div>`],
+  text: ['Text size', (ph) => `${radios(ph, 'text', [['Small', '<span style="font-size:13px">Small</span>'], ['Normal', 'Normal'], ['Large', '<span style="font-size:19px">Large</span>']], 1)}<div class="preview" style="font-size:${{ Small: 14, Normal: 17, Large: 21 }[ph.pref.text]}px">Man's chief end is to glorify God, and to enjoy him for ever.</div>`],
+  sky: ['Sky', (ph) => `${toggle(ph, 'weather', 'Changing weather')}${toggle(ph, 'timeofday', 'Follow time of day', 1)}`],
+  share: ['Share your window', (ph) => { const p = ph.progress(); return `<div class="card">${windowHTML(ph, 200, skyFor(ph))}<div class="brand">Catechesis</div><small>${p.filter(Boolean).length} of 107 · ${p.filter((g) => g === 'g').length} gold</small></div><div class="shareto"><button data-go="sent"><span>✉</span>Message</button><button data-go="saved"><span>↓</span>Save image</button><button data-go="more"><span>⋯</span>More</button></div>`; }],
+  backup: ['Back up progress', () => `<button class="sbtn primary" data-go="backedup">Save backup file</button><button class="sbtn" data-go="restore">Restore from file</button><p class="muted">Last backup: never</p>`],
+  reset: ['Reset progress', () => `<p class="muted" style="text-align:left;font-size:15px;color:#333">Clears every pane of your window.</p><button class="sbtn danger" data-go="reset">Reset progress</button>`],
+  about: ['About', () => `<div class="about"><p><b>Catechesis</b> · version 2.0</p><p>The Westminster Shorter Catechism (1647), 107 questions.</p><p>Speak the answers aloud and watch your window fill.</p></div>`],
+};
+let micTimer;
+function openSheet(ph, key) {
+  const [t, body] = SHEETS[key];
+  const sh = ph.el.querySelector('.sheet');
+  sh.setAttribute('aria-label', t);
+  sh.innerHTML = `<div class="grab"></div><div class="sheet-head"><h2>${t}</h2><button class="close" data-close>✕</button></div>${body(ph)}`;
+  ph.sheet = key; ph.el.classList.add('open');
+  if (key === 'mic') { clearTimeout(micTimer); micTimer = setTimeout(() => { const m = sh.querySelector('.mic'); if (m) { m.classList.add('ok'); m.querySelector('.micmsg').textContent = '✓ Heard you clearly'; } }, 2600); }
+}
+function closeSheet(ph) { ph.el.classList.remove('open'); ph.sheet = null; renderSettings(ph); }
+
+// Spin towards you and fade into the window's page; Back plays it in reverse.
+function openWin(ph) {
+  if (ph.anims) return;
+  const home = ph.el.querySelector('.home'), win = home.querySelector('.win');
+  win.style.zIndex = 6;
+  const opt = { duration: 1000, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'forwards' };
+  ph.anims = [
+    win.animate([{ transform: 'none', opacity: 1 }, { transform: 'rotate(160deg) scale(3.2)', opacity: 1, offset: .7 }, { transform: 'rotate(220deg) scale(4.4)', opacity: 0 }], opt),
+    ...[...home.children].filter((c) => !c.contains(win)).map((c) => c.animate([{ opacity: 1 }, { opacity: 0 }], { ...opt, duration: 300 })),
+  ];
+  setTimeout(() => ph.el.classList.add('in-window'), 600);
+}
+function closeWin(ph) {
+  ph.el.classList.remove('in-window');
+  ph.anims.forEach((a) => a.reverse());
+  Promise.all(ph.anims.map((a) => a.finished)).then(() => { ph.anims.forEach((a) => a.cancel()); ph.anims = null; });
+}
+function toast(ph, msg) { const t = ph.el.querySelector('.toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 1800); }
+const GO = {
+  categories: 'Categories: its own page, designed next', catechism: 'Catechism: its own page, designed next', start: 'Starts God (Q1–12)',
+  sample: 'Plays a sample sentence', sent: 'Opens your messages with the picture', saved: 'Picture saved to your photos', more: "Opens the phone's share menu",
+  backedup: 'Backup file saved', restore: 'Opens your files to choose a backup',
+};
+
+document.addEventListener('click', (e) => {
+  const seg = e.target.closest('.seg button');
+  if (seg) { G[seg.parentElement.dataset.g] = seg.dataset.v; syncControls(); phones.forEach(renderHome); return; }
+  const phEl = e.target.closest('.phone'); if (!phEl) return;
+  const ph = phones[+phEl.dataset.i];
+  if (e.target.closest('[data-close]') || e.target.classList.contains('scrim')) return closeSheet(ph);
+  const tog = e.target.closest('[data-tog]');
+  if (tog) { const k = tog.dataset.tog; ph.pref[k] = !ph.pref[k]; tog.classList.toggle('on', ph.pref[k]); if (k === 'weather' || k === 'timeofday') renderHome(ph); return; }
+  const sheet = e.target.closest('[data-sheet]');
+  if (sheet) return openSheet(ph, sheet.dataset.sheet);
+  const go = e.target.closest('[data-go]');
+  if (go) {
+    e.preventDefault();
+    const k = go.dataset.go;
+    if (k === 'settings') return ph.el.classList.add('in-settings');
+    if (k === 'home') return ph.el.classList.remove('in-settings');
+    if (k === 'winback') return closeWin(ph);
+    if (k === 'reset') {
+      if (!go.classList.contains('armed')) { go.classList.add('armed'); go.textContent = 'Tap again to clear your window'; return; }
+      ph.reset = true; renderHome(ph); closeSheet(ph); ph.el.classList.remove('in-settings'); return toast(ph, 'Your window is clear again');
+    }
+    return toast(ph, GO[k]);
+  }
+  if (e.target.closest('.home .win')) openWin(ph);
+});
+document.addEventListener('change', (e) => {
+  const inp = e.target.closest('[data-pref]'); if (!inp) return;
+  const ph = phones[+inp.closest('.phone').dataset.i]; ph.pref[inp.dataset.pref] = inp.value;
+  if (inp.dataset.pref === 'text') ph.el.querySelector('.preview').style.fontSize = { Small: 14, Normal: 17, Large: 21 }[inp.value] + 'px';
+});
+
+function syncControls() {
+  document.querySelectorAll('.seg').forEach((s) => s.querySelectorAll('button').forEach((b) => b.classList.toggle('on', G[s.dataset.g] === b.dataset.v)));
+  const d = new Date();
+  document.getElementById('autoline').innerHTML = `Auto right now: ${season(d)}, ${autoTime(d)}, ${{ sun: 'sun', cloud: 'clouds', grey: 'grey', rain: 'rain' }[autoWeather(d)]}<button id="reroll">Roll the weather again</button>`;
+}
+document.addEventListener('click', (e) => { if (e.target.id === 'reroll') { reroll++; syncControls(); phones.forEach(renderHome); } });
+
+makePhone(document.getElementById('homes'), { v: 1, title: 'Home', why: '' });
+syncControls();
+</script>
+</body>
+</html>
