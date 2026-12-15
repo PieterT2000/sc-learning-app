@@ -78,12 +78,13 @@ const phraseRules = (groups: string[][]) =>
     main,
   }));
 
-// Spelling and spacing are only how speech-to-text happened to write it, so
-// they never count. Old forms and modern names are different words: forgiven
-// below Gold, but not for "word perfect".
+// Spelling and spacing are only how speech-to-text happened to write it, and
+// book wording is how another printed edition has it, so none of these count.
+// Old forms and modern names are different words: forgiven below Gold, but not
+// for "word perfect".
 const SPELLING = formMap(dictionary.sameSpelling);
 const OLD_FORMS = formMap(dictionary.oldForms);
-const SPACING = phraseRules(dictionary.sameSpacing);
+const SPACING = phraseRules([...dictionary.sameSpacing, ...dictionary.bookWording]);
 const MODERN_NAMES = phraseRules(dictionary.modernNames);
 
 const HARD_TO_HEAR = new Set(dictionary.hardToHear.map(strip));

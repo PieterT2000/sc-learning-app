@@ -3,6 +3,7 @@
   "howGradingUsesThis": [
     "Gold (word perfect): every word of the answer, in order. Only sameSpelling, sameSpacing, hesitations and a one-letter slip in a hardToHear word are forgiven.",
     "oldForms and modernNames are forgiven for Silver and Bronze, never for Gold.",
+    "bookWording lists where printed editions differ from seed.json (first entry is seed.json's wording). Either counts, even for Gold.",
     "misheard lists what speech-to-text writes for a word it struggles with (first entry is the right word). Only applied to a question whose answer has that word, and never to a variant the answer itself uses.",
     "Silver (almost there): the first entry of every \"words\" list, exactly, in the order listed.",
     "Bronze (getting there): every idea present in any order; any entry in a \"words\" list will do, plus bronzeSynonyms and simple word endings.",
@@ -58,6 +59,9 @@
     ["thereunto", "there unto"],
     ["godhead", "god head"],
     ["whatsoever", "what so ever"]
+  ],
+  "bookWording": [
+    ["a holy", "an holy"]
   ],
   "oldForms": [
     ["has", "hath"],

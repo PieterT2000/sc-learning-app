@@ -51,6 +51,7 @@ is('Q17 "fall" heard as "fool"', 17, 'The fool brought mankind into an estate of
 is('Q17 "fall" heard as "full"', 17, 'The full brought mankind into an estate of sin and misery', 'gold');
 is('Q19 "fall" heard as "full"', 19, 'All mankind, by their full, lost communion with God, are under his wrath and curse, and so made liable to all miseries in this life, to death itself, and to the pains of hell for ever', 'gold');
 is('Q95 "baptised" is the same word as "baptized"', 95, 'Baptism is not to be administered to any that are out of the visible Church, till they profess their faith in Christ, and obedience to him; but the infants of such as are members of the visible Church are to be baptised', 'gold');
+is('Q92 "an holy ordinance", as some printed editions have it, is Gold', 92, 'A Sacrament is an holy ordinance instituted by Christ; wherein, by sensible signs, Christ and the benefits of the new covenant are represented, sealed, and applied to believers', 'gold');
 check('words speech-to-text mishears are hinted to it', hardWordsFor(18).includes('whereinto') && hardWordsFor(17).includes('fall') && hardWordsFor(95).includes('baptized'), [hardWordsFor(18), hardWordsFor(17), hardWordsFor(95)]);
 check(
   'every catechism answer, recited exactly, is Gold',
