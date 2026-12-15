@@ -3,13 +3,11 @@
 /**
  * Keeps the list of answers given in one session, for the end-of-session
  * summary, and records each one to progress. Ref-backed, so the functions are
- * stable and safe to call from long-running async loops. `progress` is state,
- * so the question bar repaints as answers come in.
+ * stable and safe to call from long-running async loops.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useRef } from 'react';
 import type { Grade } from './scoring';
 import {
-  loadProgress,
   recordAnswer,
   type CatechismQuestion,
   type Mark,
@@ -26,11 +24,9 @@ export interface SessionAnswer {
 
 export function useSessionLog() {
   const answersRef = useRef<SessionAnswer[]>([]);
-  const [progress, setProgress] = useState(loadProgress);
 
   const record = useCallback((question: CatechismQuestion, result: Grade, transcript: string) => {
     const { before, after } = recordAnswer(question.id, result.level);
-    setProgress(loadProgress());
     const earlier = answersRef.current.find((a) => a.question.id === question.id);
     // A repeated question keeps its latest answer and its starting mark.
     answersRef.current = [
@@ -48,5 +44,5 @@ export function useSessionLog() {
 
   const answers = useCallback(() => answersRef.current, []);
 
-  return { record, addFeedback, answers, progress };
+  return { record, addFeedback, answers };
 }

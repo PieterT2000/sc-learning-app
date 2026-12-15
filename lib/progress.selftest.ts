@@ -9,6 +9,7 @@ import {
   getSessionQuestions,
   isSlipping,
   loadProgress,
+  loadSettings,
   questionMark,
   recordAnswer,
   recordSessionComplete,
@@ -80,6 +81,24 @@ console.log('v1 migration');
   recordAnswer(1, 'gold');
   check('a migrated question can move up', mark(1) === 'gold' && mark(2) === 'none');
   check('the v1 data is left in place', store.get('catechism-voice-progress-v1') === v1);
+}
+
+console.log('settings migration');
+{
+  store.clear();
+  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'full-repeat', listenWait: '3' }));
+  const s = loadSettings();
+  check('Full + answer becomes Full, read answer back', s.feedbackLevel === 'full' && s.readAnswer, s);
+  check('a 3 second wait becomes 1.5 seconds', s.listenWait === '1.5', s);
+  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'brief' }));
+  check('Brief becomes Limited', loadSettings().feedbackLevel === 'limited');
+  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'repeat', listenWait: 'bogus' }));
+  const r = loadSettings();
+  check('Say answer becomes Limited, read answer back', r.feedbackLevel === 'limited' && r.readAnswer, r);
+  check('an unknown wait falls back to 10 seconds', r.listenWait === '10', r);
+  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'nonsense', readAnswer: true }));
+  const u = loadSettings();
+  check('an unknown level falls back to Full and keeps read answer back', u.feedbackLevel === 'full' && u.readAnswer, u);
 }
 
 console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);

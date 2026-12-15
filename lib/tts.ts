@@ -40,6 +40,8 @@ function speakWithWebSpeech(text: string, rate: number): Promise<void> {
 
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.rate = rate;
+    // ponytail: the browser voice can't change volume mid-sentence, so a mute applies from the next one.
+    utterance.volume = speechMuted ? 0 : 1;
     const voice = cachedVoice ?? pickVoice();
     if (voice) utterance.voice = voice;
 
@@ -72,6 +74,15 @@ let serverTtsDisabled = false;
 // that was first played from a user gesture keeps iOS Safari happy for the
 // rest of the session (see primeVoices).
 let sharedAudio: HTMLAudioElement | null = null;
+
+// Muted speech still plays, with the same timing, just without sound.
+let speechMuted = false;
+
+/** Silences speech (or brings the sound back) without stopping or restarting it. */
+export function setSpeechMuted(muted: boolean): void {
+  speechMuted = muted;
+  if (sharedAudio) sharedAudio.muted = muted;
+}
 
 function getSharedAudio(): HTMLAudioElement {
   if (!sharedAudio) sharedAudio = new Audio();
@@ -153,6 +164,7 @@ function playUrl(url: string): Promise<boolean> {
       audio.onended = () => finish(true);
       audio.onerror = () => finish(false);
       audio.src = url;
+      audio.muted = speechMuted;
       const p = audio.play();
       if (p && typeof p.catch === 'function') p.catch(() => finish(false));
     } catch {

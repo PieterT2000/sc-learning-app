@@ -11,6 +11,7 @@ import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './
 import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
 import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
+import { replaceWord, suggestionsFor } from './mishearings';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -170,7 +171,7 @@ console.log('transcript cleanup');
 console.log('listening wait');
 {
   check('forever never stops on silence', listenTimings('forever').trailingSilenceMs === null && listenTimings('forever').noSpeechMs === null);
-  check('3s wait still allows 10s to start answering', listenTimings('3').trailingSilenceMs === 3000 && listenTimings('3').noSpeechMs === 10000);
+  check('1.5s wait still allows 10s to start answering', listenTimings('1.5').trailingSilenceMs === 1500 && listenTimings('1.5').noSpeechMs === 10000);
   check('30s wait applies before the first word too', listenTimings('30').noSpeechMs === 30000);
 }
 
@@ -203,6 +204,26 @@ console.log('saying "I’m done"');
   check('gaps between words do not end it', ends('####...####......').join() === '16', ends('####...####......'));
   check('each phrase is reported', ends('####......####......').length === 2);
   check('a click or a cough is ignored', ends('##.........').length === 0);
+}
+
+console.log('misheard words (grading and edit screen suggestions)');
+{
+  const bad = dictionary.misheard.filter(
+    (l) => l.length < 2 || l.some((w) => w !== w.toLowerCase()) || l.slice(1).includes(l[0])
+  );
+  check('every list is a right word plus lower-case heard words', bad.length === 0, bad);
+  const q9 = (seed as Array<{ id: number; answer: string }>).find((q) => q.id === 9)!.answer;
+  const q1 = (seed as Array<{ id: number; answer: string }>).find((q) => q.id === 1)!.answer;
+  check('"sick" suggests "six" where the answer has "six"', suggestionsFor('sick,', q9).join() === 'six');
+  check('...and nothing where it does not', suggestionsFor('sick', q1).length === 0);
+  check('a word the answer has is never flagged', suggestionsFor('six', q9).length === 0);
+  check('a fix keeps punctuation and a capital', replaceWord('Sick,', 'six') === 'Six,');
+  check('grading forgives "sick" for "six"', grade(9, q9.replace('six', 'sick')).level === 'gold');
+  const ans = (id: number) => (seed as Array<{ id: number; answer: string }>).find((q) => q.id === id)!.answer;
+  check('grading forgives "there" for "their"', grade(11, ans(11).replace(/\btheir\b/, 'there')).level === 'gold');
+  check('grading forgives "eight" for "eat"', grade(12, ans(12).replace(/\beat\b/, 'eight')).level === 'gold');
+  check('no "their" suggestion where the answer has "there"', suggestionsFor('there', ans(5)).length === 0);
+  check('phrase entries ("a state") give no edit-screen suggestion', suggestionsFor('state', ans(19)).length === 0);
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);

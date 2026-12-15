@@ -8,9 +8,14 @@
  * until it's properly designed.
  */
 import seedQuestions from './seed.json';
-import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from './feedbackLevels';
+import {
+  DEFAULT_FEEDBACK_LEVEL,
+  FEEDBACK_LEVELS,
+  migrateFeedbackLevel,
+  type FeedbackLevel,
+} from './feedbackLevels';
 import { ALL_SET_ID } from './questionSets';
-import { DEFAULT_LISTEN_WAIT, type ListenWait } from './handsFreeConfig';
+import { DEFAULT_LISTEN_WAIT, LISTEN_WAITS, type ListenWait } from './handsFreeConfig';
 import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './scoring';
 
 const STORAGE_KEY = 'catechism-voice-progress-v4';
@@ -178,14 +183,22 @@ export function recordSessionComplete(now: Date = new Date()): void {
 // --- settings (kept separate from progress) ---------------------------------
 
 export interface Settings {
+  /** How much is shown and said after each answer: full, limited or none. */
   feedbackLevel: FeedbackLevel;
+  /** Read the catechism answer aloud after the result. */
+  readAnswer: boolean;
   /** id of the chosen question set (see lib/questionSets.ts). */
   questionSetId: string;
-  /** Hands-free: how long a quiet pause lasts before the answer is checked. */
+  /** How long a quiet pause lasts before the answer is checked. */
   listenWait: ListenWait;
-  /** Hands-free, or speak and then edit the text before it is checked. */
+  /**
+   * 'review' means "Edit text before submitting" is on. Home still calls it
+   * Speak & edit; both write this one field until Home is redesigned.
+   */
   answerStyle: AnswerStyle;
-  /** Hands-free: voice commands ("done", "skip", "restart", "end session"). */
+  /** After the result, count down to the next question by itself. Off: tap Next. */
+  handsFree: boolean;
+  /** Voice commands ("done", "skip", "restart", "end session"). */
   sayDone: boolean;
 }
 
@@ -193,9 +206,11 @@ export type AnswerStyle = 'hands-free' | 'review';
 
 const DEFAULT_SETTINGS: Settings = {
   feedbackLevel: DEFAULT_FEEDBACK_LEVEL,
+  readAnswer: false,
   questionSetId: ALL_SET_ID,
   listenWait: DEFAULT_LISTEN_WAIT,
   answerStyle: 'hands-free',
+  handsFree: true,
   sayDone: true,
 };
 
@@ -204,16 +219,32 @@ export function loadSettings(): Settings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
+    return normaliseSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) });
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
+/** Brings settings saved by older versions up to date. */
+export function normaliseSettings(s: Settings): Settings {
+  const out = { ...s };
+  if (!FEEDBACK_LEVELS.some((f) => f.id === out.feedbackLevel)) {
+    const { level, readAnswer } = migrateFeedbackLevel(out.feedbackLevel);
+    out.feedbackLevel = level;
+    out.readAnswer = out.readAnswer || readAnswer;
+  }
+  if (!LISTEN_WAITS.some((w) => w.id === out.listenWait)) {
+    out.listenWait = (out.listenWait as string) === '3' ? '1.5' : DEFAULT_LISTEN_WAIT;
+  }
+  return out;
+}
+
 export function saveSettings(patch: Partial<Settings>): Settings {
   const next = { ...loadSettings(), ...patch };
-  if (typeof window !== 'undefined') {
+  try {
     window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(next));
+  } catch {
+    // Storage full or blocked: the change lasts until the page is reloaded.
   }
   return next;
 }

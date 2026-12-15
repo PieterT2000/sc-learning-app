@@ -3,60 +3,49 @@
 import { useState } from 'react';
 import { HomeScreen } from '@/components/HomeScreen';
 import { HandsFreeMode } from '@/components/HandsFreeMode';
-import { ReviewMode } from '@/components/ReviewMode';
 import { SettingsScreen } from '@/components/SettingsScreen';
 import { QuestionSetPicker } from '@/components/QuestionSetPicker';
 import { ProgressScreen } from '@/components/ProgressScreen';
 import { SessionSummary } from '@/components/SessionSummary';
+import { primeVoices } from '@/lib/tts';
 import {
   getSessionQuestions,
-  loadSettings,
   saveSettings,
   type AnswerStyle,
   type CatechismQuestion,
 } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
-import { primeVoices } from '@/lib/tts';
-import { DEFAULT_LISTEN_WAIT, type ListenWait } from '@/lib/handsFreeConfig';
-import { idsForQuestionSet } from '@/lib/questionSets';
-import { DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from '@/lib/feedbackLevels';
+import { idsForQuestionSet, questionSetById } from '@/lib/questionSets';
+import type { FeedbackLevel } from '@/lib/feedbackLevels';
 
-type View = 'home' | 'hands-free' | 'review' | 'summary' | 'progress' | 'settings' | 'picker';
+type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'picker';
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
-  const [answerStyle, setAnswerStyle] = useState<AnswerStyle>('hands-free');
-  const [feedbackLevel, setFeedbackLevel] = useState<FeedbackLevel>(DEFAULT_FEEDBACK_LEVEL);
-  const [listenWait, setListenWait] = useState<ListenWait>(DEFAULT_LISTEN_WAIT);
+  const [sessionTitle, setSessionTitle] = useState('');
   const [sessionQuestions, setSessionQuestions] = useState<CatechismQuestion[]>([]);
-  const [summary, setSummary] = useState<{ answers: SessionAnswer[]; completed: boolean }>({
-    answers: [],
-    completed: false,
-  });
+  const [summaryAnswers, setSummaryAnswers] = useState<SessionAnswer[]>([]);
+  const [startedAt, setStartedAt] = useState(0);
 
-  // Must run inside a tap: Speak & edit reads the first question on arrival, so
-  // audio has to be unlocked here.
-  const startSession = (questions: CatechismQuestion[], style: AnswerStyle) => {
+  // Called from a tap (Begin Session, Practise again): iOS only unlocks audio inside one.
+  const startSession = (questions: CatechismQuestion[]) => {
+    primeVoices();
     setSessionQuestions(questions);
-    setAnswerStyle(style);
-    if (style === 'review') primeVoices();
-    setView(style);
+    setStartedAt(Date.now());
+    setView('session');
   };
 
-  const beginSession = (
-    chosenFeedbackLevel: FeedbackLevel,
-    chosenQuestionSetId: string,
-    chosenStyle: AnswerStyle
-  ) => {
-    setFeedbackLevel(chosenFeedbackLevel);
-    setListenWait(loadSettings().listenWait);
-    startSession(getSessionQuestions(idsForQuestionSet(chosenQuestionSetId)), chosenStyle);
+  // Home's feedback level and answer style are already saved settings, which
+  // the session reads for itself.
+  const beginSession = (_feedback: FeedbackLevel, questionSetId: string, _style: AnswerStyle) => {
+    setSessionTitle(questionSetById(questionSetId).label);
+    startSession(getSessionQuestions(idsForQuestionSet(questionSetId)));
   };
 
-  // Anything answered gets a review screen; otherwise straight home.
-  const endSession = (answers: SessionAnswer[], completed: boolean) => {
-    setSummary({ answers, completed });
-    setView(answers.length > 0 ? 'summary' : 'home');
+  // Every session ends on the review page, even with nothing answered.
+  const endSession = (answers: SessionAnswer[]) => {
+    setSummaryAnswers(answers);
+    setView('summary');
   };
 
   return (
@@ -84,29 +73,17 @@ export default function Home() {
         />
       )}
 
-      {view === 'hands-free' && (
-        <HandsFreeMode
-          feedbackLevel={feedbackLevel}
-          listenWait={listenWait}
-          questions={sessionQuestions}
-          onExit={endSession}
-        />
-      )}
-
-      {view === 'review' && (
-        <ReviewMode
-          feedbackLevel={feedbackLevel}
-          questions={sessionQuestions}
-          onExit={endSession}
-        />
+      {view === 'session' && (
+        <HandsFreeMode title={sessionTitle} questions={sessionQuestions} onExit={endSession} />
       )}
 
       {view === 'summary' && (
         <SessionSummary
-          answers={summary.answers}
-          totalQuestions={sessionQuestions.length}
-          completed={summary.completed}
-          onPractiseAgain={(ids) => startSession(getSessionQuestions(ids), answerStyle)}
+          title={sessionTitle}
+          questions={sessionQuestions}
+          answers={summaryAnswers}
+          startedAt={startedAt}
+          onPractiseAgain={(ids) => startSession(getSessionQuestions(ids))}
           onDone={() => setView('home')}
         />
       )}

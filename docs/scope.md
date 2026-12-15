@@ -12,7 +12,7 @@ Anyone learning the Westminster Shorter Catechism, on a phone or a computer, wit
 
 The app reads a question aloud, you answer from memory, and it shows which words you got right and which you missed.
 
-**Hands-Free is the main experience.** You start a session, put the phone down, and the app works through the chosen questions without you touching the screen: it reads the question, listens, notices when you've finished, grades the answer and reads the result back. Speak & edit is the alternative for when you're at a screen and want to correct the transcript before it's graded.
+**Hands-Free is the main experience.** You start a session, put the phone down, and the app works through the chosen questions without you touching the screen: it reads the question, listens, notices when you've finished, grades the answer and reads the result back. Turning on **Edit text before submitting** is the alternative for when you're at a screen and want to correct the transcript before it's graded.
 
 **Each answer is graded automatically** to the highest level it reaches:
 
@@ -24,7 +24,7 @@ Each question keeps the best grade it has reached.
 
 ## In v1
 
-- Hands-Free sessions, and Speak & edit
+- Hands-Free sessions, with the option to edit the transcript before grading
 - Gold, Silver and Bronze grading, with a word-by-word comparison
 - Progress for every question, and a summary at the end of each session
 - Choosing which questions a session covers (all, divisions, sections)

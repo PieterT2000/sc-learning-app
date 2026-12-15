@@ -1,30 +1,32 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { gradeAnswer, type Grade } from '@/lib/scoring';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
-import { FEEDBACK_LEVELS, type FeedbackLevel } from '@/lib/feedbackLevels';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
 import { transcribeAudio } from '@/lib/transcribeAudio';
-import { speak, primeVoices, abortSpeech } from '@/lib/tts';
+import { speak, abortSpeech, setSpeechMuted } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
-import {
-  HANDS_FREE_CONFIG as CFG,
-  LISTEN_WAITS,
-  listenTimings,
-  type ListenWait,
-} from '@/lib/handsFreeConfig';
+import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
+import { ArrowRight, Check, ChevronsRight, Ellipsis, MicOff, RotateCcw, X } from 'lucide-react';
+
 import { stripTriggerPhrase, type VoiceCommand } from '@/lib/triggerPhrase';
 import { startTriggerListener, type TriggerListener } from '@/lib/triggerListener';
-import { loadSettings, recordSessionComplete, type CatechismQuestion } from '@/lib/progressStore';
+import {
+  loadSettings,
+  recordSessionComplete,
+  type CatechismQuestion,
+  type Settings,
+} from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
-import { DiffResult } from './DiffResult';
-import { QuestionBar } from './QuestionBar';
+import { WordChips } from './WordChips';
+import { MARK_STYLE } from './markStyles';
+import { AnswerEditor } from './AnswerEditor';
+import { SettingsSheet } from './SettingsSheet';
 
-// How many questions to spell out on the start-screen overview before
-// collapsing the rest into a "+ N more" line.
-const OVERVIEW_PREVIEW = 8;
+// Lucide icons, drawn a little thinner than their default 2 to sit with Noto Serif.
+const ICON = { strokeWidth: 1.75, 'aria-hidden': true } as const;
 
 type Phase =
   | 'off'
@@ -34,30 +36,113 @@ type Phase =
   | 'capturing'
   | 'transcribing'
   | 'no-answer'
-  | 'typing' // fallback: no mic, or transcription failed - type the answer instead
-  | 'result'
-  | 'complete';
+  | 'editing' // "Edit text before submitting", or typing because there's no mic / transcription
+  | 'result';
+
+/** The circle's size and centre on the stage, and its ring width and inner gap. */
+type Orb = { cx: number; cy: number; s: number; rw: number; gap: number };
+
+const MOVE = 'duration-[600ms] ease-[cubic-bezier(.45,0,.2,1)] motion-reduce:transition-none';
+const BARS = [0, 1, 2, 3, 4, 5, 6];
+
+export function DockButton({
+  label,
+  onClick,
+  children,
+  primary,
+  disabled,
+  wide,
+}: {
+  label: string;
+  onClick: () => void;
+  children: React.ReactNode;
+  primary?: boolean;
+  disabled?: boolean;
+  /** Room for a two-line label. */
+  wide?: boolean;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={disabled}
+      className={`flex ${wide ? 'w-[100px] leading-tight' : 'w-[70px]'} cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent text-[11px] disabled:cursor-default disabled:opacity-40 ${
+        primary ? 'font-semibold text-accent' : 'text-muted'
+      }`}
+    >
+      <span
+        className={`flex items-center justify-center rounded-full ${
+          primary
+            ? '-mt-2.5 h-[68px] w-[68px] bg-accent text-2xl text-white'
+            : 'h-12 w-12 border-[1.5px] border-line bg-white text-lg text-accent'
+        }`}
+      >
+        {children}
+      </span>
+      {label}
+    </button>
+  );
+}
+
+/** One segment per question in session order, coloured by the grade given this session. */
+export const GradeBar = memo(function GradeBar({
+  questions,
+  given,
+  current,
+  waiting,
+}: {
+  questions: CatechismQuestion[];
+  given: Map<number, Level>;
+  /** Index of the question being asked, drawn taller. */
+  current?: number;
+  /** The current question has no grade yet: outlined. */
+  waiting?: boolean;
+}) {
+  return (
+    <div className={`flex h-[9px] items-center ${questions.length <= 40 ? 'gap-[3px]' : ''}`} aria-hidden>
+      {questions.map((q, i) => {
+        const g = given.get(q.id);
+        const isCurrent = i === current;
+        return (
+          <span
+            key={q.id}
+            className={`flex-1 rounded-sm transition-colors duration-500 ${isCurrent ? 'h-[9px]' : 'h-[5px]'} ${
+              isCurrent && waiting ? 'bg-white shadow-[inset_0_0_0_2px_#3d5a80]' : g ? MARK_STYLE[g].fill : 'bg-[#e4e1da]'
+            }`}
+          />
+        );
+      })}
+    </div>
+  );
+});
 
 export function HandsFreeMode({
-  feedbackLevel,
-  listenWait,
+  title,
   questions,
   onExit,
 }: {
-  feedbackLevel: FeedbackLevel;
-  listenWait: ListenWait;
+  /** The question set's name, shown at the top of the session. */
+  title: string;
   questions: CatechismQuestion[];
-  onExit: (answers: SessionAnswer[], completed: boolean) => void;
+  onExit: (answers: SessionAnswer[]) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
   const [index, setIndex] = useState(0);
-  const [error, setError] = useState<string | null>(null);
-  const [transcript, setTranscript] = useState('');
   const [result, setResult] = useState<Grade | null>(null);
   const [micLevel, setMicLevel] = useState(0);
-  const [typedAnswer, setTypedAnswer] = useState('');
-  // Persistent (session-long) fallback notice, separate from the transient `error`.
+  const [draft, setDraft] = useState('');
+  const [typing, setTyping] = useState(false); // the keyboard is up on the edit screen
+  // Persistent (session-long) fallback, shown as the text box's placeholder.
   const [degraded, setDegraded] = useState<'' | 'no-mic' | 'stt-down'>('');
+  const [typeFallback, setTypeFallback] = useState(false); // two misses in a row: typing instead
+  // The ring: fills during silence while listening, counts down to the next question on a result.
+  const [ring, setRing] = useState(0);
+  const [muted, setMuted] = useState(false); // listening: tapped to mute
+  const [paused, setPaused] = useState(false); // result: tapped to pause the countdown
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [resultView, setResultView] = useState<'mid' | 'compact'>('mid');
+  // Settings in force for the current question; the sheet's changes apply from the next.
+  const [applied, setApplied] = useState<Settings>(loadSettings);
+  const appliedRef = useRef(applied);
 
   // Refs, not state, drive the control flow below. This whole loop runs
   // across several `await`s (speak -> listen -> transcribe -> speak again),
@@ -72,7 +157,7 @@ export function HandsFreeMode({
 
   const { acquire: acquireWakeLock, release: releaseWakeLock } = useWakeLock();
 
-  const { record, addFeedback, answers, progress } = useSessionLog();
+  const { record, addFeedback, answers } = useSessionLog();
 
   // Whether voice commands ("done", "skip", ...) are on (switched in Settings).
   const [sayDone] = useState(() => loadSettings().sayDone);
@@ -81,7 +166,6 @@ export function HandsFreeMode({
   const saidDoneRef = useRef(false); // the answer was finished by saying "done" on its own
 
   const activeRef = useRef(false); // false once the session has been torn down
-  const completedRef = useRef(false); // every question in the set has been answered
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
@@ -90,62 +174,141 @@ export function HandsFreeMode({
   const listenStartRef = useRef(0);
   const silenceStartRef = useRef<number | null>(null);
   const captureFinishedRef = useRef(false); // guards against double-firing finishCapture
-  const skipRequestedRef = useRef(false); // set while reading a result aloud, when the user taps "Next question"
+  const skipRequestedRef = useRef(false); // set while showing a result, when the user taps Next
+  const onSkipRef = useRef<() => void>(); // wakes a result still waiting for its feedback sentence
+  const mutedRef = useRef(false);
+  const pausedRef = useRef(false);
+  const sheetOpenRef = useRef(false);
+  const heldSinceRef = useRef<number | null>(null); // when listening was last put on hold
+  const resultTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const resultAtRef = useRef(0); // when the result appeared
+  const turnRef = useRef(0); // changes with each question, so a superseded one stops
 
   const question = questions[index];
   const isListening = phase === 'listening' || phase === 'capturing' || phase === 'stalled';
-  const selectedFeedback =
-    FEEDBACK_LEVELS.find((f) => f.id === feedbackLevel) ?? FEEDBACK_LEVELS[1];
 
   const stopListener = useCallback(() => {
     listenerRef.current?.stop();
     listenerRef.current = null;
   }, []);
 
+  const startListener = useCallback(() => {
+    const stream = streamRef.current;
+    if (!sayDone || !stream || listenerRef.current) return;
+    listenerRef.current = startTriggerListener(stream, mimeTypeRef.current, (command) =>
+      commandRef.current(command)
+    );
+  }, [sayDone]);
+
   const teardownAudio = useCallback(() => {
     stopListener();
     vadRef.current?.stop();
     vadRef.current = null;
-    if (recorderRef.current && recorderRef.current.state !== 'inactive') {
+    if (recorderRef.current) {
+      // A recorder already stopping has state 'inactive' but its onstop is still to come.
       recorderRef.current.onstop = null;
-      recorderRef.current.stop();
+      if (recorderRef.current.state !== 'inactive') recorderRef.current.stop();
     }
     recorderRef.current = null;
   }, [stopListener]);
 
-  // Cuts short whatever result is being read aloud (the "Next question" button)
-  // and lets the loop advance.
+  /**
+   * Muting, or opening Settings, puts listening on hold: the recording pauses
+   * (so nothing said meanwhile is graded or heard as a command) and the
+   * silence clock stops. Picking up again carries on where it left off.
+   */
+  const syncHold = useCallback(() => {
+    const held = mutedRef.current || sheetOpenRef.current;
+    const recorder = recorderRef.current;
+    if (!recorder || captureFinishedRef.current) return;
+    const now = performance.now();
+    if (held && recorder.state === 'recording') {
+      recorder.pause();
+      stopListener();
+      heldSinceRef.current = now;
+      setMicLevel(0);
+    } else if (!held && recorder.state === 'paused') {
+      recorder.resume();
+      listenStartRef.current += now - (heldSinceRef.current ?? now);
+      if (silenceStartRef.current !== null) silenceStartRef.current += now - (heldSinceRef.current ?? now);
+      heldSinceRef.current = null;
+      startListener();
+    }
+  }, [stopListener, startListener]);
+
+  // Muting (the question being read, then listening) and pausing (the result)
+  // both silence whatever is being read out; it carries on without sound.
+  const toggleMute = useCallback(() => {
+    mutedRef.current = !mutedRef.current;
+    setMuted(mutedRef.current);
+    setSpeechMuted(mutedRef.current || pausedRef.current);
+    syncHold();
+  }, [syncHold]);
+
+  const togglePause = useCallback(() => {
+    pausedRef.current = !pausedRef.current;
+    setPaused(pausedRef.current);
+    setSpeechMuted(mutedRef.current || pausedRef.current);
+  }, []);
+
+  const setSheet = useCallback(
+    (open: boolean) => {
+      sheetOpenRef.current = open;
+      setSheetOpen(open);
+      syncHold();
+    },
+    [syncHold]
+  );
+  // Stable, so the memoised sheet doesn't redraw on every mic-level frame.
+  const setSheetRef = useRef(setSheet);
+  setSheetRef.current = setSheet;
+  const closeSheet = useCallback(() => setSheetRef.current(false), []);
+
+  // Cuts short whatever result is being read aloud (the Next button) and lets the loop advance.
   const requestSkip = useCallback(() => {
     if (skipRequestedRef.current) return;
     skipRequestedRef.current = true;
     abortSpeech();
+    onSkipRef.current?.();
   }, []);
 
-  // A pause that also ends early if the user asks to skip (or the session ends).
-  const sleepUnlessSkipped = useCallback((ms: number) => {
+  /**
+   * After a result: with Hands-free on, the ring counts down `ms` (stopping
+   * while paused or while Settings is open); with it off, waits for Next.
+   * Ends early on Next, or when the session ends.
+   */
+  const waitForNext = useCallback((ms: number | null) => {
     return new Promise<void>((resolve) => {
-      const start = performance.now();
+      let elapsed = 0;
+      let last = performance.now();
       const tick = () => {
-        if (!activeRef.current || skipRequestedRef.current || performance.now() - start >= ms) {
+        const now = performance.now();
+        if (!pausedRef.current && !sheetOpenRef.current) elapsed += now - last;
+        last = now;
+        if (ms !== null) setRing(Math.min(1, elapsed / ms));
+        if (!activeRef.current || skipRequestedRef.current || (ms !== null && elapsed >= ms)) {
           resolve();
           return;
         }
-        setTimeout(tick, 100);
+        setTimeout(tick, 50);
       };
       tick();
     });
   }, []);
 
   const endSession = useCallback(() => {
+    if (!activeRef.current) return; // already ended (a double tap, or End during the last result)
     activeRef.current = false;
     abortSpeech();
+    setSpeechMuted(false);
     releaseWakeLock();
     teardownAudio();
+    clearTimeout(resultTimerRef.current);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     setPhase('off');
     setMicLevel(0);
-    onExit(answers(), completedRef.current);
+    onExit(answers());
   }, [teardownAudio, releaseWakeLock, onExit, answers]);
 
   // Safety net if the user navigates away or switches modes mid-session.
@@ -153,6 +316,8 @@ export function HandsFreeMode({
     return () => {
       activeRef.current = false;
       abortSpeech();
+      setSpeechMuted(false);
+      clearTimeout(resultTimerRef.current);
       vadRef.current?.stop();
       listenerRef.current?.stop();
       streamRef.current?.getTracks().forEach((t) => t.stop());
@@ -161,11 +326,15 @@ export function HandsFreeMode({
 
   const finishCapture = useCallback((outcome: 'answered' | 'no-answer') => {
     if (captureFinishedRef.current) return;
+    // Submit tapped the instant listening began: too short a clip to transcribe.
+    if (outcome === 'answered' && performance.now() - listenStartRef.current < 500) outcome = 'no-answer';
     captureFinishedRef.current = true;
 
     vadRef.current?.stop();
     vadRef.current = null;
     stopListener();
+    setMicLevel(0);
+    setRing(0);
 
     const recorder = recorderRef.current;
     if (!recorder || recorder.state === 'inactive') return;
@@ -194,24 +363,25 @@ export function HandsFreeMode({
     saidDoneRef.current = false;
     hasSpokenRef.current = false;
     silenceStartRef.current = null;
+    heldSinceRef.current = null;
     listenStartRef.current = performance.now();
-    const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(listenWait);
+    const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(
+      appliedRef.current.listenWait
+    );
 
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunksRef.current.push(e.data);
     };
     recorderRef.current = recorder;
     recorder.start();
+    setRing(0);
     setPhase('listening');
-
-    if (sayDone) {
-      listenerRef.current = startTriggerListener(stream, mimeType, (command) =>
-        commandRef.current(command)
-      );
-    }
+    startListener();
+    syncHold(); // Settings may already be open
 
     vadRef.current = startVoiceActivityMonitor(stream, (rms) => {
       if (!activeRef.current || captureFinishedRef.current) return;
+      if (recorder.state !== 'recording') return; // on hold
       setMicLevel(rms);
 
       const now = performance.now();
@@ -224,12 +394,16 @@ export function HandsFreeMode({
           setPhase('capturing');
         }
         silenceStartRef.current = null;
+        setRing(0);
       } else if (hasSpokenRef.current) {
         // They've spoken at least once - watch for them trailing off.
         if (silenceStartRef.current === null) silenceStartRef.current = now;
-        else if (trailingSilenceMs !== null && now - silenceStartRef.current > trailingSilenceMs) {
-          finishCapture('answered');
-          return;
+        else if (trailingSilenceMs !== null) {
+          setRing(Math.min(1, (now - silenceStartRef.current) / trailingSilenceMs));
+          if (now - silenceStartRef.current > trailingSilenceMs) {
+            finishCapture('answered');
+            return;
+          }
         }
       } else {
         // Nobody's said anything yet.
@@ -245,26 +419,47 @@ export function HandsFreeMode({
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishCapture, listenWait]);
+  }, [finishCapture, startListener, syncHold]);
+
+  // The edit screen, empty: for typing when there's no mic or no transcription.
+  // Tapping the box brings up the keyboard (it can't be opened outside a tap on iOS).
+  const startTyping = useCallback(() => {
+    setDraft('');
+    setTyping(false);
+    setPhase('editing');
+  }, []);
 
   const goToQuestion = useCallback(
-    async (qIndex: number) => {
+    // retry: asking the same question again after a miss, which keeps the miss count.
+    async (qIndex: number, retry = false) => {
+      if (!activeRef.current) return;
+      const turn = ++turnRef.current;
       currentIndexRef.current = qIndex;
+      appliedRef.current = loadSettings();
+      setApplied(appliedRef.current);
       setIndex(qIndex);
-      setError(null);
-      setTranscript('');
       setResult(null);
-      setTypedAnswer('');
+      setDraft('');
+      setTyping(false);
+      setTypeFallback(false);
+      setRing(0);
+      setResultView('mid');
+      clearTimeout(resultTimerRef.current);
+      mutedRef.current = false;
+      setMuted(false);
+      pausedRef.current = false;
+      setPaused(false);
+      setSpeechMuted(false);
       skipRequestedRef.current = false;
-      noAnswerCountRef.current = 0;
+      if (!retry) noAnswerCountRef.current = 0;
       setPhase('asking');
 
       await speak(questions[qIndex].question);
-      if (!activeRef.current) return;
+      if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
       if (micAvailableRef.current && streamRef.current && !sttDownRef.current) startCapture();
-      else setPhase('typing'); // no mic (or STT is down) - type the answer
+      else startTyping(); // no mic (or STT is down) - type the answer
     },
-    [startCapture, questions]
+    [startCapture, startTyping, questions]
   );
 
   const handleNoAnswer = useCallback(async () => {
@@ -272,54 +467,71 @@ export function HandsFreeMode({
     // After a second miss on the same question, stop re-asking into the void -
     // offer to type it instead.
     if (noAnswerCountRef.current >= 2) {
-      setError(null);
-      setTypedAnswer('');
-      setPhase('typing');
+      setTypeFallback(true);
+      startTyping();
       await speak('Still not catching that. You can type the answer instead.');
       return;
     }
     setPhase('no-answer');
+    const turn = turnRef.current;
     await speak("I didn't catch that. Let's try again.");
-    if (!activeRef.current) return;
-    await goToQuestion(currentIndexRef.current);
+    if (!activeRef.current || turn !== turnRef.current) return; // skipped meanwhile
+    await goToQuestion(currentIndexRef.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [goToQuestion]);
+  }, [goToQuestion, startTyping]);
 
   // Everything downstream of "we have a scored answer" - shared by the spoken
-  // path (handleAnswer) and the typed fallback (submitTypedAnswer).
+  // path (handleAnswer) and the edit screen (submitDraft).
   const presentResult = useCallback(
     async (scored: Grade, answerText: string) => {
       const q = questions[currentIndexRef.current];
-      setTranscript(answerText);
+      const settings = appliedRef.current;
+      setTyping(false);
       setResult(scored);
+      setRing(0);
+      setResultView('mid');
       setPhase('result');
+      resultAtRef.current = performance.now();
 
       record(q, scored, answerText);
 
+      // The medal sits in the middle a moment, then makes room for the chips.
+      const settleAt = performance.now() + (settings.feedbackLevel === 'none' ? 900 : 2400);
+      if (settings.feedbackLevel !== 'none') {
+        resultTimerRef.current = setTimeout(() => setResultView('compact'), 1500);
+      }
+
       // Read the result aloud (hands-free is meant to work with the screen
-      // off), following the chosen feedback level. Any of it can be cut short
-      // by the user tapping "Next question".
+      // off). Any of it can be cut short by tapping Next.
       skipRequestedRef.current = false;
 
-      const utterances = await resultUtterances(
+      // Next must work while a feedback sentence is still being fetched (up to 7s).
+      const skipped = new Promise<[]>((resolve) => (onSkipRef.current = () => resolve([])));
+      const utterances = await Promise.race([skipped, resultUtterances(
         scored,
         q.answer,
         answerText,
-        feedbackLevel,
+        settings.feedbackLevel,
+        settings.readAnswer,
         (feedback) => {
           addFeedback(q.id, feedback);
           setResult((cur) => (cur ? { ...cur, feedback } : cur));
         }
-      );
+      )]);
+      onSkipRef.current = undefined;
       if (!activeRef.current) return;
 
       for (const u of utterances) {
         if (!activeRef.current || skipRequestedRef.current) break;
         await speak(u.text, u.rate ? { rate: u.rate } : undefined);
       }
-      if (activeRef.current && !skipRequestedRef.current) {
-        await sleepUnlessSkipped(CFG.resultPauseMs);
+      // The countdown starts once the medal has stopped moving.
+      while (activeRef.current && !skipRequestedRef.current && performance.now() < settleAt) {
+        await new Promise((r) => setTimeout(r, 50));
       }
+      await waitForNext(
+        settings.handsFree ? CFG.resultCountdownMs[settings.feedbackLevel] : null
+      );
 
       const wasSkipped = skipRequestedRef.current;
       skipRequestedRef.current = false;
@@ -328,59 +540,69 @@ export function HandsFreeMode({
       if (currentIndexRef.current < questions.length - 1) {
         await goToQuestion(currentIndexRef.current + 1);
       } else {
-        setPhase('complete');
         recordSessionComplete();
-        completedRef.current = true;
         if (!wasSkipped) await speak("That's this session's questions done. Nicely done.");
-        if (activeRef.current) endSession(); // Exit may already have done it
+        if (activeRef.current) endSession(); // End may already have done it
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
-    [goToQuestion, endSession, questions, feedbackLevel, sleepUnlessSkipped]
+    [goToQuestion, endSession, questions, waitForNext]
   );
 
   const handleAnswer = useCallback(async () => {
     const q = questions[currentIndexRef.current];
+    const turn = turnRef.current;
     setPhase('transcribing');
+    let heard: string;
     try {
       const mimeType = mimeTypeRef.current || 'audio/webm';
       const blob = new Blob(chunksRef.current, { type: mimeType });
-      const ext = extensionForMimeType(mimeType);
-
-      const heard = await transcribeAudio(blob, `answer.${ext}`, q.id);
-      if (!activeRef.current) return;
-      const { text, found: saidDone } = stripTriggerPhrase(heard, { bare: saidDoneRef.current });
-
-      // Groq reached but returned nothing usable - treat as a miss. Just "I'm
-      // done" is different: they don't know it, so grade it and move on.
-      if (!text.trim() && !saidDone) {
-        await handleNoAnswer();
-        return;
-      }
-
-      noAnswerCountRef.current = 0;
-      await presentResult(gradeAnswer(q, text), text);
+      heard = await transcribeAudio(blob, `answer.${extensionForMimeType(mimeType)}`, q.id);
     } catch (err) {
       console.error(err);
-      if (!activeRef.current) return;
+      if (!activeRef.current || turn !== turnRef.current) return;
       // Transcription service unreachable (rate limit / outage). Stop recording
       // for the rest of the session and let them type - the diff and scoring
       // are identical either way.
       sttDownRef.current = true;
       setDegraded((d) => d || 'stt-down');
-      setTypedAnswer('');
-      setPhase('typing');
+      // Nothing is recorded from here on, so let go of the mic (the phone's "in use" light).
+      teardownAudio();
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      streamRef.current = null;
+      startTyping();
+      return;
     }
+    if (!activeRef.current || turn !== turnRef.current) return; // skipped or restarted meanwhile
+    const { text, found: saidDone } = stripTriggerPhrase(heard, { bare: saidDoneRef.current });
+
+    // Groq reached but returned nothing usable - treat as a miss. Just "I'm
+    // done" is different: they don't know it, so grade it and move on.
+    if (!text.trim() && !saidDone) {
+      await handleNoAnswer();
+      return;
+    }
+
+    noAnswerCountRef.current = 0;
+    if (appliedRef.current.answerStyle === 'review' && text.trim()) {
+      setDraft(text);
+      setPhase('editing');
+      return;
+    }
+    await presentResult(gradeAnswer(q, text), text);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [presentResult, handleNoAnswer, questions]);
+  }, [presentResult, handleNoAnswer, startTyping, teardownAudio, questions]);
 
   const startSession = useCallback(async () => {
-    setError(null);
     activeRef.current = true;
-    primeVoices(); // must run in this user-gesture handler for iOS audio unlock
 
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!activeRef.current) {
+        // Ended while the permission prompt was up.
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       micAvailableRef.current = true;
       void acquireWakeLock(); // keep the screen on for the whole session
@@ -395,13 +617,24 @@ export function HandsFreeMode({
     await goToQuestion(0);
   }, [goToQuestion, acquireWakeLock]);
 
-  const iAmDone = useCallback(() => {
-    if (phase === 'listening' || phase === 'stalled' || phase === 'capturing') {
-      finishCapture('answered');
-    }
-  }, [phase, finishCapture]);
+  // The session starts as soon as it opens. The tap that opened it has already
+  // unlocked audio (primeVoices, in app/page.tsx). The timer lets React's development
+  // double mount cancel the first start.
+  useEffect(() => {
+    if (!questions.length) return;
+    const timer = setTimeout(() => void startSession(), 0);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Throws the current answer away and asks the question again.
+  const submitDraft = useCallback(async () => {
+    const text = draft.trim();
+    if (!text) return;
+    noAnswerCountRef.current = 0;
+    await presentResult(gradeAnswer(questions[currentIndexRef.current], text), text);
+  }, [draft, questions, presentResult]);
+
+  // Throws the current answer away and asks the question again (voice command "restart").
   const repeatQuestion = useCallback(() => {
     abortSpeech();
     teardownAudio();
@@ -410,7 +643,8 @@ export function HandsFreeMode({
 
   // Moves on without grading this question.
   const skipQuestion = useCallback(() => {
-    if (captureFinishedRef.current) return; // already being checked
+    // Not once the answer is being checked.
+    if (phase === 'transcribing' || phase === 'result' || (isListening && captureFinishedRef.current)) return;
     abortSpeech();
     teardownAudio();
     if (currentIndexRef.current < questions.length - 1) {
@@ -418,7 +652,7 @@ export function HandsFreeMode({
     } else {
       endSession();
     }
-  }, [goToQuestion, teardownAudio, endSession, questions]);
+  }, [goToQuestion, teardownAudio, endSession, questions, phase, isListening]);
 
   commandRef.current = (command) => {
     if (!activeRef.current) return;
@@ -430,285 +664,322 @@ export function HandsFreeMode({
     else endSession();
   };
 
-  const submitTypedAnswer = useCallback(async () => {
-    const typed = typedAnswer.trim();
-    if (!typed) return;
-    const q = questions[currentIndexRef.current];
-    setError(null);
-    noAnswerCountRef.current = 0;
-    await presentResult(gradeAnswer(q, typed), typed);
-  }, [typedAnswer, questions, presentResult]);
-
-  const retryRecording = useCallback(() => {
-    if (!streamRef.current) return;
-    setError(null);
-    startCapture();
-  }, [startCapture]);
-
-  const finishHow = sayDone ? 'say “done”' : 'tap “Done”';
-
-  const statusText: Record<Phase, string> = {
-    off: '',
-    asking: 'Reading the question…',
-    listening: 'Waiting for you to start…',
-    stalled: 'Take your time…',
-    capturing: 'Listening — go ahead…',
-    transcribing: 'Checking your answer…',
-    'no-answer': "Didn't catch that…",
-    typing: '',
-    result: '',
-    complete: 'Session complete 🎉',
+  // The big button in the middle of the bottom controls: Submit, or Next on a result.
+  const primary = () => {
+    if (isListening) finishCapture('answered');
+    else if (phase === 'editing') void submitDraft();
+    // Submit becomes Next in place: a double tap on Submit shouldn't skip the result.
+    else if (phase === 'result' && performance.now() - resultAtRef.current > 600) requestSkip();
   };
 
-  const cls = {
-    statusBar: 'flex justify-between pb-4 pt-3 text-xs text-muted',
-    sectionLabel: 'mb-2 text-[13px] tracking-[1px] text-muted',
-    status: 'mb-3 text-[15px] text-[#555]',
-    primaryButton:
-      'mt-4 w-full cursor-pointer rounded-2xl border-0 bg-accent py-4 text-base font-semibold text-white',
-    doneButton:
-      'cursor-pointer rounded-xl border border-accent bg-accent px-3 py-3.5 text-sm font-semibold text-white',
-    secondaryButton:
-      'flex-1 cursor-pointer rounded-xl border border-line bg-transparent px-3 py-3.5 text-sm font-semibold text-accent',
-    exitButton:
-      'flex-1 cursor-pointer rounded-xl border border-diff-bad bg-transparent px-3 py-3.5 text-sm font-semibold text-diff-bad',
-    backLink: 'mt-3 w-full cursor-pointer border-0 bg-transparent py-3 text-sm text-muted',
-    overviewKey:
-      'shrink-0 grow-0 basis-[76px] pt-0.5 text-[11px] font-semibold tracking-[1px] text-accent',
-    overviewVal: 'flex-1 text-sm leading-normal text-ink',
-    qItem: 'flex gap-2.5 py-2.5 text-[15px] leading-[1.45] text-ink',
-    qId: 'shrink-0 grow-0 basis-8 pt-[3px] text-xs font-bold tracking-[0.5px] text-accent',
+  const tapStage = () => {
+    if (isListening || phase === 'asking') toggleMute();
+    else if (phase === 'result') togglePause();
   };
+  // The same as tapping the middle, for keyboard and screen-reader users.
+  const stageAction = isListening || phase === 'asking'
+    ? { label: muted ? 'Unmute' : 'Mute', pressed: muted }
+    : phase === 'result'
+      ? applied.handsFree
+        ? { label: paused ? 'Resume countdown' : 'Pause countdown', pressed: paused }
+        : { label: paused ? 'Unmute' : 'Mute', pressed: paused }
+      : null;
 
-  if (!question && phase === 'off') {
+  // --- layout -----------------------------------------------------------------
+  // The circle moves between three places, so it is positioned from measured sizes.
+  const stageRef = useRef<HTMLDivElement>(null);
+  const bigQRef = useRef<HTMLDivElement>(null);
+  const smallQRef = useRef<HTMLDivElement>(null);
+  // w is 0 until measured; the circle isn't drawn before then, or its transition
+  // would slide it from a guessed place to the measured one.
+  const [box, setBox] = useState({ w: 0, h: 0, bigQ: 0, smallQ: 0 });
+
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage) return;
+    const measure = () =>
+      setBox({
+        w: stage.clientWidth,
+        h: stage.clientHeight,
+        bigQ: bigQRef.current?.offsetHeight ?? 0,
+        smallQ: smallQRef.current?.offsetHeight ?? 0,
+      });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(stage);
+    if (bigQRef.current) observer.observe(bigQRef.current); // the question reflows when the font loads
+    return () => observer.disconnect();
+  }, [question, phase === 'off']);
+
+  const listenEnd = 40 + 30 + box.bigQ; // bottom of the question while listening
+  const resultEnd = 22 + 20 + box.smallQ; // bottom of the shrunk question
+  const orbs: Record<'listen' | 'mid' | 'compact', Orb> = {
+    listen: { cx: box.w / 2, cy: Math.max(box.h - 122, listenEnd + 112), s: 176, rw: 6, gap: 18 },
+    mid: { cx: box.w / 2, cy: Math.max(box.h * 0.45, resultEnd + 40 + 75), s: 150, rw: 6, gap: 10 },
+    compact: { cx: 60, cy: resultEnd + 22 + 34, s: 68, rw: 4, gap: 6 },
+  };
+  const orb = phase === 'result' ? orbs[resultView] : orbs.listen;
+  const small = phase === 'result' || typing; // the question shrinks to the top
+  const grey = ((isListening || phase === 'asking') && muted) || (phase === 'result' && paused);
+
+  // One segment per question in session order, coloured by this session's grade.
+  // Rebuilt only when an answer is added, not on every mic-level frame.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const given = useMemo(() => new Map(answers().map((a) => [a.question.id, a.result.level])), [index, phase, answers]);
+
+  if (!questions.length) {
     return (
       <div>
-        <p className={cls.status}>No questions available for this session.</p>
-        <button onClick={() => onExit([], false)} className={cls.backLink}>
+        <p className="mb-3 text-[15px] text-[#555]">No questions available for this session.</p>
+        <button onClick={() => onExit([])} className="mt-3 w-full cursor-pointer border-0 bg-transparent py-3 text-sm text-muted">
           ← Back to Home
         </button>
       </div>
     );
   }
 
+  const level = result?.level;
+  const label = level ? LEVEL_LABELS[level] : '';
+  const blurb = level ? LEVEL_BLURBS[level] : '';
+  const placeholder =
+    degraded === 'no-mic'
+      ? 'No microphone — type your answer'
+      : degraded === 'stt-down'
+        ? 'Can’t reach the transcription service — type your answer'
+        : 'Type your answer…';
+
   return (
-    <div>
-      {degraded === 'no-mic' && (
-        <div className="mb-4 rounded-xl border border-line bg-card px-4 py-3 text-sm leading-relaxed text-muted">
-          No microphone access — type each answer instead. Questions are still read aloud.
-        </div>
-      )}
-      {degraded === 'stt-down' && (
-        <div className="mb-4 rounded-xl border border-line bg-card px-4 py-3 text-sm leading-relaxed text-muted">
-          Can’t reach the transcription service — type your answers for now.
-        </div>
-      )}
-      {error && (
-        <div className="mb-4 rounded-xl border border-diff-bad bg-diff-bad-bg px-4 py-3 text-sm leading-relaxed text-diff-bad">
-          {error}
-        </div>
-      )}
-
-      {phase === 'off' && (
-        <div>
-          <div className={cls.statusBar}>
-            <span>This session</span>
-            <span>
-              {questions.length} question{questions.length === 1 ? '' : 's'} · ~
-              {Math.max(1, Math.round(questions.length * 0.6))} min
-            </span>
-          </div>
-
-          <div className="mb-5 mt-1 rounded-xl bg-card p-4">
-            <div className="mb-2.5 flex gap-3">
-              <span className={cls.overviewKey}>WAIT</span>
-              <span className={cls.overviewVal}>
-                {listenWait === 'forever'
-                  ? `Forever — ${finishHow} when you’ve finished.`
-                  : `${LISTEN_WAITS.find((w) => w.id === listenWait)?.label} of quiet, then it checks your answer.`}
-                {sayDone && listenWait !== 'forever' && ' Say “done” to finish sooner.'}
+    <div className="fixed inset-0 z-10 bg-page">
+      <div className="relative mx-auto flex h-full max-w-[420px] flex-col">
+        {/* Top: section, count and one bar segment per question */}
+        <div className="flex-none px-[22px] pt-4">
+          <div className="mb-3.5 flex items-center justify-between text-[13px] text-muted">
+            <span className="truncate pr-3">{title}</span>
+            <span className="flex flex-none items-center gap-2.5">
+              <span className="tabular-nums">
+                {index + 1} / {questions.length}
               </span>
-            </div>
-            {sayDone && (
-              <div className="mb-2.5 flex gap-3">
-                <span className={cls.overviewKey}>VOICE</span>
-                <span className={cls.overviewVal}>
-                  Say “done” to check your answer, “skip” for the next question, “restart” to
-                  start the answer again, or “end session”. Pause after each one.
-                </span>
-              </div>
-            )}
-            <div className="mb-2.5 flex gap-3">
-              <span className={cls.overviewKey}>GRADING</span>
-              <span className={cls.overviewVal}>
-                Each answer earns Bronze, Silver or Gold, by how close you get.
-              </span>
-            </div>
-            <div className="flex gap-3">
-              <span className={cls.overviewKey}>FEEDBACK</span>
-              <span className={cls.overviewVal}>
-                {selectedFeedback.label} — {selectedFeedback.blurb.toLowerCase()}
-                {'. Tap "Next question" to skip it.'}
-              </span>
-            </div>
-          </div>
-
-          <div className={cls.sectionLabel}>QUESTIONS</div>
-          <ol className="mt-1 list-none p-0">
-            {questions.slice(0, OVERVIEW_PREVIEW).map((q, i, shown) => {
-              const noBorder = i === shown.length - 1 && questions.length <= OVERVIEW_PREVIEW;
-              return (
-                <li
-                  key={q.id}
-                  className={`${cls.qItem} ${noBorder ? 'border-b-0' : 'border-b border-b-[#ececec]'}`}
-                >
-                  <span className={cls.qId}>Q{q.id}</span>
-                  <span>{q.question}</span>
-                </li>
-              );
-            })}
-            {questions.length > OVERVIEW_PREVIEW && (
-              <li className={`${cls.qItem} border-b-0 !text-muted`}>
-                <span className={cls.qId} />
-                <span>+ {questions.length - OVERVIEW_PREVIEW} more</span>
-              </li>
-            )}
-          </ol>
-
-          <p className="mb-5 mt-[18px] text-xs leading-normal text-muted">
-            {listenWait === 'forever'
-              ? `Each question is read aloud and waits for you. To check your answer, ${finishHow}.`
-              : 'Hands-free from here: each question is read aloud, you answer, and it moves on by itself once you stop talking.'}
-            {' '}Change the wait in Settings.
-          </p>
-
-          <button onClick={startSession} className={cls.primaryButton}>
-            Start Listening
-          </button>
-          <button onClick={() => onExit([], false)} className={cls.backLink}>
-            ← Back to Home
-          </button>
-        </div>
-      )}
-
-      {phase !== 'off' && (
-        <div>
-          <div className={cls.statusBar}>
-            <span>
-              Question {index + 1} of {questions.length}
-            </span>
-            <span>Hands-free</span>
-          </div>
-          <div className="mb-4">
-            <QuestionBar
-              ids={questions.map((q) => q.id)}
-              progress={progress}
-              currentId={question.id}
-            />
-          </div>
-          <div className={cls.sectionLabel}>QUESTION {question.id}</div>
-          <h1 className="mb-6 text-xl font-semibold leading-normal text-ink">{question.question}</h1>
-
-          {isListening && (
-            <div className="my-10 text-center">
-              <div className="mx-auto flex h-[120px] w-[120px] animate-micpulse items-center justify-center rounded-full border-[3px] border-accent">
-                <div
-                  className="text-[40px] transition-transform duration-100 ease-out"
-                  style={{ transform: `scale(${1 + Math.min(micLevel * 3, 0.6)})` }}
-                >
-                  🎙️
-                </div>
-              </div>
-              <div className="mt-4 text-sm font-medium text-accent">
-                {statusText[phase] || 'Listening…'}
-              </div>
-            </div>
-          )}
-
-          {!isListening && statusText[phase] && (
-            <p className={cls.status}>{statusText[phase]}</p>
-          )}
-
-          {isListening && (
-            <div className="mt-6 text-center">
-              <span className="block text-xs text-muted">
-                {listenWait === 'forever'
-                  ? `Take as long as you like, then ${finishHow}`
-                  : `${sayDone ? 'Say or tap' : 'Tap'} “Done”, or stay quiet for ${listenWait} seconds`}
-              </span>
-              {sayDone && (
-                <span className="mt-1 block text-xs text-muted">
-                  Also: “skip”, “restart”, “end session”
-                </span>
-              )}
-            </div>
-          )}
-
-          {phase === 'typing' && (
-            <div className="mt-2">
-              <textarea
-                value={typedAnswer}
-                onChange={(e) => setTypedAnswer(e.target.value)}
-                rows={4}
-                autoFocus
-                placeholder="Type your answer…"
-                className="w-full resize-y rounded-xl border border-line bg-white p-3 text-[15px] leading-relaxed text-ink outline-none focus:border-accent"
-              />
               <button
-                onClick={submitTypedAnswer}
-                disabled={!typedAnswer.trim()}
-                className={`${cls.primaryButton} disabled:cursor-default disabled:opacity-40`}
+                onClick={() => setSheet(true)}
+                aria-label="Options"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-line bg-white text-accent"
               >
-                Check answer
+                <Ellipsis size={20} {...ICON} />
               </button>
-              {micAvailableRef.current && streamRef.current && degraded === '' && (
-                <button
-                  onClick={retryRecording}
-                  className="mt-2 w-full cursor-pointer rounded-xl border border-line bg-transparent py-3.5 text-sm font-semibold text-accent"
-                >
-                  Try recording again
-                </button>
-              )}
-            </div>
-          )}
+            </span>
+          </div>
+          <GradeBar questions={questions} given={given} current={index} waiting={phase !== 'result'} />
+        </div>
 
-          {phase === 'result' && result && <DiffResult transcript={transcript} result={result} />}
-
-          {phase === 'result' && (
-            <button onClick={requestSkip} className={cls.primaryButton}>
-              Next question &rarr;
+        {/* The middle: tap to mute while listening, or to pause the countdown on a result */}
+        <div
+          ref={stageRef}
+          onClick={tapStage}
+          className={`relative flex-1 ${phase === 'editing' ? 'overflow-y-auto' : 'cursor-pointer overflow-hidden'}`}
+        >
+          {stageAction && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                tapStage();
+              }}
+              aria-pressed={stageAction.pressed}
+              className="sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:left-1/2 focus-visible:top-2 focus-visible:z-20 focus-visible:-translate-x-1/2 focus-visible:rounded-full focus-visible:bg-accent focus-visible:px-3 focus-visible:py-1 focus-visible:text-sm focus-visible:text-white"
+            >
+              {stageAction.label}
             </button>
           )}
-
-          {isListening ? (
-            <div className="mt-4 grid grid-cols-2 gap-2.5">
-              <button onClick={iAmDone} className={cls.doneButton}>
-                Done — check it
-              </button>
-              <button onClick={skipQuestion} className={cls.secondaryButton}>
-                Skip
-              </button>
-              <button onClick={repeatQuestion} className={cls.secondaryButton}>
-                Restart
-              </button>
-              <button onClick={endSession} className={cls.exitButton}>
-                End session
-              </button>
+          {/* Hidden copies of the question at both sizes, to measure */}
+          <div className="invisible absolute inset-x-7 top-0" aria-hidden>
+            <div ref={bigQRef} className="text-[34px] font-semibold leading-[1.2] tracking-[-0.3px]">
+              {question.question}
             </div>
-          ) : (
-            <div className="mt-4 flex gap-2.5">
-              {phase !== 'complete' && (
-                <button onClick={repeatQuestion} className={cls.secondaryButton}>
-                  Repeat Question
-                </button>
+            <div ref={smallQRef} className="text-xl font-semibold leading-[1.25]">
+              {question.question}
+            </div>
+          </div>
+
+          <div className={`absolute inset-x-7 transition-[top] ${MOVE} ${small ? 'top-[22px]' : 'top-10'}`}>
+            <div
+              className={`transition-all ${MOVE} ${small ? 'mb-1 text-xs' : 'mb-3 text-sm'} ${
+                'text-muted'
+              }`}
+            >
+              Question {question.id}
+            </div>
+            <h1
+              className={`font-semibold transition-all ${MOVE} ${
+                small ? 'text-xl leading-[1.25]' : 'text-[34px] leading-[1.2] tracking-[-0.3px]'
+              } ${grey ? 'text-[#6b6b6b]' : 'text-ink'}`}
+            >
+              {question.question}
+            </h1>
+            {phase === 'editing' && (
+              <>
+                <AnswerEditor
+                  value={draft}
+                  onChange={setDraft}
+                  answer={question.answer}
+                  typing={typing}
+                  onTypingChange={setTyping}
+                  onSubmit={() => void submitDraft()}
+                  placeholder={placeholder}
+                />
+                {typeFallback && !typing && (
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      abortSpeech(); // or the app's own "type the answer instead" is recorded
+                      noAnswerCountRef.current = 0;
+                      setTypeFallback(false);
+                      startCapture();
+                    }}
+                    className="mt-3 cursor-pointer border-0 bg-transparent p-0 text-sm text-muted underline"
+                  >
+                    Try speaking again
+                  </button>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* The listening circle, which becomes the medal */}
+          {box.w > 0 && (
+            <div
+              className={`pointer-events-none absolute transition-all ${MOVE} ${phase === 'editing' ? 'opacity-0' : ''}`}
+              style={{ left: orb.cx - orb.s / 2, top: orb.cy - orb.s / 2, width: orb.s, height: orb.s }}
+              role={isListening || phase === 'asking' ? 'img' : undefined}
+              aria-label={
+                isListening ? (muted ? 'Muted. Tap to carry on.' : 'Listening. Tap to mute.')
+                : phase === 'asking' ? (muted ? 'Muted. Tap to unmute.' : 'Reading the question. Tap to mute.')
+                : undefined
+              }
+            >
+              <div
+                className={`absolute inset-0 rounded-full transition-opacity ${
+                  phase === 'result' && !applied.handsFree ? 'opacity-0' : ''
+                }`}
+                style={{
+                  background: `conic-gradient(${grey ? '#a3a3a3' : '#3d5a80'} 0 ${ring * 100}%, #e4e1da ${ring * 100}% 100%)`,
+                }}
+              >
+                <div className={`absolute rounded-full bg-page transition-all ${MOVE}`} style={{ inset: orb.rw }} />
+              </div>
+              <div
+                className={`absolute flex items-center justify-center rounded-full transition-all ${MOVE} ${
+                  phase === 'result' ? 'opacity-0' : ''
+                } ${grey ? 'bg-[#e4e1da]' : 'bg-accent-soft'} ${phase === 'transcribing' ? 'animate-pulse motion-reduce:animate-none' : ''}`}
+                style={{ inset: orb.gap }}
+              >
+                {muted && (isListening || phase === 'asking') ? (
+                  <MicOff size={44} {...ICON} className="text-muted" />
+                ) : (
+                  <div className="flex h-11 items-center gap-1">
+                    {BARS.map((i) => {
+                      const weight = 1 - Math.abs(i - 3) / 5;
+                      const loud = isListening ? Math.min(1, micLevel * 8) : 0;
+                      return (
+                        <span
+                          key={i}
+                          className="w-1 rounded-sm bg-accent transition-[height] duration-100 ease-out"
+                          style={{ height: 6 + loud * 38 * weight * (0.6 + 0.4 * Math.random()) }}
+                        />
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+              {level && (
+                <div
+                  className={`medal-${level} absolute rounded-full transition-all ${MOVE} ${
+                    phase === 'result' ? (paused ? 'opacity-30' : 'opacity-100') : 'opacity-0'
+                  }`}
+                  style={{ inset: orb.gap }}
+                />
               )}
-              <button onClick={endSession} className={cls.exitButton}>
-                End session
-              </button>
+              {phase === 'result' && paused && !applied.handsFree && (
+                <div className="absolute inset-0 flex items-center justify-center" role="img" aria-label="Muted">
+                  <MicOff size={44} {...ICON} className="text-accent" />
+                </div>
+              )}
+              {phase === 'result' && paused && applied.handsFree && (
+                <div className="absolute inset-0 flex items-center justify-center" style={{ gap: orb.s * 0.07 }} role="img" aria-label="Paused">
+                  <i className="rounded-sm bg-accent" style={{ width: orb.s * 0.075, height: orb.s * 0.26 }} />
+                  <i className="rounded-sm bg-accent" style={{ width: orb.s * 0.075, height: orb.s * 0.26 }} />
+                </div>
+              )}
             </div>
           )}
+
+          {/* Grade under the medal, then beside it */}
+          {phase === 'result' && level && (
+            <>
+              <div
+                className={`pointer-events-none absolute inset-x-0 text-center transition-opacity duration-300 ${
+                  resultView === 'mid' ? 'opacity-100 delay-300' : 'opacity-0'
+                }`}
+                style={{ top: orbs.mid.cy + 75 + 22 }}
+              >
+                <div className={`text-[44px] font-bold leading-none tracking-[-0.5px] ${MARK_STYLE[level].text}`}>{label}</div>
+                <div className="mt-2 text-lg text-muted">{blurb}</div>
+              </div>
+              <div
+                className={`pointer-events-none absolute left-[110px] transition-opacity duration-300 ${
+                  resultView === 'compact' ? 'opacity-100 delay-300' : 'opacity-0'
+                }`}
+                style={{ top: orbs.compact.cy - 26 }}
+              >
+                <div className={`text-[30px] font-bold leading-none tracking-[-0.3px] ${MARK_STYLE[level].text}`}>{label}</div>
+                <div className="mt-1.5 text-[15px] text-muted">{blurb}</div>
+              </div>
+              {resultView === 'compact' && result && (
+                <div
+                  className="absolute inset-x-[26px] bottom-0 animate-rise overflow-y-auto pb-4 motion-reduce:animate-none"
+                  style={{ top: orbs.compact.cy + 34 + 22 }}
+                >
+                  {applied.feedbackLevel === 'full' && level !== 'gold' && (
+                    <p className="mb-4 rounded-r-xl border-l-[3px] border-accent bg-accent-soft p-3 text-[15px] leading-normal text-[#444]">
+                      {result.feedback}
+                    </p>
+                  )}
+                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" />
+                </div>
+              )}
+            </>
+          )}
         </div>
-      )}
+
+        {/* Bottom controls */}
+        {!typing && (
+          <div className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-3">
+            <DockButton label="End session" onClick={endSession}>
+              <X size={22} {...ICON} />
+            </DockButton>
+            {phase !== 'result' && (
+              // Clears what was heard, reads the question again and listens again.
+              <DockButton label="Restart" onClick={repeatQuestion} disabled={phase === 'transcribing' || phase === 'off'}>
+                <RotateCcw size={21} {...ICON} />
+              </DockButton>
+            )}
+            <DockButton
+              label={phase === 'result' ? 'Next' : 'Submit'}
+              onClick={primary}
+              primary
+              disabled={!(isListening || phase === 'result' || (phase === 'editing' && draft.trim()))}
+            >
+              {phase === 'result' ? <ArrowRight size={28} {...ICON} /> : <Check size={30} {...ICON} />}
+            </DockButton>
+            {phase !== 'result' && (
+              <DockButton label="Skip" onClick={skipQuestion} disabled={phase === 'transcribing' || phase === 'off'}>
+                <ChevronsRight size={24} {...ICON} />
+              </DockButton>
+            )}
+          </div>
+        )}
+
+        <SettingsSheet open={sheetOpen} onClose={closeSheet} />
+      </div>
     </div>
   );
 }
