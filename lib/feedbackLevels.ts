@@ -1,12 +1,14 @@
 /**
- * How much the app tells you after each attempt, chosen on the Settings screen
- * and remembered in localStorage (see progressStore.ts). This only changes
- * what's *spoken* in hands-free mode and whether the correct answer is read
- * back - the on-screen result (verdict + green/red diff) is always shown.
+ * How much the app shows and says after each answer, chosen in the session's
+ * Settings sheet and remembered in localStorage (see progressStore.ts).
  *
- * Any of these can be cut short by tapping "Next question" while it's playing.
+ * - none: the grade only.
+ * - limited: the grade and the word chips.
+ * - full: the grade, the feedback sentence and the word chips.
+ *
+ * Reading the catechism answer back is a separate setting (`readAnswer`).
  */
-export type FeedbackLevel = 'brief' | 'full' | 'repeat' | 'full-repeat';
+export type FeedbackLevel = 'full' | 'limited' | 'none';
 
 export const DEFAULT_FEEDBACK_LEVEL: FeedbackLevel = 'full';
 
@@ -15,16 +17,18 @@ export const FEEDBACK_LEVELS: ReadonlyArray<{
   label: string;
   blurb: string;
 }> = [
-  { id: 'brief', label: 'Brief', blurb: 'One-line summary, no word list' },
-  { id: 'full', label: 'Full', blurb: 'What you missed and how to fix it' },
-  { id: 'repeat', label: 'Say answer', blurb: 'Short summary, then the answer read back' },
-  { id: 'full-repeat', label: 'Full + answer', blurb: 'Full feedback, then the answer read back' },
+  { id: 'full', label: 'Full', blurb: 'Grade, feedback sentence and word chips' },
+  { id: 'limited', label: 'Limited', blurb: 'Grade and word chips' },
+  { id: 'none', label: 'None', blurb: 'Grade only' },
 ];
 
-export function feedbackLevelIsFull(level: FeedbackLevel): boolean {
-  return level === 'full' || level === 'full-repeat';
-}
-
-export function feedbackLevelReadsAnswer(level: FeedbackLevel): boolean {
-  return level === 'repeat' || level === 'full-repeat';
+/**
+ * Settings saved before Full / Limited / None used four other levels. Maps
+ * each to the new level, and whether it read the answer back.
+ */
+export function migrateFeedbackLevel(old: string): { level: FeedbackLevel; readAnswer: boolean } {
+  if (old === 'brief') return { level: 'limited', readAnswer: false };
+  if (old === 'repeat') return { level: 'limited', readAnswer: true };
+  if (old === 'full-repeat') return { level: 'full', readAnswer: true };
+  return { level: DEFAULT_FEEDBACK_LEVEL, readAnswer: false };
 }

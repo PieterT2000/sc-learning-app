@@ -35,9 +35,14 @@ const config: Config = {
           '0%, 100%': { transform: 'scale(1)', opacity: '1' },
           '50%': { transform: 'scale(1.08)', opacity: '0.7' },
         },
+        rise: {
+          from: { opacity: '0', transform: 'translateY(8px)' },
+          to: { opacity: '1', transform: 'none' },
+        },
       },
       animation: {
         micpulse: 'micpulse 2s infinite',
+        rise: 'rise .35s .45s both',
       },
     },
   },

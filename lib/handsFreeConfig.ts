@@ -14,8 +14,9 @@
  *   forever, or is stopping the recording by hand.
  * - audioBitsPerSecond: low bitrate is plenty for speech, and keeps even a
  *   10-minute recording under the host's ~4.5 MB upload limit.
- * - resultPauseMs: a short breath after the spoken result before the loop
- *   moves to the next question.
+ * - resultCountdownMs: with Hands-free on, how long the ring around the medal
+ *   takes to count down to the next question, once the result has been read
+ *   aloud. Longer when there is more on screen to read.
  */
 export const HANDS_FREE_CONFIG = {
   speechRmsThreshold: 0.02,
@@ -24,19 +25,19 @@ export const HANDS_FREE_CONFIG = {
   maxRecordingMs: 3 * 60_000,
   maxRecordingForeverMs: 10 * 60_000,
   audioBitsPerSecond: 32_000,
-  resultPauseMs: 2500,
+  resultCountdownMs: { none: 3000, limited: 5000, full: 7000 },
 };
 
 /** How long a quiet pause lasts before hands-free checks the answer (Settings). */
-export type ListenWait = '3' | '10' | '30' | 'forever';
+export type ListenWait = '1.5' | '10' | '30' | 'forever';
 
 export const DEFAULT_LISTEN_WAIT: ListenWait = '10';
 
 export const LISTEN_WAITS: ReadonlyArray<{ id: ListenWait; label: string; blurb: string }> = [
-  { id: '3', label: '3 seconds', blurb: 'Quick-fire, for answers you know well' },
-  { id: '10', label: '10 seconds', blurb: 'Room to remember the next phrase' },
-  { id: '30', label: '30 seconds', blurb: 'Plenty of thinking time' },
-  { id: 'forever', label: 'Wait forever', blurb: 'Only checks when you say or tap “Done”' },
+  { id: '1.5', label: '1.5s', blurb: 'Quick-fire, for answers you know well' },
+  { id: '10', label: '10s', blurb: 'Room to remember the next phrase' },
+  { id: '30', label: '30s', blurb: 'Plenty of thinking time' },
+  { id: 'forever', label: '∞', blurb: 'Only checks when you say or tap “Done”' },
 ];
 
 export interface ListenTimings {
