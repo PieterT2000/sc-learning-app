@@ -44,6 +44,9 @@ is('a one-letter slip in a hard word is forgiven', 33, "Justification is an act 
   }
   is('Q18 a different word there is not forgiven', 18, q18('wherein'), 'silver');
 }
+is('Q17 "an estate" heard as "a state"', 17, 'The fall brought mankind into a state of sin and misery', 'gold');
+is('Q13 "the estate" heard as "the state"', 13, 'Our first parents, being left to the freedom of their own will, fell from the state wherein they were created, by sinning against God', 'gold');
+is('Q20 "an estate" heard as "a state" (twice in the answer)', 20, 'God having, out of his mere good pleasure, from all eternity, elected some to everlasting life, did enter into a covenant of grace, to deliver them out of the state of sin and misery, and to bring them into a state of salvation by a Redeemer', 'gold');
 is('Q17 "fall" heard as "fool"', 17, 'The fool brought mankind into an estate of sin and misery', 'gold');
 is('Q17 "fall" heard as "full"', 17, 'The full brought mankind into an estate of sin and misery', 'gold');
 is('Q19 "fall" heard as "full"', 19, 'All mankind, by their full, lost communion with God, are under his wrath and curse, and so made liable to all miseries in this life, to death itself, and to the pains of hell for ever', 'gold');
