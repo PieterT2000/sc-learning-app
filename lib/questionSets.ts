@@ -42,7 +42,7 @@ export const QUESTION_SETS: ReadonlyArray<QuestionSet> = [
 
   // --- categories ---------------------------------------------------
   { id: 'c1', label: 'God', level: 2, from: 1, to: 12 },
-  { id: 'c2', label: 'Fall', level: 2, from: 13, to: 19 },
+  { id: 'c2', label: 'The Fall', level: 2, from: 13, to: 19 },
   { id: 'c3', label: 'Salvation', level: 2, from: 20, to: 31 },
   { id: 'c4', label: 'Benefits of Salvation', level: 2, from: 32, to: 38 },
   { id: 'c5', label: 'Moral Law', level: 2, from: 39, to: 44 },
