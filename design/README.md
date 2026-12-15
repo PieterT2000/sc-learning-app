@@ -17,7 +17,7 @@ To view them, open the files directly in a browser.
 
 ## Approved
 
-All three approved screens work together in [hands-free/session.html](hands-free/session.html): four questions with working settings, listening, editing and results.
+All four approved screens work together in [hands-free/session.html](hands-free/session.html): four questions with working settings, listening, editing, results and the session summary.
 
 ### Listening screen
 
@@ -70,23 +70,36 @@ Shown after listening when "Edit text before submitting" is on.
 - The raw "You said: …" line is removed; the word chips already show it.
 - **Bottom controls:** End, Settings, Next. Skip is hidden.
 
+### Session summary
+
+Shown when you tap End or finish the last question.
+
+- **Top:** the section title, larger than during the session, and the progress bar coloured by grade. The question count is hidden.
+- **Opening view:** the four medals (Gold, Silver, Bronze, no grade) large, each with its count. Below them, a row of three figures: questions answered, time taken, and ↑ improved (questions whose overall mark went up). Then "Tap a medal to see your answers". Nothing moves until you tap.
+- No "Well done" headline, and nothing says the session ended early.
+- **Tap a medal:** the medals and the row of figures shrink and glide into a row at the top, and the answers with that medal rise in underneath. Each answer shows its word chips and the catechism answer.
+- **At the top:** tap another medal to switch, or tap "improved" to see the questions that went up (each with its mark before → after). Tap the selected one again to see every answer, weakest first; tap a question to open it. A medal with a count of 0 can't be tapped.
+- **Back:** swipe down, or scroll up, at the top of the list to return to the opening view.
+- The ↑ mark on improved questions always shows.
+- **Bottom controls:** Retry ungraded, Done (large, centre), Retry silver and below. Each retry starts a session of just those questions, and greys out when there are none. Settings is not on this screen.
+
 ## For implementation
 
 - **Mishearing dictionary.** The suggestions on the edit screen come from a JSON dictionary of words Whisper commonly mishears, each with one or two suggestions. Developers will add to it as testing finds new mishearings, so it needs thorough documentation: its format, how to add an entry, and how to check a change.
 - **Grading doesn't change.** The mockup's grading is a stand-in that counts word differences; the app keeps `lib/scoring.ts`.
 - **Settings that change meaning:** the Feedback setting (Full/Limited/None) replaces the four current feedback levels, the Hands-free toggle is new, and the shortest listening time becomes 1.5 seconds.
 - **Removed:** the Speak & edit mode, the Repeat Question button and the "You said" line.
-- **New:** Skip, tap-to-mute, tap-to-pause on the result, and the mishearing suggestions.
+- **New:** Skip, tap-to-mute, tap-to-pause on the result, the mishearing suggestions, and on the summary the time taken and the two retry buttons.
+- **Summary changes:** the "Practise the N with no grade / below Gold" button becomes two buttons (Retry ungraded, Retry silver and below); the grade tiles, "Moved up" sentence and "Tap a question…" line are replaced by the medal view. The session needs to record its start time.
 
 ## Next
 
 In order:
 
-1. **Session summary:** the screen at the end of a session. Can reuse the medals, word chips and progress bar.
-2. **Home**, where sessions start. Settings now lives in the session, so Home may not need its own Settings screen.
-3. **Progress grid** (all 107 questions).
-4. **Question picker.**
-5. **First-run screen**, which doesn't exist yet.
+1. **Home**, where sessions start. Settings now lives in the session, so Home may not need its own Settings screen.
+2. **Progress grid** (all 107 questions).
+3. **Question picker.**
+4. **First-run screen**, which doesn't exist yet.
 
 Not yet decided: what happens to the overview screen Hands-Free shows before a session starts.
 
