@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { loadSettings, saveSettings } from '@/lib/progressStore';
-import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
+import { useState } from 'react';
+import { ALL_SET_ID, childSets, questionSetById, questionSetSize, type QuestionSet } from '@/lib/questionSets';
 
 const LABEL_SIZE = ['text-base', 'text-sm', 'text-sm', 'text-[13px]'] as const;
 
@@ -49,20 +48,18 @@ function SetBox({
   );
 }
 
-export function QuestionSetPicker({ onBack }: { onBack: () => void }) {
-  const [selected, setSelected] = useState<string>(ALL_SET_ID);
-
-  useEffect(() => {
-    setSelected(loadSettings().questionSetId);
-  }, []);
-
-  const choose = (id: string) => {
-    saveSettings({ questionSetId: id });
-    onBack();
-  };
+export function QuestionSetPicker({
+  onBack,
+  onStart,
+}: {
+  onBack: () => void;
+  onStart: (setId: string) => void;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const chosen = selected ? questionSetById(selected) : null;
 
   return (
-    <div className="flex flex-col">
+    <div className="flex flex-col pb-24">
       <div className="flex items-center justify-between pb-4 pt-3 text-xs text-muted">
         <button
           onClick={onBack}
@@ -73,7 +70,22 @@ export function QuestionSetPicker({ onBack }: { onBack: () => void }) {
         <span>Choose questions</span>
       </div>
 
-      <SetBox set={questionSetById(ALL_SET_ID)} selected={selected} onChoose={choose} />
+      <SetBox
+        set={questionSetById(ALL_SET_ID)}
+        selected={selected ?? ''}
+        onChoose={(id) => setSelected(id === selected ? null : id)}
+      />
+
+      {chosen && (
+        <div className="fixed inset-x-0 bottom-0 mx-auto max-w-[420px] bg-page px-6 pb-6 pt-3">
+          <button
+            onClick={() => onStart(chosen.id)}
+            className="min-h-14 w-full cursor-pointer rounded-full border-0 bg-accent px-4 py-3 text-base font-medium text-white"
+          >
+            Start · {chosen.label} · {questionSetSize(chosen.id)} questions
+          </button>
+        </div>
+      )}
     </div>
   );
 }
