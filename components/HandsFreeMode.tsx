@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade } from '@/lib/scoring';
+import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
 import { transcribeAudio } from '@/lib/transcribeAudio';
@@ -47,24 +47,27 @@ type Orb = { cx: number; cy: number; s: number; rw: number; gap: number };
 const MOVE = 'duration-[600ms] ease-[cubic-bezier(.45,0,.2,1)]';
 const BARS = [0, 1, 2, 3, 4, 5, 6];
 
-function DockButton({
+export function DockButton({
   label,
   onClick,
   children,
   primary,
   disabled,
+  wide,
 }: {
   label: string;
   onClick: () => void;
   children: React.ReactNode;
   primary?: boolean;
   disabled?: boolean;
+  /** Room for a two-line label. */
+  wide?: boolean;
 }) {
   return (
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`flex w-[70px] cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent text-[11px] disabled:cursor-default disabled:opacity-40 ${
+      className={`flex ${wide ? 'w-[100px] leading-tight' : 'w-[70px]'} cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent text-[11px] disabled:cursor-default disabled:opacity-40 ${
         primary ? 'font-semibold text-accent' : 'text-muted'
       }`}
     >
@@ -79,6 +82,38 @@ function DockButton({
       </span>
       {label}
     </button>
+  );
+}
+
+/** One segment per question in session order, coloured by the grade given this session. */
+export function GradeBar({
+  questions,
+  given,
+  current,
+  waiting,
+}: {
+  questions: CatechismQuestion[];
+  given: Map<number, Level>;
+  /** Index of the question being asked, drawn taller. */
+  current?: number;
+  /** The current question has no grade yet: outlined. */
+  waiting?: boolean;
+}) {
+  return (
+    <div className={`flex h-[9px] items-center ${questions.length <= 40 ? 'gap-[3px]' : ''}`} aria-hidden>
+      {questions.map((q, i) => {
+        const g = given.get(q.id);
+        const isCurrent = i === current;
+        return (
+          <span
+            key={q.id}
+            className={`flex-1 rounded-sm transition-colors duration-500 ${isCurrent ? 'h-[9px]' : 'h-[5px]'} ${
+              isCurrent && waiting ? 'bg-white shadow-[inset_0_0_0_2px_#3d5a80]' : g ? MARK_STYLE[g].fill : 'bg-[#e4e1da]'
+            }`}
+          />
+        );
+      })}
+    </div>
   );
 }
 
@@ -695,21 +730,7 @@ export function HandsFreeMode({
               </button>
             </span>
           </div>
-          <div className={`flex h-[9px] items-center ${questions.length <= 40 ? 'gap-[3px]' : ''}`} aria-hidden>
-            {questions.map((q, i) => {
-              const g = given.get(q.id);
-              const current = i === index;
-              const waiting = current && phase !== 'result';
-              return (
-                <span
-                  key={q.id}
-                  className={`flex-1 rounded-sm transition-colors duration-500 ${current ? 'h-[9px]' : 'h-[5px]'} ${
-                    waiting ? 'bg-white shadow-[inset_0_0_0_2px_#3d5a80]' : g ? MARK_STYLE[g].fill : 'bg-[#e4e1da]'
-                  }`}
-                />
-              );
-            })}
-          </div>
+          <GradeBar questions={questions} given={given} current={index} waiting={phase !== 'result'} />
         </div>
 
         {/* The middle: tap to mute while listening, or to pause the countdown on a result */}

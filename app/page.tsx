@@ -24,15 +24,14 @@ export default function Home() {
   const [view, setView] = useState<View>('home');
   const [sessionTitle, setSessionTitle] = useState('');
   const [sessionQuestions, setSessionQuestions] = useState<CatechismQuestion[]>([]);
-  const [summary, setSummary] = useState<{ answers: SessionAnswer[]; completed: boolean }>({
-    answers: [],
-    completed: false,
-  });
+  const [summaryAnswers, setSummaryAnswers] = useState<SessionAnswer[]>([]);
+  const [startedAt, setStartedAt] = useState(0);
 
   // Called from a tap (Begin Session, Practise again): iOS only unlocks audio inside one.
   const startSession = (questions: CatechismQuestion[]) => {
     primeVoices();
     setSessionQuestions(questions);
+    setStartedAt(Date.now());
     setView('session');
   };
 
@@ -43,10 +42,10 @@ export default function Home() {
     startSession(getSessionQuestions(idsForQuestionSet(questionSetId)));
   };
 
-  // Anything answered gets a review screen; otherwise straight home.
-  const endSession = (answers: SessionAnswer[], completed: boolean) => {
-    setSummary({ answers, completed });
-    setView(answers.length > 0 ? 'summary' : 'home');
+  // Every session ends on the review page, even with nothing answered.
+  const endSession = (answers: SessionAnswer[]) => {
+    setSummaryAnswers(answers);
+    setView('summary');
   };
 
   return (
@@ -80,9 +79,10 @@ export default function Home() {
 
       {view === 'summary' && (
         <SessionSummary
-          answers={summary.answers}
-          totalQuestions={sessionQuestions.length}
-          completed={summary.completed}
+          title={sessionTitle}
+          questions={sessionQuestions}
+          answers={summaryAnswers}
+          startedAt={startedAt}
           onPractiseAgain={(ids) => startSession(getSessionQuestions(ids))}
           onDone={() => setView('home')}
         />
