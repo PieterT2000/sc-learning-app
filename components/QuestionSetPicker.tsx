@@ -50,9 +50,9 @@ export function QuestionSetPicker({
         <button
           onClick={onBack}
           aria-label="Back"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink"
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-accent"
         >
-          <ChevronLeft size={26} />
+          <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
         <h1 className="text-xl font-semibold text-ink">Categories</h1>
       </div>

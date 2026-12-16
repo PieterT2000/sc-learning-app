@@ -26,7 +26,7 @@ import { AnswerEditor } from './AnswerEditor';
 import { SettingsSheet } from './SettingsSheet';
 
 // Lucide icons, drawn a little thinner than their default 2 to sit with Noto Serif.
-const ICON = { strokeWidth: 1.75, 'aria-hidden': true } as const;
+const ICON = { strokeWidth: 2.25, 'aria-hidden': true } as const;
 
 type Phase =
   | 'off'

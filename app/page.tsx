@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { HandsFreeMode } from '@/components/HandsFreeMode';
 import { SettingsScreen } from '@/components/SettingsScreen';
 import { QuestionSetPicker } from '@/components/QuestionSetPicker';
+import { CatechismScreen } from '@/components/CatechismScreen';
 import { WindowScreens } from '@/components/WindowScreens';
 import { SessionSummary } from '@/components/SessionSummary';
 import { primeVoices } from '@/lib/tts';
@@ -11,7 +12,7 @@ import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { idsForQuestionSet, questionSetById } from '@/lib/questionSets';
 
-type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'picker';
+type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'picker' | 'catechism';
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
@@ -54,6 +55,7 @@ export default function Home() {
           onStart={() => startSet('c1')}
           onStartQuestions={startIds}
           onOpenCategories={() => setView('picker')}
+          onOpenCatechism={() => setView('catechism')}
           onOpenSettings={() => setView('settings')}
         />
       )}
@@ -65,6 +67,10 @@ export default function Home() {
           onBack={() => setView('home')}
           onStart={(ids, title) => startIds(title, ids)}
         />
+      )}
+
+      {view === 'catechism' && (
+        <CatechismScreen onBack={() => setView('home')} onStart={(id) => startIds(`Question ${id}`, [id])} />
       )}
 
       {view === 'session' && (

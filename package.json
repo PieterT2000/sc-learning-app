@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "test:scoring": "ts-node --project lib/tsconfig.selftest.json lib/scoring.selftest.ts",
-    "test:progress": "ts-node --project lib/tsconfig.selftest.json lib/progress.selftest.ts"
+    "test:progress": "ts-node --project lib/tsconfig.selftest.json lib/progress.selftest.ts",
+    "test:camera": "ts-node --project lib/tsconfig.selftest.json lib/gridCamera.selftest.ts"
   },
   "dependencies": {
     "diff-match-patch": "^1.0.5",

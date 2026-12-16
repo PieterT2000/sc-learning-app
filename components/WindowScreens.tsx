@@ -43,6 +43,7 @@ export function WindowScreens({
   onStart,
   onStartQuestions,
   onOpenCategories,
+  onOpenCatechism,
   onOpenSettings,
 }: {
   mode: 'home' | 'window';
@@ -53,6 +54,7 @@ export function WindowScreens({
   /** The window page's Start, titled as the button names the questions. */
   onStartQuestions: (title: string, ids: number[]) => void;
   onOpenCategories: () => void;
+  onOpenCatechism: () => void;
   onOpenSettings: () => void;
 }) {
   const home = mode === 'home';
@@ -315,7 +317,14 @@ export function WindowScreens({
       </div>
 
       {home ? (
-        <HomeLinks key="home-links" fade={fade} onStart={onStart} onOpenCategories={onOpenCategories} onOpenSettings={onOpenSettings} />
+        <HomeLinks
+          key="home-links"
+          fade={fade}
+          onStart={onStart}
+          onOpenCategories={onOpenCategories}
+          onOpenCatechism={onOpenCatechism}
+          onOpenSettings={onOpenSettings}
+        />
       ) : (
         <div key="window-body" className={fade}>
           <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted">
@@ -387,16 +396,18 @@ export function WindowScreens({
 const homeButton =
   'inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-accent text-lg font-medium text-white';
 
-/** Under the window on Home: Jump in, Practise Category and Settings. */
+/** Under the window on Home: Jump in, Practise Category, Catechism and Settings. */
 function HomeLinks({
   fade,
   onStart,
   onOpenCategories,
+  onOpenCatechism,
   onOpenSettings,
 }: {
   fade: string;
   onStart: () => void;
   onOpenCategories: () => void;
+  onOpenCatechism: () => void;
   onOpenSettings: () => void;
 }) {
   return (
@@ -404,15 +415,20 @@ function HomeLinks({
       <p className={`mb-6 mt-3 text-sm text-muted ${fade}`}>Tap the window to view your progress</p>
       <div className={`flex w-full flex-col gap-3 ${fade}`}>
         <button onClick={onStart} className={homeButton}>
-          Jump in <ArrowRight size={20} aria-hidden />
+          Jump in <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
         <button onClick={onOpenCategories} className={homeButton}>
-          Practise Category <ArrowRight size={20} aria-hidden />
+          Practise Category <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
-      <button onClick={onOpenSettings} className={`mt-6 ${link} ${fade}`}>
-        Settings
-      </button>
+      <nav className={`mt-6 flex flex-col items-center gap-[18px] ${fade}`}>
+        <button onClick={onOpenCatechism} className={link}>
+          Catechism
+        </button>
+        <button onClick={onOpenSettings} className={link}>
+          Settings
+        </button>
+      </nav>
     </>
   );
 }

@@ -1,0 +1,449 @@
+'use client';
+
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactNode,
+  type WheelEvent,
+} from 'react';
+import { ChevronLeft, Search, X } from 'lucide-react';
+import { getAllQuestions } from '@/lib/progressStore';
+import scripture from '@/lib/scripture.json';
+import {
+  GAP,
+  PAD_TOP,
+  PAD_X,
+  between,
+  boxAt,
+  easeOut,
+  layout,
+  mix,
+  settle,
+  smooth,
+  stretch,
+  zoomAbout,
+  type Cam,
+} from '@/lib/gridCamera';
+
+const questions = getAllQuestions();
+const refsFor = (id: number) => (scripture as Record<string, string[][]>)[id] ?? [];
+
+const TAP_ZOOM = 3.6;
+const OPEN_TOP = 70; // the open question's box starts under the title
+const OPEN_FOOT = 175; // and ends above "Tap to zoom out" and Start
+const FULL: Cam = { x: 0, y: 0, s: 1, p: 0 };
+
+/** Marks every match of `term` in `text`. */
+function highlight(text: string, term: string): ReactNode {
+  const parts = text.split(new RegExp(`(${term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'ig'));
+  return parts.map((p, i) => (i % 2 ? <mark key={i} className="bg-accent-soft text-inherit">{p}</mark> : p));
+}
+
+/**
+ * The full catechism as a zoomable grid of numbered boxes (design/catechism/grid.html).
+ *
+ * React draws the page; the movement doesn't go through React. One camera
+ * (lib/gridCamera.ts) holds the grid's move, zoom and how far an open question
+ * has grown. Drags, pinches and animations change the camera and `paint()`
+ * writes it straight to the page each frame. CSS reads the zoom from `--z`
+ * (0 at full size, 1 zoomed in) to turn the big number into the small one in
+ * front of the question.
+ */
+export function CatechismScreen({ onBack, onStart }: { onBack: () => void; onStart: (id: number) => void }) {
+  const stageRef = useRef<HTMLDivElement>(null);
+  const gridRef = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState<{ w: number; h: number } | null>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const [open, setOpen] = useState<number | null>(null); // the question Start is for
+  const [detail, setDetail] = useState<{ id: number; h: number } | null>(null); // the box drawn open
+  const [search, setSearch] = useState<string | null>(null);
+
+  const cam = useRef<Cam>(FULL);
+  const frame = useRef(0);
+  const zoomedNow = useRef(false);
+  const detailNow = useRef(detail);
+  detailNow.current = detail;
+
+  const g = useMemo(() => size && layout(questions.length, size.w, size.h), [size]);
+  // The grid is laid out at the size an open question is seen at, and scaled down from there. Text laid out
+  // small and scaled up gets uneven line spacing (the browser rounds each line's position at the small size).
+  const F = g ? g.gw / g.cw : 1;
+
+  /** Writes the camera to the page. */
+  const paint = () => {
+    const grid = gridRef.current;
+    const stage = stageRef.current;
+    if (!grid || !stage || !g) return;
+    const { x, y, s, p } = cam.current;
+    grid.style.transform = `translate(${x}px,${y}px) scale(${s / F})`;
+    grid.style.setProperty('--z', String(smooth(1.3, 2.6, s)));
+    // The dots sit where the gaps cross and move with the grid.
+    const dx = (g.cw + GAP) * s;
+    const dy = (g.ch + GAP) * s;
+    stage.style.backgroundSize = `${dx}px ${dy}px`;
+    stage.style.backgroundPosition = `${PAD_X + x - (GAP / 2) * s - dx / 2}px ${PAD_TOP + y - (GAP / 2) * s - dy / 2}px`;
+    const d = detailNow.current;
+    const box = d && (grid.children[d.id - 1] as HTMLElement | undefined);
+    if (d && box) {
+      box.style.height = `${mix(g.ch, d.h, p) * F}px`;
+      box.style.setProperty('--p', String(p));
+    }
+    const z = s > 1.02;
+    if (z !== zoomedNow.current) setZoomed((zoomedNow.current = z));
+  };
+
+  /** Moves the camera to `to` over `ms`, then calls `done`. A finger on the page stops it. */
+  const animate = (to: Partial<Cam>, ms: number, ease = easeOut, done?: () => void) => {
+    cancelAnimationFrame(frame.current);
+    if (!size) return;
+    const from = cam.current;
+    const target = { ...from, ...to };
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / ms);
+      cam.current = between(from, target, ease(t), size.w, size.h);
+      paint();
+      if (t < 1) frame.current = requestAnimationFrame(step);
+      else done?.();
+    };
+    frame.current = requestAnimationFrame(step);
+  };
+
+  // Measure before the first paint so the boxes are drawn once, in place.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = stageRef.current!;
+      cancelAnimationFrame(frame.current);
+      cam.current = FULL;
+      setDetail(null);
+      setOpen(null);
+      setSize({ w: el.clientWidth, h: el.clientHeight });
+    };
+    measure();
+    addEventListener('resize', measure);
+    return () => {
+      removeEventListener('resize', measure);
+      cancelAnimationFrame(frame.current);
+    };
+  }, []);
+  useLayoutEffect(paint, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const resetBox = (id: number) => {
+    const box = gridRef.current?.children[id - 1] as HTMLElement | undefined;
+    box?.style.removeProperty('--p');
+    if (box && g) box.style.height = `${g.ch * F}px`;
+  };
+
+  /** Grows box `id` until it fills the page, the rows around it pushed outwards. */
+  const openQ = (id: number) => {
+    if (!size || !g) return;
+    const old = detailNow.current;
+    if (old && old.id !== id) {
+      resetBox(old.id);
+      cam.current = { ...cam.current, p: 0 };
+    }
+    const s = F; // the box fills the page's width, less the usual margin
+    const { left, top } = boxAt(g, id);
+    const d = { id, h: (size.h - OPEN_TOP - OPEN_FOOT) / s };
+    detailNow.current = d;
+    setDetail(d);
+    setOpen(id);
+    animate({ s, x: size.w / 2 - PAD_X - (left + g.cw / 2) * s, y: OPEN_TOP - PAD_TOP - top * s, p: 1 }, 650);
+  };
+
+  // One step back: open question → zoomed grid → whole grid → Home.
+  const back = () => {
+    if (!size || !g) return;
+    const d = detailNow.current;
+    if (open !== null && d) {
+      setOpen(null);
+      const { left, top } = boxAt(g, d.id);
+      const s = TAP_ZOOM;
+      const to = settle(g, size.w, size.h, {
+        s,
+        p: 0,
+        x: size.w / 2 - PAD_X - (left + g.cw / 2) * s,
+        y: size.h / 2 - PAD_TOP - (top + g.ch / 2) * s,
+      });
+      animate(to, 550, easeOut, () => {
+        resetBox(d.id);
+        setDetail(null);
+      });
+    } else if (zoomedNow.current) animate(FULL, 500);
+    else onBack();
+  };
+
+  // --- fingers -------------------------------------------------------------
+
+  const fingers = useRef(new Map<number, { x: number; y: number }>());
+  const gesture = useRef<{
+    start: Cam;
+    mx: number;
+    my: number;
+    dist: number;
+    moved: boolean;
+    multi: boolean;
+    vx: number;
+    vy: number;
+    lx: number;
+    ly: number;
+    lt: number;
+  } | null>(null);
+
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = stageRef.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  /** The middle of the fingers and how far apart the first two are. */
+  const spread = () => {
+    const ps = [...fingers.current.values()];
+    const x = ps.reduce((a, p) => a + p.x, 0) / ps.length;
+    const y = ps.reduce((a, p) => a + p.y, 0) / ps.length;
+    return { x, y, dist: ps.length > 1 ? Math.hypot(ps[0].x - ps[1].x, ps[0].y - ps[1].y) : 0 };
+  };
+  /** (Re)starts the gesture from the camera as it is: when a finger lands or lifts. */
+  const begin = () => {
+    const { x, y, dist } = spread();
+    const was = gesture.current;
+    gesture.current = {
+      start: cam.current,
+      mx: x,
+      my: y,
+      dist,
+      moved: was?.moved ?? false,
+      multi: (was?.multi ?? false) || fingers.current.size > 1,
+      vx: 0,
+      vy: 0,
+      lx: x,
+      ly: y,
+      lt: performance.now(),
+    };
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (open !== null) return; // an open question only scrolls
+    cancelAnimationFrame(frame.current); // catch the grid mid-glide
+    if (e.isPrimary) {
+      fingers.current.clear(); // the first finger down means no others are
+      gesture.current = null;
+    }
+    fingers.current.set(e.pointerId, local(e));
+    begin();
+  };
+
+  const onPointerMove = (e: PointerEvent) => {
+    const gs = gesture.current;
+    if (!gs || !size || !g || !fingers.current.has(e.pointerId)) return;
+    fingers.current.set(e.pointerId, local(e));
+    const { x, y, dist } = spread();
+    if (!gs.moved && !gs.multi && Math.hypot(x - gs.mx, y - gs.my) < 6) return;
+    gs.moved = true;
+    const now = performance.now();
+    const dt = Math.max(8, now - gs.lt);
+    gs.vx = mix(gs.vx, (x - gs.lx) / dt, 0.6);
+    gs.vy = mix(gs.vy, (y - gs.ly) / dt, 0.6);
+    gs.lx = x;
+    gs.ly = y;
+    gs.lt = now;
+    cam.current = stretch(g, size.w, size.h, gs.start, gs.mx, gs.my, x, y, gs.dist && dist ? dist / gs.dist : 1);
+    paint();
+  };
+
+  const onPointerUp = (e: PointerEvent) => {
+    if (!fingers.current.delete(e.pointerId)) return;
+    if (fingers.current.size > 0) return begin();
+    const gs = gesture.current;
+    gesture.current = null;
+    if (!gs || !size || !g) return;
+    if (!gs.moved && !gs.multi) {
+      if (e.type === 'pointerup') tap(e);
+      return;
+    }
+    // Glide on a little in the direction of the flick, then spring back inside the edges.
+    const glide = performance.now() - gs.lt < 60 ? 220 : 0;
+    const c = cam.current;
+    animate(settle(g, size.w, size.h, { ...c, x: c.x + gs.vx * glide, y: c.y + gs.vy * glide }), 500);
+  };
+
+  const tap = (e: PointerEvent) => {
+    if (!size || !g) return;
+    if (!zoomedNow.current) {
+      // Zoom in, bringing the spot tapped to the middle of the page.
+      const { x, y } = local(e);
+      const c = cam.current;
+      const s = TAP_ZOOM;
+      const gx = (x - PAD_X - c.x) / c.s;
+      const gy = (y - PAD_TOP - c.y) / c.s;
+      animate(settle(g, size.w, size.h, { s, p: 0, x: size.w / 2 - PAD_X - gx * s, y: size.h / 2 - PAD_TOP - gy * s }), 500);
+      return;
+    }
+    const box = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
+    if (box) openQ(Number(box.dataset.id));
+  };
+
+  const onWheel = (e: WheelEvent) => {
+    if (open !== null || !size || !g) return;
+    cancelAnimationFrame(frame.current);
+    const { x, y } = local(e);
+    const c = cam.current;
+    cam.current = settle(g, size.w, size.h, zoomAbout(c, x, y, c.s * Math.exp(-e.deltaY * 0.002)));
+    paint();
+  };
+
+  // --- page ----------------------------------------------------------------
+
+  const term = search?.trim().toLowerCase() ?? '';
+  const hits = term
+    ? questions.filter((q) => String(q.id) === term || `${q.question} ${q.answer}`.toLowerCase().includes(term)).slice(0, 40)
+    : [];
+  const u = g ? (g.cw * F) / 36 : 1; // text and corners are sized for a 36px-wide box
+  const lines = g ? Math.max(1, Math.floor(((g.ch * F) / u - 8) / (3.5 * 1.25))) : 1;
+
+  return (
+    <div className="fixed inset-0 mx-auto max-w-[420px] overflow-hidden bg-page">
+      <div
+        ref={stageRef}
+        className="absolute inset-0 touch-none select-none overflow-hidden"
+        style={{ backgroundImage: 'radial-gradient(circle, #c9c4b8 1.3px, transparent 1.8px)' }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onWheel={onWheel}
+      >
+        {g && (
+          <div
+            ref={gridRef}
+            className="cat-grid"
+            style={
+              {
+                left: PAD_X,
+                top: PAD_TOP,
+                gridTemplateColumns: `repeat(${g.cols}, ${g.cw * F}px)`,
+                gap: GAP * F,
+                '--u': `${u}px`,
+                '--lines': lines,
+              } as CSSProperties
+            }
+          >
+            {questions.map((q) => {
+              const refs = refsFor(q.id);
+              return (
+                <div key={q.id} data-id={q.id} className="sq" style={{ height: g.ch * F }}>
+                  <span className="n">
+                    {q.id}
+                    <span className="dot">.</span>
+                  </span>
+                  <span className="t">
+                    <span className="ghost">{q.id}.</span> {q.question}
+                  </span>
+                  {detail?.id === q.id && (
+                    <div className="d text-ink">
+                      <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3]">
+                        <span className="text-accent">{q.id}.</span> {q.question}
+                      </div>
+                      <div className="leading-[1.55]">{q.answer}</div>
+                      {refs.length > 0 && (
+                        <div className="mt-[1.5em]">
+                          {refs.map(([ref, verse]) => (
+                            <div key={ref} className="py-[0.35em] text-[0.82em]">
+                              {ref}
+                              <span className="mt-[0.2em] block text-[0.95em] leading-[1.5] text-muted">{verse}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        <div
+          className={`pointer-events-none absolute inset-x-0 bottom-6 text-center text-sm text-muted transition-opacity duration-300 ${
+            zoomed ? 'opacity-0' : ''
+          }`}
+        >
+          Tap to zoom in
+        </div>
+      </div>
+
+      {/* The title sits over the grid, with a fade behind it. */}
+      <div className="absolute inset-x-0 top-0 z-[15] flex items-center gap-2.5 bg-gradient-to-b from-page from-55% to-page/0 px-4 pb-[22px] pt-[18px]">
+        <button onClick={back} aria-label="Back" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+          <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
+        </button>
+        <h1 className="flex-1 text-xl font-semibold text-ink">Catechism</h1>
+        <button onClick={() => setSearch('')} aria-label="Search" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+          <Search size={22} strokeWidth={2.25} aria-hidden />
+        </button>
+      </div>
+
+      {/* Tap the shaded bottom of the page to zoom out one step. */}
+      <button
+        onClick={back}
+        className={`absolute inset-x-0 bottom-0 z-[7] flex h-[190px] cursor-pointer items-end justify-center border-0 bg-gradient-to-b from-black/0 to-black/60 to-70% text-[15px] font-medium text-white transition-[opacity,padding] duration-300 ${
+          zoomed ? '' : 'pointer-events-none opacity-0'
+        } ${open !== null ? 'pb-[100px]' : 'pb-[26px]'}`}
+      >
+        Tap to zoom out
+      </button>
+
+      {/* Start floats over the page, with no bar behind it. */}
+      <div
+        className={`absolute inset-x-0 bottom-0 z-[8] px-5 pb-7 pt-3.5 transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${
+          open !== null ? '' : 'translate-y-[105%]'
+        }`}
+      >
+        <button
+          onClick={() => open !== null && onStart(open)}
+          className="h-14 w-full cursor-pointer rounded-full border-0 bg-accent text-[17px] font-semibold text-white"
+        >
+          Start · Question {open}
+        </button>
+      </div>
+
+      {/* Search: the grid stays in view; matches appear over a blurred grid once you type. */}
+      {search !== null && (
+        <div className="pointer-events-none absolute inset-0 z-40">
+          <div className="pointer-events-auto relative z-[2] flex items-center gap-2.5 bg-page px-4 pb-2.5 pt-[18px]">
+            <input
+              autoFocus
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search number, question or answer"
+              className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-[17px] text-ink"
+            />
+            <button onClick={() => setSearch(null)} aria-label="Close search" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+              <X size={22} strokeWidth={2.25} aria-hidden />
+            </button>
+          </div>
+          {term && (
+            <div className="pointer-events-auto absolute inset-0 overflow-y-auto bg-page/60 pt-[70px] backdrop-blur-md">
+              {hits.map((q) => (
+                <button
+                  key={q.id}
+                  onClick={() => {
+                    setSearch(null);
+                    openQ(q.id);
+                  }}
+                  className="block w-full cursor-pointer border-0 border-b border-line bg-transparent px-[18px] py-3 text-left text-[15px] leading-[1.4] text-ink"
+                >
+                  <small className="block text-[13px] text-muted">Question {q.id}</small>
+                  {highlight(q.question, term)}
+                  <small className="mt-1 block text-[13px] text-muted">{highlight(q.answer, term)}</small>
+                </button>
+              ))}
+              {hits.length === 0 && <div className="px-[18px] py-3 text-[13px] text-muted">No matches</div>}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
