@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { getAllQuestions } from '@/lib/progressStore';
+import { startFromButton } from '@/lib/startFromButton';
 import { useBackLayer } from '@/lib/useBackLayer';
 import scripture from '@/lib/scripture.json';
 import {
@@ -61,7 +62,8 @@ export function CatechismScreen({
   openAt,
 }: {
   onBack: () => void;
-  onStart: (id: number) => void;
+  /** Given where Start folded to (lib/startFromButton.ts); nothing under reduced motion. */
+  onStart: (id: number, from?: DOMRect) => void;
   onOpenDetails: (id: number) => void;
   /** Opens at this question, and ‹ goes straight back to the page it came from. */
   openAt?: number;
@@ -458,11 +460,11 @@ export function CatechismScreen({
 
       {/* The title sits over the grid, with a fade behind it. */}
       <div className="absolute inset-x-0 top-0 z-[15] flex items-center gap-2.5 bg-gradient-to-b from-page from-55% to-page/0 px-4 pb-[22px] pt-[18px]">
-        <button onClick={openAt ? onBack : back} aria-label="Back" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+        <button onClick={openAt ? onBack : back} aria-label="Back" className="press-icon flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
           <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
         <h1 className="flex-1 text-xl font-semibold text-ink">Catechism Reference</h1>
-        <button onClick={() => setSearch('')} aria-label="Search" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+        <button onClick={() => setSearch('')} aria-label="Search" className="press-icon flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
           <Search size={22} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
@@ -470,7 +472,7 @@ export function CatechismScreen({
       {/* Tap the shaded bottom of the page to zoom out one step. */}
       <button
         onClick={back}
-        className={`absolute inset-x-0 bottom-0 z-[7] flex h-[190px] cursor-pointer items-end justify-center border-0 bg-gradient-to-b from-black/0 to-black/60 to-70% text-[15px] font-medium text-white transition-[opacity,padding] duration-300 ${
+        className={`press-flat absolute inset-x-0 bottom-0 z-[7] flex h-[190px] cursor-pointer items-end justify-center border-0 bg-gradient-to-b from-black/0 to-black/60 to-70% text-[15px] font-medium text-white transition-[opacity,padding] duration-300 ${
           zoomed ? '' : 'pointer-events-none opacity-0'
         } ${open !== null ? 'pb-[100px]' : 'pb-[26px]'}`}
       >
@@ -484,7 +486,10 @@ export function CatechismScreen({
         }`}
       >
         <button
-          onClick={() => open !== null && onStart(open)}
+          onClick={(e) => {
+            const id = open;
+            if (id !== null) void startFromButton(e.currentTarget).then((from) => from !== null && onStart(id, from));
+          }}
           className="h-14 w-full cursor-pointer rounded-full border-0 bg-accent text-[17px] font-semibold text-white"
         >
           Start · Question {open}
@@ -502,7 +507,7 @@ export function CatechismScreen({
               placeholder="Search number, question or answer"
               className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-[17px] text-ink"
             />
-            <button onClick={() => setSearch(null)} aria-label="Close search" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+            <button onClick={() => setSearch(null)} aria-label="Close search" className="press-icon flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
               <X size={22} strokeWidth={2.25} aria-hidden />
             </button>
           </div>
@@ -515,7 +520,7 @@ export function CatechismScreen({
                     setSearch(null);
                     openQ(q.id);
                   }}
-                  className="block w-full cursor-pointer border-0 border-b border-line bg-transparent px-[18px] py-3 text-left text-[15px] leading-[1.4] text-ink"
+                  className="press-tint block w-full cursor-pointer border-0 border-b border-line bg-transparent px-[18px] py-3 text-left text-[15px] leading-[1.4] text-ink"
                 >
                   <small className="block text-[13px] text-muted">Question {q.id}</small>
                   {highlight(q.question, term)}

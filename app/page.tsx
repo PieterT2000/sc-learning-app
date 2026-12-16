@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HandsFreeMode } from '@/components/HandsFreeMode';
 import { SettingsScreen } from '@/components/SettingsScreen';
 import { QuestionSetPicker } from '@/components/QuestionSetPicker';
@@ -9,6 +9,7 @@ import { WindowScreens } from '@/components/WindowScreens';
 import { SessionSummary } from '@/components/SessionSummary';
 import { QuestionDetails } from '@/components/QuestionDetails';
 import { primeVoices } from '@/lib/tts';
+import { goTo } from '@/lib/pageTransition';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
@@ -22,30 +23,52 @@ export default function Home() {
   const [sessionQuestions, setSessionQuestions] = useState<CatechismQuestion[]>([]);
   const [summaryAnswers, setSummaryAnswers] = useState<SessionAnswer[]>([]);
   const [startedAt, setStartedAt] = useState(0);
+  // Where the Start button folded to, for the session's opening animation.
+  const [introFrom, setIntroFrom] = useState<DOMRect | null>(null);
+  // From the review page, whose bottom bar matches the session's: it stays put.
+  const [keepDock, setKeepDock] = useState(false);
+  // Questions just answered, lit up in Home's window on the way back from the review page.
+  const [glint, setGlint] = useState<number[] | null>(null);
+  // Home reads them on its first frame; after that they're spent.
+  useEffect(() => {
+    if (glint) setGlint(null);
+  }, [glint]);
   // A question's answer history, drawn over the Catechism page.
   const [detailsId, setDetailsId] = useState<number | null>(null);
   // The Catechism page opened at a question from the window's page, drawn over it so Back returns there.
   const [catechismAt, setCatechismAt] = useState<number | null>(null);
 
   // The phone's back gesture closes the top one of these, instead of leaving the app.
-  useBackLayer(view !== 'home', () => setView('home'));
-  useBackLayer(catechismAt !== null, () => setCatechismAt(null));
-  useBackLayer(detailsId !== null, () => setDetailsId(null));
+  useBackLayer(view !== 'home', () => backHome());
+  useBackLayer(catechismAt !== null, () => closeCatechismAt());
+  useBackLayer(detailsId !== null, () => closeDetails());
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
-  const startSession = (questions: CatechismQuestion[]) => {
+  // Start buttons prime audio themselves in their tap, as they call this after their
+  // own animation (lib/startFromButton.ts).
+  const startSession = (questions: CatechismQuestion[], from: DOMRect | null = null, fromReview = false) => {
     primeVoices();
+    setIntroFrom(from);
+    setKeepDock(fromReview);
     setSessionQuestions(questions);
     setStartedAt(Date.now());
     setView('session');
   };
 
-  const startIds = (title: string, ids: number[]) => {
+  const startIds = (title: string, ids: number[], from?: DOMRect) => {
     setSessionTitle(title);
-    startSession(getSessionQuestions(ids));
+    startSession(getSessionQuestions(ids), from);
   };
 
-  const startSet = (setId: string) => startIds(questionSetById(setId).label, idsForQuestionSet(setId));
+  const startSet = (setId: string, from?: DOMRect) =>
+    startIds(questionSetById(setId).label, idsForQuestionSet(setId), from);
+
+  const backHome = () => goTo(() => setView('home'), 'back');
+  // A single question's Catechism page, and its answer history, slide in over the page below.
+  const openCatechismAt = (id: number) => goTo(() => setCatechismAt(id), 'forward');
+  const closeCatechismAt = () => goTo(() => setCatechismAt(null), 'back');
+  const openDetails = (id: number) => goTo(() => setDetailsId(id), 'forward');
+  const closeDetails = () => goTo(() => setDetailsId(null), 'back');
 
   // Every session ends on the review page, even with nothing answered.
   const endSession = (answers: SessionAnswer[]) => {
@@ -61,37 +84,38 @@ export default function Home() {
           mode={view === 'home' ? 'home' : 'window'}
           onOpenWindow={() => setView('progress')}
           onBack={() => setView('home')}
+          glint={glint}
           // ponytail: Jump in always runs the first category, God (Q1-12), until it
           // recommends a set.
-          onStart={() => startSet('c1')}
+          onStart={(from) => startSet('c1', from)}
           onStartQuestions={startIds}
-          onOpenCategories={() => setView('picker')}
-          onOpenCatechism={() => setView('catechism')}
-          onOpenSettings={() => setView('settings')}
-          onOpenQuestion={setCatechismAt}
+          onOpenCategories={() => goTo(() => setView('picker'), 'forward')}
+          onOpenCatechism={() => goTo(() => setView('catechism'), 'forward')}
+          onOpenSettings={() => goTo(() => setView('settings'), 'forward')}
+          onOpenQuestion={openCatechismAt}
         />
       )}
 
-      {view === 'settings' && <SettingsScreen onBack={() => setView('home')} />}
+      {view === 'settings' && <SettingsScreen onBack={backHome} />}
 
       {view === 'picker' && (
         <QuestionSetPicker
-          onBack={() => setView('home')}
-          onStart={(ids, title) => startIds(title, ids)}
-          onOpenQuestion={setCatechismAt}
+          onBack={backHome}
+          onStart={(ids, title, from) => startIds(title, ids, from)}
+          onOpenQuestion={openCatechismAt}
         />
       )}
 
       {view === 'catechism' && (
         <CatechismScreen
-          onBack={() => setView('home')}
-          onStart={(id) => startIds(`Question ${id}`, [id])}
-          onOpenDetails={setDetailsId}
+          onBack={backHome}
+          onStart={(id, from) => startIds(`Question ${id}`, [id], from)}
+          onOpenDetails={openDetails}
         />
       )}
 
       {view === 'session' && (
-        <HandsFreeMode title={sessionTitle} questions={sessionQuestions} onExit={endSession} />
+        <HandsFreeMode title={sessionTitle} questions={sessionQuestions} introFrom={introFrom} keepDock={keepDock} onExit={endSession} />
       )}
 
       {view === 'summary' && (
@@ -100,25 +124,28 @@ export default function Home() {
           questions={sessionQuestions}
           answers={summaryAnswers}
           startedAt={startedAt}
-          onPractiseAgain={(ids) => startSession(getSessionQuestions(ids))}
-          onDone={() => setView('home')}
+          onPractiseAgain={(ids, from) => startSession(getSessionQuestions(ids), from, true)}
+          onDone={() => {
+            setGlint(summaryAnswers.map((a) => a.question.id));
+            setView('home');
+          }}
         />
       )}
       {catechismAt !== null && (
         <div className="relative z-40">
           <CatechismScreen
             openAt={catechismAt}
-            onBack={() => setCatechismAt(null)}
-            onStart={(id) => {
+            onBack={closeCatechismAt}
+            onStart={(id, from) => {
               setCatechismAt(null);
-              startIds(`Question ${id}`, [id]);
+              startIds(`Question ${id}`, [id], from);
             }}
-            onOpenDetails={setDetailsId}
+            onOpenDetails={openDetails}
           />
         </div>
       )}
 
-      {detailsId !== null && <QuestionDetails id={detailsId} onBack={() => setDetailsId(null)} />}
+      {detailsId !== null && <QuestionDetails id={detailsId} onBack={closeDetails} />}
     </main>
   );
 }

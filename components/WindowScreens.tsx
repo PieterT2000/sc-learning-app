@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ArrowRight, ChevronLeft, Pause, Play, Share } from 'lucide-react';
 import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, type ProgressState } from '@/lib/progressStore';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
+import { startFromButton } from '@/lib/startFromButton';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
@@ -25,7 +26,7 @@ const TOTAL = 107;
 const DIVISIONS = QUESTION_SETS.filter((s) => s.level === 1);
 const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
 const QUESTIONS = getAllQuestions();
-const link = 'cursor-pointer border-0 bg-transparent p-0 text-lg text-muted';
+const link = 'cursor-pointer border-0 bg-transparent p-0 text-lg text-muted active:text-accent';
 const range = (from: number, to: number) => `Q${from}–${to}`;
 
 // Said after the count on the picked medal in the medal panel: "3 gold", "100 unanswered".
@@ -65,15 +66,18 @@ export function WindowScreens({
   onOpenCategories,
   onOpenCatechism,
   onOpenSettings,
+  glint,
   onOpenQuestion,
 }: {
   mode: 'home' | 'window';
+  /** Back from the review page: Home builds in and lights up these questions' panes. */
+  glint?: number[] | null;
   onOpenWindow: () => void;
   onBack: () => void;
-  /** Home's Jump in. */
-  onStart: () => void;
+  /** Home's Jump in, given where its button shrank to (not given with reduced motion). */
+  onStart: (from?: DOMRect) => void;
   /** The window page's Start, titled as the button names the questions. */
-  onStartQuestions: (title: string, ids: number[]) => void;
+  onStartQuestions: (title: string, ids: number[], from?: DOMRect) => void;
   onOpenCategories: () => void;
   onOpenCatechism: () => void;
   onOpenSettings: () => void;
@@ -112,6 +116,41 @@ export function WindowScreens({
     setProgress(loadProgress());
     return () => clearInterval(playTimer.current);
   }, []);
+
+  // Back from the review page: the title fades in, the window grows into place, the
+  // panes of the questions just answered light up in order, then the buttons rise.
+  const glintIds = useRef(glint);
+  useLayoutEffect(() => {
+    const ids = glintIds.current;
+    const root = rootRef.current;
+    const win = winRef.current;
+    if (!ids || !progress || !root || !win || !home) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const ease = 'cubic-bezier(.45,0,.2,1)';
+    const made: Animation[] = [];
+    const run = (el: Element, frames: Keyframe[], duration: number, delay: number, easing = ease) =>
+      made.push(el.animate(frames, { duration, delay, easing, fill: 'backwards' }));
+    const [title, , ...rest] = [...root.children];
+    run(title, [{ opacity: 0 }, {}], 300, 0);
+    run(win, [{ opacity: 0, transform: 'scale(.9)' }, {}], 480, 60, 'cubic-bezier(.3,1.3,.5,1)');
+    const panes = ids
+      .map((id) => win.querySelector(`path[data-q="${id}"]`))
+      .filter((el): el is SVGPathElement => !!el);
+    const step = Math.min(70, 900 / panes.length);
+    panes.forEach((el, i) => {
+      el.style.transformBox = 'fill-box'; // swell from the pane's own centre
+      el.style.transformOrigin = 'center';
+      run(el, [
+        { opacity: 0.15, transform: 'scale(1)' },
+        { opacity: 1, filter: 'brightness(1.9)', transform: 'scale(1.7)', offset: 0.4 },
+        { filter: 'brightness(1)', transform: 'scale(1)' },
+      ], 700, 450 + i * step);
+    });
+    rest.forEach((el, i) => run(el, [{ opacity: 0, transform: 'translateY(14px)' }, {}], 380, 260 + i * 70));
+    return () => made.forEach((a) => a.cancel());
+    // Only on the first frame Home is drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress === null]);
 
   // The window glides and shrinks (or grows) from where it was to where it now sits.
   useLayoutEffect(() => {
@@ -359,7 +398,7 @@ export function WindowScreens({
       ) : (
         <div key="window-head" className={`flex h-11 items-center justify-between ${fade}`}>
           <div className="flex items-center gap-1">
-            <button onClick={back} aria-label="Back" className="-ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
+            <button onClick={back} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
               <ChevronLeft size={26} />
             </button>
             <h1 className="text-xl font-semibold text-ink">Your window</h1>
@@ -368,14 +407,14 @@ export function WindowScreens({
             <button
               onClick={play}
               aria-label={replay ? 'Stop' : 'Play your history'}
-              className="cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
+              className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
               {replay ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
             </button>
             <button
               onClick={() => setSharing(true)}
               aria-label="Share your window"
-              className="cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
+              className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
               <Share size={21} />
             </button>
@@ -452,7 +491,7 @@ export function WindowScreens({
                 <div key={c.id} className={j === 0 ? 'mt-3' : 'mt-5'}>
                   <button
                     data-set={c.id}
-                    className="flex w-full cursor-pointer items-baseline justify-between gap-2.5 border-0 bg-transparent pb-1.5 pt-0 text-left text-ink"
+                    className="press-tint flex w-full cursor-pointer items-baseline justify-between gap-2.5 rounded-md border-0 bg-transparent pb-1.5 pt-0 text-left text-ink"
                   >
                     <span className={`text-sm font-semibold ${set === c.id ? 'underline underline-offset-[3px]' : ''}`}>
                       {c.label}
@@ -470,7 +509,7 @@ export function WindowScreens({
                           aria-checked={on}
                           aria-label={`Question ${q}`}
                           style={picking && on ? { animationDelay: `${-(q % 7) * 0.05}s` } : undefined}
-                          className={`relative flex h-[30px] w-[30px] cursor-pointer touch-none select-none items-center justify-center rounded text-[11px] tabular-nums [-webkit-touch-callout:none] ${picking && on ? 'motion-safe:animate-wiggle' : ''} ${
+                          className={`relative flex h-[30px] w-[30px] cursor-pointer touch-none select-none items-center justify-center rounded text-[11px] tabular-nums transition-transform duration-150 active:scale-90 motion-reduce:active:scale-100 [-webkit-touch-callout:none] ${picking && on ? 'motion-safe:animate-wiggle' : ''} ${
                             MARK_STYLE[questionMark(shown, q)].tile
                           } ${on ? 'outline outline-2 outline-offset-1 outline-ink' : sel.size ? 'opacity-40' : ''}`}
                         >
@@ -495,7 +534,7 @@ export function WindowScreens({
         show={sel.size > 0}
         label={startLabel}
         detail={startSub}
-        onStart={() => onStartQuestions(picked ? picked.label : startLabel, ids)}
+        onStart={(from) => onStartQuestions(picked ? picked.label : startLabel, ids, from)}
       />
     )}
     </>
@@ -514,16 +553,20 @@ function HomeLinks({
   onOpenSettings,
 }: {
   fade: string;
-  onStart: () => void;
+  onStart: (from?: DOMRect) => void;
   onOpenCategories: () => void;
   onOpenCatechism: () => void;
   onOpenSettings: () => void;
 }) {
+  // Jump in folds into a dot while the rest of Home sinks away (lib/startFromButton.ts).
+  const jump = (e: React.MouseEvent<HTMLButtonElement>) =>
+    void startFromButton(e.currentTarget).then((from) => from !== null && onStart(from));
+
   return (
     <>
       <p className={`mb-6 mt-3 text-sm text-muted ${fade}`}>Tap the window to view your progress</p>
       <div className={`flex w-full flex-col gap-3 ${fade}`}>
-        <button onClick={onStart} className={homeButton}>
+        <button onClick={jump} className={homeButton}>
           Jump in <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
         <button onClick={onOpenCategories} className={homeButton}>

@@ -16,12 +16,13 @@ function Toggle({ label, on, onChange, last }: { label: string; on: boolean; onC
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className={`${row} cursor-pointer bg-transparent text-left text-ink ${last ? 'border-b-0' : ''}`}
+      className={`${row} press-tint group cursor-pointer bg-transparent text-left text-ink ${last ? 'border-b-0' : ''}`}
     >
       <span>{label}</span>
       <span className={`relative h-7 w-[46px] flex-none rounded-full transition-colors ${on ? 'bg-accent' : 'bg-line'}`}>
         <span
-          className={`absolute left-[3px] top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow transition-transform ${on ? 'translate-x-[18px]' : ''}`}
+          // The knob stretches while pressed, keeping to its side of the track.
+          className={`absolute left-[3px] top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow transition-[transform,width] group-active:w-[28px] ${on ? 'translate-x-[18px] group-active:translate-x-[12px]' : ''}`}
         />
       </span>
     </button>
@@ -47,7 +48,7 @@ function Radios<T extends string>({
   return (
     <div role="radiogroup" aria-labelledby={labelledBy} className={`${row} ${last ? 'border-b-0' : ''}`}>
       {options.map((o) => (
-        <label key={o.id} title={o.blurb} className="flex cursor-pointer items-center gap-[7px]">
+        <label key={o.id} title={o.blurb} className="flex cursor-pointer items-center gap-[7px] transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100">
           <input
             type="radio"
             name={name}
@@ -122,7 +123,7 @@ export function Sheet({
             ref={closeRef}
             onClick={onClose}
             aria-label={`Close ${title.toLowerCase()}`}
-            className="-mr-[7px] flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-accent"
+            className="press-icon -mr-[7px] flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-accent"
           >
             <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-white">
               <X size={16} strokeWidth={2.25} aria-hidden />

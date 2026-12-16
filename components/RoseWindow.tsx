@@ -169,7 +169,7 @@ export function RoseWindow({
         }
       }}
       className={`relative z-10 overflow-hidden rounded-full bg-gradient-to-b from-[#9fb6cc] to-[#e2e9f0] ${
-        onOpen ? 'cursor-pointer' : 'touch-none'
+        onOpen ? 'press-glow cursor-pointer' : 'touch-none'
       }`}
       style={{ width: size, height: size }}
     >

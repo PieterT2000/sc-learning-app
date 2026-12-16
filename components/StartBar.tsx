@@ -1,5 +1,7 @@
 'use client';
 
+import { startFromButton } from '@/lib/startFromButton';
+
 /**
  * The Start button that rises from the bottom while something is chosen: on the
  * window's page, Categories and the Catechism page. It floats over the page
@@ -20,7 +22,8 @@ export function StartBar({
   label: string;
   /** The small line under it. */
   detail?: string;
-  onStart: () => void;
+  /** Given where the button folded to (lib/startFromButton.ts); nothing under reduced motion. */
+  onStart: (from?: DOMRect) => void;
 }) {
   return (
     <div
@@ -29,7 +32,7 @@ export function StartBar({
       }`}
     >
       <button
-        onClick={onStart}
+        onClick={(e) => void startFromButton(e.currentTarget).then((from) => from !== null && onStart(from))}
         tabIndex={show ? 0 : -1}
         aria-hidden={!show}
         className="flex h-14 w-full cursor-pointer flex-col items-center justify-center rounded-full border-0 bg-accent leading-tight text-white shadow-[0_8px_24px_rgba(0,0,0,.2)]"

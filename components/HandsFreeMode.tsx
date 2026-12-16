@@ -42,6 +42,9 @@ type Phase =
 /** The circle's size and centre on the stage, and its ring width and inner gap. */
 type Orb = { cx: number; cy: number; s: number; rw: number; gap: number };
 
+/** Ways of leaving a question, each with its own animation. */
+type Move = 'skip' | 'restart' | 'next';
+
 const MOVE = 'duration-[600ms] ease-[cubic-bezier(.45,0,.2,1)] motion-reduce:transition-none';
 const BARS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -54,7 +57,7 @@ export function DockButton({
   wide,
 }: {
   label: string;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   children: React.ReactNode;
   primary?: boolean;
   disabled?: boolean;
@@ -118,11 +121,17 @@ export const GradeBar = memo(function GradeBar({
 export function HandsFreeMode({
   title,
   questions,
+  introFrom,
+  keepDock,
   onExit,
 }: {
   /** The question set's name, shown at the top of the session. */
   title: string;
   questions: CatechismQuestion[];
+  /** Where Home's Jump in button shrank to: the session opens by carrying it into its circle. */
+  introFrom?: DOMRect | null;
+  /** The opening keeps the bottom bar in place and only fades its buttons in (coming from the review page). */
+  keepDock?: boolean;
   onExit: (answers: SessionAnswer[]) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
@@ -181,6 +190,8 @@ export function HandsFreeMode({
   const resultTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const resultAtRef = useRef(0); // when the result appeared
   const turnRef = useRef(0); // changes with each question, so a superseded one stops
+  // Plays the animation for skipping, restarting or moving on, around the change of question (set below).
+  const moveRef = useRef<(kind: Move, go: () => Promise<void>) => Promise<void>>((_, go) => go());
 
   const question = questions[index];
   const isListening = phase === 'listening' || phase === 'capturing' || phase === 'stalled';
@@ -537,7 +548,7 @@ export function HandsFreeMode({
       if (!activeRef.current) return;
 
       if (currentIndexRef.current < questions.length - 1) {
-        await goToQuestion(currentIndexRef.current + 1);
+        await moveRef.current('next', () => goToQuestion(currentIndexRef.current + 1));
       } else {
         recordSessionComplete();
         if (!wasSkipped) await speak("That's this session's questions done. Nicely done.");
@@ -616,15 +627,21 @@ export function HandsFreeMode({
     await goToQuestion(0);
   }, [goToQuestion, acquireWakeLock]);
 
-  // The session starts as soon as it opens. The tap that opened it has already
-  // unlocked audio (primeVoices, in app/page.tsx). The timer lets React's development
-  // double mount cancel the first start.
+  // From Jump in, the opening animation plays first; null once it has finished.
+  const [intro, setIntro] = useState(() =>
+    introFrom && questions.length && !matchMedia('(prefers-reduced-motion: reduce)').matches ? introFrom : null
+  );
+
+  // The session starts as soon as it opens, or once the opening animation ends, so
+  // the first question isn't read over it. The tap that opened it has already
+  // unlocked audio (primeVoices). The timer lets React's development double mount
+  // cancel the first start.
   useEffect(() => {
-    if (!questions.length) return;
+    if (!questions.length || intro) return;
     const timer = setTimeout(() => void startSession(), 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [intro === null]);
 
   const submitDraft = useCallback(async () => {
     const text = draft.trim();
@@ -637,7 +654,7 @@ export function HandsFreeMode({
   const repeatQuestion = useCallback(() => {
     abortSpeech();
     teardownAudio();
-    void goToQuestion(currentIndexRef.current);
+    void moveRef.current('restart', () => goToQuestion(currentIndexRef.current));
   }, [goToQuestion, teardownAudio]);
 
   // Moves on without grading this question.
@@ -647,7 +664,7 @@ export function HandsFreeMode({
     abortSpeech();
     teardownAudio();
     if (currentIndexRef.current < questions.length - 1) {
-      void goToQuestion(currentIndexRef.current + 1);
+      void moveRef.current('skip', () => goToQuestion(currentIndexRef.current + 1));
     } else {
       endSession();
     }
@@ -669,6 +686,13 @@ export function HandsFreeMode({
     else if (phase === 'editing') void submitDraft();
     // Submit becomes Next in place: a double tap on Submit shouldn't skip the result.
     else if (phase === 'result' && performance.now() - resultAtRef.current > 600) requestSkip();
+  };
+
+  // The tapped dock button's icon acts out what it does (the circle turns back, the arrows dart on).
+  const spin = (e: React.MouseEvent<HTMLButtonElement>, frames: Keyframe[], duration: number) => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      e.currentTarget.querySelector('svg')?.animate(frames, { duration, easing: 'cubic-bezier(.45,0,.2,1)' });
+    }
   };
 
   const tapStage = () => {
@@ -709,6 +733,281 @@ export function HandsFreeMode({
     if (bigQRef.current) observer.observe(bigQRef.current); // the question reflows when the font loads
     return () => observer.disconnect();
   }, [question, phase === 'off']);
+
+  // --- opening animation (from Jump in) ---------------------------------------
+  // The dot the button became glides to the middle and opens into a loader ring
+  // under the set's name. The ring fills once, the name lifts into the top bar, and
+  // the ring grows into the listening circle. Times are in ms from the session opening.
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const countRef = useRef<HTMLSpanElement>(null);
+  const segsRef = useRef<HTMLDivElement>(null);
+  const qBlockRef = useRef<HTMLDivElement>(null);
+  const orbRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const dotRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
+  const loaderRef = useRef<SVGSVGElement>(null);
+  const loaderFillRef = useRef<SVGCircleElement>(null);
+  const nameRef = useRef<HTMLDivElement>(null);
+  const subRef = useRef<HTMLDivElement>(null);
+  const measured = box.w > 0;
+
+  useLayoutEffect(() => {
+    if (!intro || !measured) return;
+    const [title, count, segs, qBlock, orbEl, dot, ring, loader, fill, name, sub] = [
+      titleRef, countRef, segsRef, qBlockRef, orbRef, dotRef, ringRef, loaderRef, loaderFillRef, nameRef, subRef,
+    ].map((r) => r.current);
+    if (!title || !count || !segs || !qBlock || !orbEl || !dot || !ring || !loader || !fill || !name || !sub) return;
+    const ease = 'cubic-bezier(.45,0,.2,1)';
+    const glide = 'cubic-bezier(.3,0,.1,1)';
+    const made: Animation[] = [];
+    // `both` holds the first frame until it starts and the last after; the session's
+    // own parts use `backwards`, so they go back to their normal styles afterwards.
+    // Later steps on an element go with `forwards`, so they don't override earlier ones before they start.
+    const run = (el: Element, frames: Keyframe[], duration: number, delay = 0, fill: FillMode = 'both', easing = ease) => {
+      const a = el.animate(frames, { duration, delay, easing, fill });
+      // Otherwise the browser drops a finished step as soon as a later step on the
+      // same property exists, even one that hasn't started yet.
+      a.persist();
+      made.push(a);
+    };
+    const show = (el: Element, at: number, fill: FillMode = 'forwards') => run(el, [{ opacity: 0 }, { opacity: 1 }], 1, at, fill);
+    const hide = (el: Element, at: number) => run(el, [{ opacity: 1 }, { opacity: 0 }], 1, at, 'forwards');
+    const rect = (r: DOMRect, inset = 0) => ({
+      left: `${r.left + inset}px`, top: `${r.top + inset}px`, width: `${r.width - 2 * inset}px`, height: `${r.height - 2 * inset}px`,
+    });
+    const from = rect(intro);
+    const loaderBox = rect(loader.getBoundingClientRect(), 2); // the svg's stroke sits 2px in
+    const orbBox = rect(orbEl.getBoundingClientRect());
+    // Measured before anything moves them.
+    const n = name.getBoundingClientRect();
+    const t = title.getBoundingClientRect();
+
+    // 0–460: the dot glides up and opens into the empty loader ring.
+    run(dot, [
+      { ...from, opacity: 1, background: '#3d5a80', boxShadow: 'inset 0 0 0 0 #e4e1da' },
+      { ...loaderBox, opacity: 1, background: 'rgba(61,90,128,0)', boxShadow: 'inset 0 0 0 4px #e4e1da' },
+    ], 460, 0, 'both', glide);
+    hide(dot, 460);
+    show(loader, 460);
+    // 460–1460: the set's name, then the ring fills once.
+    run(name, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 360, 460);
+    run(sub, [{ opacity: 0 }, { opacity: 1 }], 360, 540);
+    run(fill, [{ strokeDashoffset: 176 }, { strokeDashoffset: 0 }], 900, 560, 'both', 'cubic-bezier(.4,0,.6,1)');
+    // 1460–1980: the name lifts into the top bar; the ring grows into the listening circle.
+    const dx = t.left - n.left;
+    const dy = t.top + t.height / 2 - (n.top + n.height / 2);
+    run(name, [
+      { transform: 'none', color: '#2a2a2a' },
+      { transform: `translate(${dx}px, ${dy}px) scale(${t.height / n.height})`, color: '#888888' },
+    ], 440, 1460, 'forwards');
+    run(sub, [{ opacity: 1 }, { opacity: 0 }], 160, 1460, 'forwards');
+    hide(loader, 1460);
+    run(ring, [
+      { ...loaderBox, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
+      { ...orbBox, opacity: 1, boxShadow: 'inset 0 0 0 6px #e4e1da' },
+    ], 520, 1460, 'forwards', glide);
+    show(title, 1900, 'both'); // nothing else hides it before then
+    hide(name, 1900);
+    run(count, [{ opacity: 0 }, { opacity: 1 }], 260, 1660, 'backwards');
+    const bars = [...segs.children[0].children];
+    // Segments drop in one after another, overshooting a little as they land; all
+    // done by 2340, before the animation ends.
+    const step = Math.min(40, 400 / bars.length);
+    bars.forEach((el, i) =>
+      run(el, [
+        { opacity: 0, transform: 'translateY(-16px) scale(.4, 2)' },
+        { opacity: 1, transform: 'translateY(3px) scale(1.1, .8)', offset: 0.6 },
+        { opacity: 1, transform: 'none' },
+      ], 340, 1600 + i * step, 'backwards', 'cubic-bezier(.3,.7,.4,1)')
+    );
+    const dock = dockRef.current;
+    if (dock) {
+      const fade = (el: Element) => run(el, [{ opacity: 0 }, {}], 300, 1660, 'backwards');
+      if (keepDock) [...dock.children].forEach(fade);
+      else fade(dock);
+    }
+    // 1980–2360: the real circle takes over, then the question appears.
+    run(orbEl, [{ opacity: 0 }, { opacity: 1 }], 250, 1980, 'backwards');
+    hide(ring, 2230);
+    run(qBlock, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 380, 1980, 'backwards');
+
+    const done = setTimeout(() => setIntro(null), 2360);
+    return () => {
+      clearTimeout(done);
+      made.forEach((a) => a.cancel());
+    };
+  }, [intro, measured]);
+
+  // --- moving between questions, and the grade ----------------------------------
+  // Each action moves differently:
+  //  skip:    the question flicks off to the left like a card; the next slides in from the right.
+  //  restart: the question blurs away as the circle spins back a full turn, then is drawn
+  //           in again from left to right.
+  //  next:    the medal arcs up into this question's segment of the bar, which bounces as it
+  //           lands, while the page lifts away; the next question rises from below.
+  const medalRef = useRef<HTMLDivElement>(null);
+  const burstRef = useRef<HTMLDivElement>(null);
+  const gradeRef = useRef<HTMLDivElement>(null);
+  const movingRef = useRef(false);
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const POP = 'cubic-bezier(.3,1.5,.5,1)';
+
+  moveRef.current = async (kind, go) => {
+    const q = qBlockRef.current;
+    const stage = stageRef.current;
+    if (!q || !stage || reduced()) return go();
+    if (movingRef.current) return;
+    movingRef.current = true;
+    const held: Animation[] = [];
+    const hold = (el: Element, frames: Keyframe[], duration: number, easing = 'cubic-bezier(.45,0,.7,.4)') => {
+      const a = el.animate(frames, { duration, easing, fill: 'forwards' });
+      held.push(a);
+      return a.finished;
+    };
+    const waits: Promise<unknown>[] = [];
+
+    if (kind === 'skip') {
+      waits.push(hold(q, [{}, { opacity: 0, transform: 'translateX(-75%) rotate(-6deg)' }], 260));
+    } else if (kind === 'restart') {
+      waits.push(hold(q, [{}, { opacity: 0, filter: 'blur(6px)', transform: 'scale(.96)' }], 280));
+      orbRef.current?.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], {
+        duration: 650,
+        easing: 'cubic-bezier(.45,0,.2,1)',
+      });
+    } else {
+      // Everything on the page but the circle flicks off to the left, as Skip does.
+      [...stage.children]
+        .filter((el) => !el.contains(orbRef.current))
+        .forEach((el) => waits.push(hold(el, [{}, { opacity: 0, transform: 'translateX(-75%) rotate(-6deg)' }], 260)));
+      const medal = medalRef.current;
+      const seg = segsRef.current?.children[0]?.children[currentIndexRef.current];
+      if (medal && seg) {
+        const a = medal.getBoundingClientRect();
+        const b = seg.getBoundingClientRect();
+        const fly = document.createElement('div');
+        fly.className = `${[...medal.classList].find((c) => c.startsWith('medal-'))} pointer-events-none fixed z-[30] rounded-full`;
+        Object.assign(fly.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` });
+        document.body.appendChild(fly);
+        // Hidden while its copy flies; let go only once its own fade-out (600ms) is over.
+        const hide = medal.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' });
+        setTimeout(() => hide.cancel(), 1400);
+        const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+        const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+        waits.push(
+          fly
+            .animate(
+              [
+                { transform: 'none' },
+                { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 40}px) scale(.42)`, offset: 0.5 },
+                { transform: `translate(${dx}px, ${dy}px) scale(${b.height / a.height})`, opacity: 0.85 },
+              ],
+              { duration: 560, easing: 'cubic-bezier(.5,0,.3,1)' }
+            )
+            .finished.then(() => {
+              fly.remove();
+              seg.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(2.4)', offset: 0.4 }, { transform: 'scaleY(1)' }], {
+                duration: 380,
+                easing: POP,
+              });
+            })
+        );
+      }
+    }
+
+    await Promise.all(waits);
+    const going = go();
+    // Let the next question draw before bringing it in.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    held.forEach((a) => a.cancel());
+    const enter: Record<Move, [Keyframe[], number, string]> = {
+      skip: [[{ opacity: 0, transform: 'translateX(45%)' }, {}], 440, 'cubic-bezier(.2,.9,.3,1.08)'],
+      restart: [[{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 700, 'cubic-bezier(.3,0,.2,1)'],
+      next: [[{ opacity: 0, transform: 'translateX(45%)' }, {}], 440, 'cubic-bezier(.2,.9,.3,1.08)'],
+    };
+    const [frames, duration, easing] = enter[kind];
+    q.animate(frames, { duration, easing });
+    movingRef.current = false;
+    return going;
+  };
+
+  // Submitting a spoken answer: the circle draws in a breath and two rings ripple out from it.
+  useEffect(() => {
+    const orbEl = orbRef.current;
+    const burst = burstRef.current;
+    if (phase !== 'transcribing' || !orbEl || !burst || reduced()) return;
+    orbEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)', offset: 0.35 }, { transform: 'scale(1)' }], {
+      duration: 420,
+      easing: 'cubic-bezier(.45,0,.2,1)',
+    });
+    [0, 180].forEach((delay) => {
+      const ring = document.createElement('span');
+      ring.className = 'absolute inset-0 rounded-full border-[3px] border-accent';
+      burst.appendChild(ring);
+      ring
+        .animate([{ opacity: 0.6, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.5)' }], {
+          duration: 800,
+          delay,
+          easing: 'cubic-bezier(.2,.8,.3,1)',
+          fill: 'backwards',
+        })
+        .finished.then(() => ring.remove());
+    });
+  }, [phase]);
+
+  // The grade: as the medal settles, sparks in its colours burst out from it and the
+  // grade's name springs up into focus. No grade gets no sparks and drops in quietly.
+  const gradeLevel = phase === 'result' ? result?.level : undefined;
+  useEffect(() => {
+    const grade = gradeRef.current;
+    const burst = burstRef.current;
+    if (!gradeLevel || !grade || !burst || reduced()) return;
+    const [name, blurbEl] = [...grade.children];
+    if (gradeLevel === 'none') {
+      name?.animate([{ opacity: 0, transform: 'translateY(-12px)' }, {}], { duration: 420, delay: 420, easing: 'ease-out', fill: 'backwards' });
+    } else {
+      name?.animate(
+        [
+          { opacity: 0, transform: 'translateY(16px) scale(.8)', filter: 'blur(6px)' },
+          { opacity: 1, transform: 'scale(1.08)', filter: 'blur(0)', offset: 0.65 },
+          { transform: 'none' },
+        ],
+        { duration: 560, delay: 420, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' }
+      );
+      const SPARKS: Record<Exclude<Level, 'none'>, [number, string, string]> = {
+        gold: [14, '#e0ac10', '#f7d774'],
+        silver: [10, '#a9bfd3', '#e9edf1'],
+        bronze: [7, '#a45d2b', '#d08a52'],
+      };
+      const [count, c1, c2] = SPARKS[gradeLevel];
+      for (let i = 0; i < count; i++) {
+        const spark = document.createElement('span');
+        const size = i % 3 ? 7 : 5;
+        spark.className = 'absolute rounded-full';
+        Object.assign(spark.style, {
+          left: `calc(50% - ${size / 2}px)`,
+          top: `calc(50% - ${size / 2}px)`,
+          width: `${size}px`,
+          height: `${size}px`,
+          background: i % 2 ? c1 : c2,
+        });
+        burst.appendChild(spark);
+        const angle = (i / count) * 2 * Math.PI + Math.random() * 0.4;
+        const r = 98 + Math.random() * 22; // just past the medal's edge
+        spark
+          .animate(
+            [
+              { opacity: 0, transform: 'translate(0, 0) scale(1)' },
+              { opacity: 1, offset: 0.15 },
+              { opacity: 0, transform: `translate(${Math.cos(angle) * r}px, ${Math.sin(angle) * r}px) scale(.3)` },
+            ],
+            { duration: 750, delay: 500 + Math.random() * 80, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }
+          )
+          .finished.then(() => spark.remove());
+      }
+    }
+    blurbEl?.animate([{ opacity: 0, transform: 'translateY(8px)' }, {}], { duration: 380, delay: 640, easing: 'ease-out', fill: 'backwards' });
+  }, [gradeLevel, phase]);
 
   const listenEnd = 40 + 30 + box.bigQ; // bottom of the question while listening
   const resultEnd = 22 + 20 + box.smallQ; // bottom of the shrunk question
@@ -753,8 +1052,8 @@ export function HandsFreeMode({
         {/* Top: section, count and one bar segment per question */}
         <div className="flex-none px-[22px] pt-4">
           <div className="mb-3.5 flex items-center justify-between text-[13px] text-muted">
-            <span className="truncate pr-3">{title}</span>
-            <span className="flex flex-none items-center gap-2.5">
+            <span ref={titleRef} className="truncate pr-3">{title}</span>
+            <span ref={countRef} className="flex flex-none items-center gap-2.5">
               <span className="tabular-nums">
                 {index + 1} / {questions.length}
               </span>
@@ -767,7 +1066,9 @@ export function HandsFreeMode({
               </button>
             </span>
           </div>
-          <GradeBar questions={questions} given={given} current={index} waiting={phase !== 'result'} />
+          <div ref={segsRef}>
+            <GradeBar questions={questions} given={given} current={index} waiting={phase !== 'result'} />
+          </div>
         </div>
 
         {/* The middle: tap to mute while listening, or to pause the countdown on a result */}
@@ -799,7 +1100,7 @@ export function HandsFreeMode({
             </div>
           </div>
 
-          <div className={`absolute inset-x-7 transition-[top] ${MOVE} ${small ? 'top-[22px]' : 'top-10'}`}>
+          <div ref={qBlockRef} className={`absolute inset-x-7 transition-[top] ${MOVE} ${small ? 'top-[22px]' : 'top-10'}`}>
             <div
               className={`transition-all ${MOVE} ${small ? 'mb-1 text-xs' : 'mb-3 text-sm'} ${
                 'text-muted'
@@ -846,6 +1147,7 @@ export function HandsFreeMode({
           {/* The listening circle, which becomes the medal */}
           {box.w > 0 && (
             <div
+              ref={orbRef}
               className={`pointer-events-none absolute transition-all ${MOVE} ${phase === 'editing' ? 'opacity-0' : ''}`}
               style={{ left: orb.cx - orb.s / 2, top: orb.cy - orb.s / 2, width: orb.s, height: orb.s }}
               role={isListening || phase === 'asking' ? 'img' : undefined}
@@ -891,12 +1193,15 @@ export function HandsFreeMode({
               </div>
               {level && (
                 <div
+                  ref={medalRef}
                   className={`medal-${level} absolute rounded-full transition-all ${MOVE} ${
                     phase === 'result' ? (paused ? 'opacity-30' : 'opacity-100') : 'opacity-0'
                   }`}
                   style={{ inset: orb.gap }}
                 />
               )}
+              {/* Sparks and ripples are added here by the animations above. */}
+              <div ref={burstRef} className="absolute inset-0" aria-hidden />
               {phase === 'result' && paused && !applied.handsFree && (
                 <div className="absolute inset-0 flex items-center justify-center" role="img" aria-label="Muted">
                   <MicOff size={44} {...ICON} className="text-accent" />
@@ -915,6 +1220,7 @@ export function HandsFreeMode({
           {phase === 'result' && level && (
             <>
               <div
+                ref={gradeRef}
                 className={`pointer-events-none absolute inset-x-0 text-center transition-opacity duration-300 ${
                   resultView === 'mid' ? 'opacity-100 delay-300' : 'opacity-0'
                 }`}
@@ -951,13 +1257,13 @@ export function HandsFreeMode({
 
         {/* Bottom controls */}
         {!typing && (
-          <div className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
+          <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
             <DockButton label="End session" onClick={endSession}>
               <X size={22} {...ICON} />
             </DockButton>
             {phase !== 'result' && (
               // Clears what was heard, reads the question again and listens again.
-              <DockButton label="Restart" onClick={repeatQuestion} disabled={phase === 'transcribing' || phase === 'off'}>
+              <DockButton label="Restart" onClick={(e) => { spin(e, [{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], 650); repeatQuestion(); }} disabled={phase === 'transcribing' || phase === 'off'}>
                 <RotateCcw size={21} {...ICON} />
               </DockButton>
             )}
@@ -970,15 +1276,51 @@ export function HandsFreeMode({
               {phase === 'result' ? <ArrowRight size={28} {...ICON} /> : <Check size={30} {...ICON} />}
             </DockButton>
             {phase !== 'result' && (
-              <DockButton label="Skip" onClick={skipQuestion} disabled={phase === 'transcribing' || phase === 'off'}>
+              <DockButton label="Skip" onClick={(e) => { spin(e, [{ transform: 'none' }, { transform: 'translateX(8px)', offset: 0.4 }, { transform: 'none' }], 380); skipQuestion(); }} disabled={phase === 'transcribing' || phase === 'off'}>
                 <ChevronsRight size={24} {...ICON} />
               </DockButton>
             )}
           </div>
         )}
 
+        {intro && (
+          <div className="pointer-events-none absolute inset-0 z-[6] flex flex-col items-center justify-center" aria-hidden>
+            <div ref={nameRef} className="origin-left text-[40px] font-semibold tracking-[-0.3px] text-ink opacity-0">
+              {title}
+            </div>
+            <div ref={subRef} className="mt-1.5 text-[15px] text-muted opacity-0">
+              {questionRange(questions)}
+            </div>
+            <svg ref={loaderRef} viewBox="0 0 64 64" className="mt-[34px] h-16 w-16 -rotate-90 opacity-0">
+              <circle cx="32" cy="32" r="28" fill="none" stroke="#e4e1da" strokeWidth="4" />
+              <circle
+                ref={loaderFillRef}
+                cx="32"
+                cy="32"
+                r="28"
+                fill="none"
+                stroke="#3d5a80"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray="176"
+                strokeDashoffset="176"
+              />
+            </svg>
+          </div>
+        )}
+        {intro && <div ref={dotRef} className="pointer-events-none fixed z-[7] rounded-full opacity-0" aria-hidden />}
+        {intro && <div ref={ringRef} className="pointer-events-none fixed z-[7] rounded-full opacity-0" aria-hidden />}
+
         <SettingsSheet open={sheetOpen} onClose={closeSheet} />
       </div>
     </div>
   );
+}
+
+/** "Questions 1–12" for an unbroken run (in any order), otherwise how many there are. */
+function questionRange(questions: CatechismQuestion[]): string {
+  const ids = questions.map((q) => q.id).sort((a, b) => a - b);
+  if (ids.length === 1) return `Question ${ids[0]}`;
+  const run = ids.every((id, i) => id === ids[0] + i);
+  return run ? `Questions ${ids[0]}–${ids[ids.length - 1]}` : `${ids.length} questions`;
 }

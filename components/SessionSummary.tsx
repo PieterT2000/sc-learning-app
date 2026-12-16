@@ -55,7 +55,8 @@ export function SessionSummary({
   questions: CatechismQuestion[];
   answers: SessionAnswer[];
   startedAt: number;
-  onPractiseAgain: (ids: number[]) => void;
+  /** Given where the tapped button's circle is, which the new session carries on into its circle. */
+  onPractiseAgain: (ids: number[], from: DOMRect) => void;
   onDone: () => void;
 }) {
   const [small, setSmall] = useState(false);
@@ -69,13 +70,48 @@ export function SessionSummary({
   }, []);
   const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 
+  // Leaving: the page sinks and fades before the next screen takes over. For a retry,
+  // the bottom bar stays (the session has the same one) and the tapped button's circle
+  // turns plain blue and stays put: the session carries it on into its loader ring,
+  // as with Home's Jump in.
+  const pageRef = useRef<HTMLDivElement>(null);
+  const leaving = useRef(false);
+  const leave = (then: () => void, keep?: HTMLElement) => {
+    if (!ready || leaving.current) return;
+    leaving.current = true;
+    const page = pageRef.current;
+    const dock = dockRef.current;
+    if (!page || !dock || matchMedia('(prefers-reduced-motion: reduce)').matches) return then();
+    const opts: KeyframeAnimationOptions = { duration: 240, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' };
+    const sink = [{}, { opacity: 0, transform: 'translateY(16px)' }];
+    if (!keep) {
+      page.animate(sink, opts).finished.then(then);
+      return;
+    }
+    [...page.children].filter((el) => el !== dock).forEach((el) => el.animate(sink, opts));
+    [...dock.children].filter((el) => el !== keep).forEach((el) => el.animate([{}, { opacity: 0 }], opts));
+    keep.animate([{}, { color: 'rgba(0,0,0,0)' }], opts); // its label
+    const circle = keep.firstElementChild as HTMLElement;
+    [...circle.children].forEach((el) => el.animate([{}, { opacity: 0 }], opts));
+    circle
+      .animate([{}, { backgroundColor: '#3d5a80', borderColor: '#3d5a80' }], opts)
+      .finished.then(then);
+  };
+  const retry = (ids: number[]) => (e: React.MouseEvent<HTMLButtonElement>) => {
+    const btn = e.currentTarget;
+    leave(() => onPractiseAgain(ids, (btn.firstElementChild ?? btn).getBoundingClientRect()), btn);
+  };
+
   const count = (l: Level) => answers.filter((a) => a.result.level === l).length;
   const improved = answers.filter(isUp);
   const toReview = answers
     .filter((a) => a.result.level !== 'gold')
     .sort((a, b) => LEVEL_RANK[a.result.level] - LEVEL_RANK[b.result.level]);
-  const ungradedIds = answers.filter((a) => a.result.level === 'none').map((a) => a.question.id);
-  const belowGoldIds = answers.filter((a) => a.result.level !== 'gold').map((a) => a.question.id);
+  // Questions the session never reached count as ungraded, so both retry buttons pick them up.
+  const answeredIds = new Set(answers.map((a) => a.question.id));
+  const unansweredIds = questions.map((q) => q.id).filter((id) => !answeredIds.has(id));
+  const ungradedIds = [...answers.filter((a) => a.result.level === 'none').map((a) => a.question.id), ...unansweredIds];
+  const belowGoldIds = [...answers.filter((a) => a.result.level !== 'gold').map((a) => a.question.id), ...unansweredIds];
 
   // The medals and figures glide between the big view and the row at the top:
   // note where they were, let React move them, then animate from the old place.
@@ -90,10 +126,65 @@ export function SessionSummary({
     setSmall(toSmall);
   };
 
-  // After a moment the medals move up on their own to make room for the answers to review.
+  // After a moment (once the opening animation is done) the medals move up on
+  // their own to make room for the answers to review.
   useEffect(() => {
-    const timer = setTimeout(() => moveTo(true), 1200);
+    const timer = setTimeout(() => moveTo(true), 2200);
     return () => clearTimeout(timer);
+  }, []);
+
+  // --- opening animation ---------------------------------------------------------
+  // The title, progress bar and bottom bar sit where the session's did, so they stay
+  // put: the bar ripples once, "Session complete" rises, the medals pop in one by one
+  // as their numbers count up, then the figures below fade in. Times are ms from opening.
+  const h1Ref = useRef<HTMLHeadingElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLHeadingElement>(null);
+  const medalsRef = useRef<HTMLDivElement>(null);
+  const statsRef = useRef<HTMLDivElement>(null);
+  const hintRef = useRef<HTMLParagraphElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [tally, setTally] = useState(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 0));
+
+  useLayoutEffect(() => {
+    if (tally === 1) return; // reduced motion
+    const made: Animation[] = [];
+    const run = (el: Element | null | undefined, frames: Keyframe[], duration: number, delay: number, easing = 'cubic-bezier(.45,0,.2,1)') =>
+      el && made.push(el.animate(frames, { duration, delay, easing, fill: 'backwards' }));
+    // Fades give only a starting opacity, so each ends at its own (disabled buttons and empty figures are faded).
+    const rise = [{ opacity: 0, transform: 'translateY(14px)' }, { transform: 'none' }];
+    const pop = 'cubic-bezier(.3,1.5,.5,1)';
+
+    run(h1Ref.current, [{ opacity: 0 }, {}], 260, 0);
+    const segs = [...(barRef.current?.children[0]?.children ?? [])];
+    const step = Math.min(30, 450 / segs.length);
+    segs.forEach((el, i) =>
+      run(el, [{ transform: 'none' }, { transform: 'translateY(-4px) scaleY(1.8)', offset: 0.4 }, { transform: 'none' }], 380, 100 + i * step)
+    );
+    run(doneRef.current, [{ opacity: 0, transform: 'translateY(16px) scale(.96)' }, { transform: 'none' }], 420, 150);
+    [...(medalsRef.current?.children ?? [])].forEach((el, i) =>
+      run(el, [{ opacity: 0, transform: 'scale(.4)' }, { transform: 'scale(1.06)', offset: 0.7 }, { transform: 'none' }], 460, 350 + i * 90, pop)
+    );
+    run(statsRef.current, rise, 380, 800);
+    run(hintRef.current, [{ opacity: 0 }, {}], 320, 950);
+    [...(dockRef.current?.children ?? [])].forEach((el, i) =>
+      run(el, [{ opacity: 0, transform: 'translateY(10px) scale(.85)' }, { transform: 'none' }], 340, 250 + i * 70, pop)
+    );
+
+    // The medal counts run up from 0 alongside their pop.
+    let frame = 0;
+    const start = performance.now() + 400;
+    const tick = (now: number) => {
+      const t = Math.min(1, Math.max(0, (now - start) / 700));
+      setTally(1 - (1 - t) ** 3);
+      if (t < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(frame);
+      made.forEach((a) => a.cancel());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useLayoutEffect(() => {
@@ -145,7 +236,7 @@ export function SessionSummary({
 
   // empty: greyed out (the improved figure only; medals stay in full colour at 0).
   const tile = (selected: boolean, empty = false) =>
-    `cursor-pointer rounded-xl border-0 transition-[background-color,opacity] duration-200 disabled:cursor-default ${
+    `cursor-pointer rounded-xl border-0 transition-[background-color,opacity,transform,filter] duration-200 disabled:cursor-default ${
       selected ? 'bg-accent-soft' : 'bg-transparent'
     } ${empty ? 'opacity-20' : filter && !selected ? 'opacity-40' : ''}`;
 
@@ -153,10 +244,12 @@ export function SessionSummary({
 
   return (
     <div className="fixed inset-0 z-10 bg-page">
-      <div className="relative mx-auto flex h-full max-w-[420px] flex-col">
+      <div ref={pageRef} className="relative mx-auto flex h-full max-w-[420px] flex-col">
         <div className="flex-none px-[22px] pt-4">
-          <h1 className="mb-3.5 truncate text-[19px] font-semibold text-ink">{title}</h1>
-          <GradeBar questions={questions} given={new Map(answers.map((a) => [a.question.id, a.result.level]))} />
+          <h1 ref={h1Ref} className="mb-3.5 truncate text-[19px] font-semibold text-ink">{title}</h1>
+          <div ref={barRef}>
+            <GradeBar questions={questions} given={new Map(answers.map((a) => [a.question.id, a.result.level]))} />
+          </div>
         </div>
 
         <div className="relative flex min-h-0 flex-1 flex-col">
@@ -167,12 +260,12 @@ export function SessionSummary({
               small ? 'flex-none border-b border-line pb-2 pt-1' : 'flex flex-1 flex-col justify-center'
             }`}
           >
-            <h2 className={`text-center font-semibold text-ink ${small ? 'mt-2 text-[17px]' : 'mb-9 text-[28px]'}`}>
+            <h2 ref={doneRef} className={`text-center font-semibold text-ink ${small ? 'mt-2 text-[17px]' : 'mb-9 text-[28px]'}`}>
               <span data-flip className="inline-block">
                 Session complete
               </span>
             </h2>
-            <div className={`grid ${small ? 'mt-1 grid-cols-4 gap-1' : 'grid-cols-2 gap-x-2.5 gap-y-[30px]'}`}>
+            <div ref={medalsRef} className={`grid ${small ? 'mt-1 grid-cols-4 gap-1' : 'grid-cols-2 gap-x-2.5 gap-y-[30px]'}`}>
               {LEVELS.map((l) => {
                 const n = count(l);
                 return (
@@ -188,7 +281,7 @@ export function SessionSummary({
                       <Medal level={l} size={small ? 28 : 72} />
                     </span>
                     <b data-flip className={`inline-block font-semibold tabular-nums leading-none ${small ? 'text-xl' : 'text-[46px]'}`}>
-                      {n}
+                      {Math.round(n * tally)}
                     </b>
                   </button>
                 );
@@ -196,6 +289,7 @@ export function SessionSummary({
             </div>
 
             <div
+              ref={statsRef}
               className={`grid grid-cols-3 ${small ? 'mt-1 pt-0.5' : 'mt-9 border-y border-line py-3.5'}`}
             >
               {[
@@ -226,7 +320,7 @@ export function SessionSummary({
               </button>
             </div>
 
-            <p className={`text-center text-muted ${small ? 'mt-0.5' : 'mt-6'}`}>
+            <p ref={hintRef} className={`text-center text-muted ${small ? 'mt-0.5' : 'mt-6'}`}>
               <span data-flip className={`inline-block ${small ? 'text-xs' : 'text-[15px]'}`}>
                 Tap a medal to filter
               </span>
@@ -254,16 +348,20 @@ export function SessionSummary({
                   <Detail a={a} />
                 </div>
               ))}
-              {filter === null && !list.length && <p className="pt-6 text-center text-[15px] text-muted">Every answer was gold.</p>}
+              {filter === null && !list.length && (
+                <p className="pt-6 text-center text-[15px] text-muted">
+                  {answers.length ? 'Every answer was gold.' : 'No questions were answered.'}
+                </p>
+              )}
             </div>
           )}
         </div>
 
-        <div className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
-          <DockButton label="Exit" onClick={() => ready && onDone()}>
+        <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
+          <DockButton label="Exit" onClick={() => leave(onDone)}>
             <X size={22} strokeWidth={2.25} aria-hidden />
           </DockButton>
-          <DockButton label="Retry silver and below" primary wide disabled={!belowGoldIds.length} onClick={() => ready && onPractiseAgain(belowGoldIds)}>
+          <DockButton label="Retry silver and below" primary wide disabled={!belowGoldIds.length} onClick={retry(belowGoldIds)}>
             <span className="flex">
               {(['silver', 'bronze', 'none'] as const).map((l, i) => (
                 <span
@@ -273,7 +371,7 @@ export function SessionSummary({
               ))}
             </span>
           </DockButton>
-          <DockButton label="Retry ungraded" wide disabled={!ungradedIds.length} onClick={() => ready && onPractiseAgain(ungradedIds)}>
+          <DockButton label="Retry ungraded" wide disabled={!ungradedIds.length} onClick={retry(ungradedIds)}>
             <Medal level="none" size={20} />
           </DockButton>
         </div>

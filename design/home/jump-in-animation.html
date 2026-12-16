@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jump in · three transitions into a session</title>
+<style>
+  :root {
+    --accent: #3d5a80; --accent-soft: #f0f4f8; --page: #f8f7f4; --card: #faf9f6; --ink: #2a2a2a; --muted: #888; --line: #d0cec8;
+    --gold: #e0ac10; --silver: #a9bfd3; --bronze: #a45d2b; --nograde: #55524d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Noto Serif", Georgia, "Times New Roman", serif; background: #e9e9e7; color: var(--ink); padding: 32px 24px 64px; }
+  header { max-width: 1240px; margin: 0 auto 22px; }
+  header h1 { font-size: 22px; font-weight: 600; }
+  header p { font-size: 14px; color: #555; margin-top: 6px; line-height: 1.55; max-width: 860px; }
+  .controls { max-width: 1240px; margin: 0 auto 22px; display: flex; gap: 12px; align-items: center; font-size: 14px; color: #555; }
+  .controls button, .cell .play { font: inherit; font-size: 14px; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; }
+
+  .row { display: flex; gap: 40px 34px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
+  .cell { width: 375px; }
+  .cell h2 { font-size: 17px; font-weight: 600; }
+  .cell .tag { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .cell p.why { font-size: 13px; color: #555; line-height: 1.55; margin: 6px 0 10px; min-height: 120px; }
+  .cell .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+  .cell ol { font-size: 12.5px; color: #555; line-height: 1.55; margin: 14px 0 0 18px; }
+
+  /* ---------- phone ---------- */
+  .phone { width: 375px; height: 760px; border-radius: 40px; background: var(--page); border: 1px solid #cfcfcb; box-shadow: 0 18px 50px rgba(0,0,0,.12); position: relative; overflow: hidden; user-select: none; }
+  .layer { position: absolute; inset: 0; }
+
+  /* home */
+  .home { display: flex; flex-direction: column; align-items: center; padding: 56px 24px 0; }
+  .brand { font-size: 38px; font-weight: 500; letter-spacing: .5px; margin-bottom: 18px; }
+  .win { width: 300px; height: 300px; border-radius: 50%; position: relative; flex: none; overflow: hidden;
+    background:
+      radial-gradient(circle, #2f2f2f 0 13%, transparent 13.4%),
+      radial-gradient(circle, var(--gold) 0 18%, transparent 18.4%),
+      repeating-conic-gradient(from 15deg, transparent 0 29deg, #2f2f2f 29deg 30deg),
+      radial-gradient(circle, transparent 0 56%, #2f2f2f 56.3% 57%, transparent 57.3%),
+      conic-gradient(from 15deg, var(--gold) 0 30deg, var(--silver) 0 60deg, #cfd9e4 0 90deg, var(--bronze) 0 120deg, var(--gold) 0 150deg, #dde3e9 0 180deg, var(--silver) 0 210deg, #e4e1da 0 240deg, var(--bronze) 0 270deg, var(--gold) 0 300deg, #e4e1da 0 330deg, var(--silver) 0 360deg);
+    box-shadow: inset 0 0 0 5px #f4f4f2, inset 0 0 0 6px #2f2f2f; }
+  .hint { font-size: 14px; color: var(--muted); margin: 14px 0 24px; }
+  .btns { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .btn { height: 56px; width: 100%; border-radius: 999px; border: 0; background: var(--accent); color: #fff; font: inherit; font-size: 18px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .btn svg { width: 20px; height: 20px; }
+  .links { margin-top: 24px; display: flex; flex-direction: column; align-items: center; gap: 18px; font-size: 18px; color: var(--muted); }
+
+  /* session */
+  .sess { display: flex; flex-direction: column; opacity: 0; }
+  .top { padding: 46px 22px 0; flex: none; }
+  .toprow { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; font-size: 13px; color: var(--muted); }
+  .toprow .r { display: flex; gap: 10px; align-items: center; }
+  .opt { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: var(--accent); display: flex; align-items: center; justify-content: center; }
+  .opt svg { width: 20px; height: 20px; }
+  .segs { display: flex; gap: 3px; align-items: center; height: 9px; }
+  .segs span { flex: 1; height: 5px; border-radius: 2px; background: #e4e1da; }
+  .segs span.cur { height: 9px; background: #fff; box-shadow: inset 0 0 0 2px var(--accent); }
+  .main { position: relative; flex: 1; }
+  .qblock { position: absolute; left: 28px; right: 28px; top: 40px; }
+  .qnum { font-size: 14px; color: var(--muted); margin-bottom: 12px; }
+  .q { font-size: 34px; line-height: 1.2; font-weight: 600; letter-spacing: -.3px; }
+  .orb { position: absolute; left: calc(50% - 88px); top: 300px; width: 176px; height: 176px; border-radius: 50%; box-shadow: inset 0 0 0 6px var(--accent); display: flex; align-items: center; justify-content: center; }
+  .bars { display: flex; gap: 4px; align-items: center; height: 44px; }
+  .bars i { width: 4px; height: 8px; border-radius: 2px; background: var(--accent); }
+  .live .bars i { animation: talk 1s ease-in-out infinite; }
+  .live .bars i:nth-child(2) { animation-delay: -.2s; } .live .bars i:nth-child(3) { animation-delay: -.5s; }
+  .live .bars i:nth-child(4) { animation-delay: -.7s; } .live .bars i:nth-child(5) { animation-delay: -.35s; }
+  @keyframes talk { 0%,100% { height: 8px; } 50% { height: 34px; } }
+  .bottom { flex: none; display: flex; justify-content: space-around; align-items: flex-start; border-top: 1px solid var(--line); background: var(--card); padding: 20px 18px 28px; }
+  .bottom div { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); width: 70px; }
+  .bottom b { width: 48px; height: 48px; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; display: block; }
+  .bottom .p { color: var(--accent); font-weight: 600; }
+  .bottom .p b { width: 68px; height: 68px; margin-top: -10px; background: var(--accent); border: 0; }
+
+  /* extra pieces the animations use */
+  .ghost { position: absolute; background: var(--accent); border-radius: 999px; opacity: 0; pointer-events: none; }
+  .ready { display: flex; flex-direction: column; align-items: center; justify-content: center; opacity: 0; pointer-events: none; }
+  .ready .set { font-size: 40px; font-weight: 600; letter-spacing: -.3px; }
+  .ready .sub { font-size: 15px; color: var(--muted); margin-top: 6px; }
+  .ready svg { width: 64px; height: 64px; margin-top: 34px; transform: rotate(-90deg); }
+  .ready circle { fill: none; stroke-width: 4; }
+  .ready .track { stroke: #e4e1da; }
+  .ready .fill { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 176; stroke-dashoffset: 176; }
+  .speech { position: absolute; left: 0; right: 0; top: 492px; text-align: center; font-size: 12px; color: var(--muted); opacity: 0; }
+
+  .notes { max-width: 1240px; margin: 44px auto 0; font-size: 13px; color: #444; line-height: 1.6; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .notes h3 { font-size: 14px; color: var(--ink); margin-bottom: 6px; }
+  .notes ul { padding-left: 18px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Jump in: ways into a session</h1>
+  <p>Today Jump in swaps Home for the session screen in one frame, and the voice starts reading straight away. Each idea below bridges that gap in under 1.5 seconds and holds the voice back until the screen has settled, so the first question isn't read over moving parts. Tap <b>Jump in</b> on any phone, or use Play.</p>
+</header>
+
+<div class="controls">
+  <button id="playAll">Play all</button>
+  <label><input type="checkbox" id="slow"> Slow motion (×3)</label>
+</div>
+
+<div class="row" id="row"></div>
+
+<div class="notes">
+  <div>
+    <h3>Common to all three</h3>
+    <ul>
+      <li>Home and the session share the page colour, so none of them needs a flash or a hard cut.</li>
+      <li>The first question is spoken only when the animation ends (shown as "Reading question 1…"). The tap that starts audio on iOS still happens on the button press, so priming voices is unaffected.</li>
+      <li>With reduced motion turned on, each becomes a 200 ms crossfade.</li>
+      <li>Practise Category, the window page's Start and Catechism Reference all start sessions too; whichever idea is picked could be used for those as well.</li>
+    </ul>
+  </div>
+  <div>
+    <h3>Rough cost to build</h3>
+    <ul>
+      <li><b>A</b> needs the button's position handed to the session screen, then a short Web Animations sequence. Medium.</li>
+      <li><b>B</b> reuses the window's existing move between Home and its page (the window already grows and shrinks with a measured start position). Medium-low.</li>
+      <li><b>C</b> is a separate short screen before the session; no measuring. Lowest, but adds about a second to every start.</li>
+    </ul>
+  </div>
+</div>
+
+<template id="phoneTpl">
+  <div class="phone">
+    <div class="layer home">
+      <div class="brand">Catechesis</div>
+      <div class="win"></div>
+      <div class="hint">Tap the window to view your progress</div>
+      <div class="btns">
+        <button class="btn jump">Jump in <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+        <button class="btn">Practise Category <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+      </div>
+      <div class="links"><span>Catechism Reference</span><span>Settings</span></div>
+    </div>
+
+    <div class="layer sess">
+      <div class="top">
+        <div class="toprow"><span class="title">God</span><span class="r"><span>1 / 12</span><span class="opt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></span></span></div>
+        <div class="segs"><span class="cur"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+      <div class="main">
+        <div class="qblock"><div class="qnum">Question 1</div><div class="q">What is the chief end of man?</div></div>
+        <div class="orb"><div class="bars"><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="speech">Reading question 1…</div>
+      </div>
+      <div class="bottom"><div><b></b>Skip</div><div class="p"><b></b>Answer</div><div><b></b>End</div></div>
+    </div>
+
+    <div class="layer ready">
+      <div class="set">God</div>
+      <div class="sub">Questions 1–12</div>
+      <svg viewBox="0 0 64 64"><circle class="track" cx="32" cy="32" r="28"/><circle class="fill" cx="32" cy="32" r="28"/></svg>
+    </div>
+
+    <div class="ghost"></div>
+  </div>
+</template>
+
+<script>
+const IDEAS = [
+  {
+    tag: 'Idea D · C with A', name: 'The button breathes in',
+    why: 'Jump in folds into a dot and glides up to the middle of the screen, where it opens into the loader ring while Home sinks away. The set\'s name appears above it and the ring fills once. Then the title lifts into the top bar and the same ring grows into the listening ring, so one shape carries you from the tap to the microphone.',
+    steps: ['0 ms: button dips (press feedback)', '120 ms: label fades; pill narrows to a dot; rest of Home sinks and fades', '420 ms: dot glides to the centre and opens into the loader ring', '650 ms: "God · Questions 1–12" fades in; ring fills over 900 ms', '1600 ms: title moves into the top bar; ring grows into the listening ring; segments drop in', '2100 ms: question fades in; voice starts'],
+    run: ideaD,
+  },
+  {
+    tag: 'Idea A', name: 'The button becomes the microphone',
+    why: 'Jump in folds into a circle, travels down and opens into the listening ring. The thing you tapped is the thing that starts listening, so the eye never loses its place. Home sinks away underneath while the question rises in from below and the progress bar fills left to right.',
+    steps: ['0 ms: button dips (press feedback)', '120 ms: label fades; pill narrows to a dot; rest of Home sinks and fades', '420 ms: dot glides to the ring\'s spot and opens into the ring', '820 ms: top bar, segments and question settle in', '1300 ms: voice starts'],
+    run: ideaA,
+  },
+  {
+    tag: 'Idea B', name: 'Through the window',
+    why: 'The rose window comes towards you and fills the screen, as if you are stepping in through it, then its glass clears to the session. It ties starting a session to the window, which is where the answers will show up, and echoes the window\'s existing grow and shrink between Home and its page.',
+    steps: ['0 ms: button dips; text and buttons fall away', '150 ms: window grows from its centre and fills the screen', '700 ms: glass fades to the page colour', '850 ms: session lifts in, ring draws last', '1350 ms: voice starts'],
+    run: ideaB,
+  },
+  {
+    tag: 'Idea C', name: 'A breath before the first question',
+    why: 'Home drifts up and a short title card shows what is about to be practised, with a ring that fills once. The title then lifts into the top bar and the question appears. It adds about a second, but tells you which set Jump in chose (today that is always God, Q1–12) and gives you a moment before the voice speaks.',
+    steps: ['0 ms: Home lifts and fades', '250 ms: "God · Questions 1–12" fades in; ring fills over 900 ms', '1250 ms: title shrinks into the top bar; segments drop in one by one', '1550 ms: question and ring fade in', '1950 ms: voice starts'],
+    run: ideaC,
+  },
+];
+
+const row = document.getElementById('row');
+const tpl = document.getElementById('phoneTpl');
+const slow = document.getElementById('slow');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const k = () => (slow.checked ? 3 : 1);
+const wait = (ms) => new Promise((r) => setTimeout(r, ms * k()));
+const EASE = 'cubic-bezier(.45,0,.2,1)';
+function anim(el, frames, ms, delay = 0, easing = EASE) {
+  return el.animate(frames, { duration: ms * k(), delay: delay * k(), easing, fill: 'forwards' }).finished;
+}
+const all = (els, frames, ms, delay, stagger = 0, easing) => Promise.all([...els].map((el, i) => anim(el, frames, ms, delay + i * stagger, easing)));
+
+const phones = IDEAS.map((idea) => {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.innerHTML = `<div class="tag">${idea.tag}</div><h2>${idea.name}</h2><p class="why">${idea.why}</p>
+    <div class="bar"><span>Tap Jump in, or</span><button class="play">Play</button></div>`;
+  const phone = tpl.content.firstElementChild.cloneNode(true);
+  cell.appendChild(phone);
+  const ol = document.createElement('ol');
+  ol.innerHTML = idea.steps.map((s) => `<li>${s}</li>`).join('');
+  cell.appendChild(ol);
+  row.appendChild(cell);
+  const go = () => play(phone, idea.run);
+  cell.querySelector('.play').onclick = go;
+  phone.querySelector('.jump').onclick = go;
+  return go;
+});
+document.getElementById('playAll').onclick = () => phones.forEach((go) => go());
+
+async function play(phone, run) {
+  if (phone.busy) return;
+  phone.busy = true;
+  reset(phone);
+  await wait(150);
+  const $ = (s) => phone.querySelector(s);
+  const $$ = (s) => phone.querySelectorAll(s);
+  if (reduce) {
+    anim($('.home'), [{ opacity: 1 }, { opacity: 0 }], 200);
+    await anim($('.sess'), [{ opacity: 0 }, { opacity: 1 }], 200);
+  } else {
+    await run(phone, $, $$);
+  }
+  // The voice starts only now.
+  $('.orb').classList.add('live');
+  anim($('.speech'), [{ opacity: 0 }, { opacity: 1 }], 250);
+  await wait(2600);
+  phone.busy = false;
+}
+
+function reset(phone) {
+  phone.getAnimations({ subtree: true }).forEach((a) => a.cancel());
+  phone.querySelector('.orb').classList.remove('live');
+}
+
+/* ---------- A: the button becomes the microphone ---------- */
+async function ideaA(phone, $, $$) {
+  const P = phone.getBoundingClientRect();
+  const btn = $('.jump').getBoundingClientRect();
+  const orb = $('.orb').getBoundingClientRect();
+  const ghost = $('.ghost');
+  const box = (r) => ({ left: r.left - P.left + 'px', top: r.top - P.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+  const b = box(btn);
+  const dot = { left: btn.left - P.left + btn.width / 2 - 28 + 'px', top: btn.top - P.top + 'px', width: '56px', height: '56px' };
+  const o = box(orb);
+
+  await anim($('.jump'), [{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], 140);
+  // Swap the real button for a plain pill that can change shape.
+  anim(ghost, [{ ...b, opacity: 1 }, { ...b, opacity: 1 }], 1);
+  anim($('.jump'), [{ opacity: 1 }, { opacity: 0 }], 1);
+  const sink = [...$('.home').children].filter((el) => el !== $('.btns'));
+  all([...sink, $('.btns').children[1]], [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(18px)' }], 320, 0, 25);
+  await anim(ghost, [{ ...b, opacity: 1 }, { ...dot, opacity: 1 }], 300);
+  // Dot glides down and opens into the ring: filled pill becomes an outline.
+  anim(ghost, [
+    { ...dot, opacity: 1, background: '#3d5a80', boxShadow: 'inset 0 0 0 0 #3d5a80' },
+    { ...o, opacity: 1, background: 'rgba(61,90,128,0)', boxShadow: 'inset 0 0 0 6px #3d5a80' },
+  ], 480, 0, 'cubic-bezier(.3,0,.1,1)');
+  await wait(380);
+  anim($('.sess'), [{ opacity: 0 }, { opacity: 1 }], 1);
+  anim($('.orb'), [{ opacity: 0 }, { opacity: 0 }], 1);
+  anim($('.top'), [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], 380);
+  all($$('.segs span'), [{ transform: 'scaleX(0)', transformOrigin: 'left' }, { transform: 'scaleX(1)', transformOrigin: 'left' }], 220, 80, 30);
+  anim($('.qblock'), [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 420, 60);
+  anim($('.bottom'), [{ transform: 'translateY(100%)' }, { transform: 'none' }], 380, 120);
+  await wait(110);
+  anim($('.orb'), [{ opacity: 0 }, { opacity: 1 }], 1);
+  anim(ghost, [{ opacity: 1 }, { opacity: 0 }], 1);
+  await wait(380);
+}
+
+/* ---------- B: through the window ---------- */
+async function ideaB(phone, $, $$) {
+  const win = $('.win');
+  anim($('.jump'), [{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], 140);
+  const away = [$('.brand'), $('.hint'), $('.btns'), $('.links')];
+  all(away, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(24px)' }], 260, 0, 20);
+  await wait(150);
+  // Phone diagonal is ~840px; the window is 300px, so ~3x covers it from its own centre.
+  const grow = anim(win, [
+    { transform: 'scale(1)', filter: 'brightness(1) blur(0)' },
+    { transform: 'scale(3.4)', filter: 'brightness(1.08) blur(1.5px)' },
+  ], 560, 0, 'cubic-bezier(.6,0,.3,1)');
+  await grow;
+  // Glass clears to the page colour.
+  anim(win, [{ opacity: 1 }, { opacity: 0 }], 260, 0, 'ease-out');
+  anim($('.sess'), [{ opacity: 0 }, { opacity: 1 }], 1);
+  anim($('.home'), [{ opacity: 1 }, { opacity: 1 }], 1);
+  anim($('.top'), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 360, 120);
+  anim($('.qblock'), [{ opacity: 0, transform: 'translateY(12px) scale(.98)' }, { opacity: 1, transform: 'none' }], 380, 180);
+  anim($('.bottom'), [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 360, 200);
+  await anim($('.orb'), [{ opacity: 0, transform: 'scale(.6)' }, { opacity: 1, transform: 'scale(1)' }], 420, 260, 'cubic-bezier(.2,.9,.3,1.15)');
+}
+
+/* ---------- C: a breath before the first question ---------- */
+async function ideaC(phone, $, $$) {
+  const P = phone.getBoundingClientRect();
+  anim($('.jump'), [{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], 140);
+  anim($('.home'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-30px)' }], 320, 60);
+  await wait(250);
+  anim($('.ready'), [{ opacity: 0 }, { opacity: 1 }], 1);
+  const set = $('.ready .set'), sub = $('.ready .sub'), ring = $('.ready svg');
+  anim(set, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 360);
+  anim(sub, [{ opacity: 0 }, { opacity: 1 }], 360, 80);
+  anim(ring, [{ opacity: 0 }, { opacity: 1 }], 200, 120);
+  await anim($('.ready .fill'), [{ strokeDashoffset: 176 }, { strokeDashoffset: 0 }], 900, 120, 'cubic-bezier(.4,0,.6,1)');
+
+  // Title shrinks and flies into the top bar's title.
+  set.style.transformOrigin = 'left center';
+  const from = set.getBoundingClientRect();
+  anim($('.sess'), [{ opacity: 0 }, { opacity: 1 }], 1);
+  const title = $('.title');
+  anim(title, [{ opacity: 0 }, { opacity: 0 }], 1);
+  ['.qblock', '.orb', '.segs', '.bottom', '.toprow .r'].forEach((s) => anim($(s), [{ opacity: 0 }, { opacity: 0 }], 1));
+  const to = title.getBoundingClientRect();
+  const dx = to.left - from.left, dy = to.top + to.height / 2 - (from.top + from.height / 2), sc = to.height / from.height;
+  anim(set, [{ transform: 'none', color: '#2a2a2a' }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, color: '#888888' }], 420, 0);
+  anim(sub, [{ opacity: 1 }, { opacity: 0 }], 160);
+  anim(ring, [{ opacity: 1, transform: 'rotate(-90deg)' }, { opacity: 0, transform: 'rotate(-90deg) scale(.6)' }], 220);
+  await wait(400);
+  anim(title, [{ opacity: 0 }, { opacity: 1 }], 1);
+  anim($('.ready'), [{ opacity: 1 }, { opacity: 0 }], 1);
+  anim($('.toprow .r'), [{ opacity: 0 }, { opacity: 1 }], 260);
+  anim($('.segs'), [{ opacity: 1 }, { opacity: 1 }], 1);
+  all($$('.segs span'), [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], 200, 0, 22);
+  anim($('.bottom'), [{ opacity: 0 }, { opacity: 1 }], 300, 60);
+  await wait(300);
+  anim($('.qblock'), [{ opacity: 0 }, { opacity: 1 }], 380);
+  await anim($('.orb'), [{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'scale(1)' }], 380, 100);
+}
+
+/* ---------- D: C with A — the button becomes the loader, the loader becomes the mic ---------- */
+async function ideaD(phone, $, $$) {
+  const P = phone.getBoundingClientRect();
+  const rel = (r, inset = 0) => ({ left: r.left - P.left + inset + 'px', top: r.top - P.top + inset + 'px', width: r.width - 2 * inset + 'px', height: r.height - 2 * inset + 'px' });
+  const ghost = $('.ghost');
+  const set = $('.ready .set'), sub = $('.ready .sub'), ring = $('.ready svg');
+  const btn = $('.jump').getBoundingClientRect();
+  const b = rel(btn);
+  const dot = { left: btn.left - P.left + btn.width / 2 - 28 + 'px', top: btn.top - P.top + 'px', width: '56px', height: '56px' };
+  // The svg circle's stroke sits 2px in from the svg's edge.
+  const loader = rel(ring.getBoundingClientRect(), 2);
+  const orb = rel($('.orb').getBoundingClientRect());
+
+  // 1. The button folds into a dot while Home sinks (from A).
+  await anim($('.jump'), [{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], 140);
+  anim(ghost, [{ ...b, opacity: 1 }, { ...b, opacity: 1 }], 1);
+  anim($('.jump'), [{ opacity: 1 }, { opacity: 0 }], 1);
+  const sink = [...$('.home').children].filter((el) => el !== $('.btns'));
+  all([...sink, $('.btns').children[1]], [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(18px)' }], 320, 0, 25);
+  await anim(ghost, [{ ...b, opacity: 1 }, { ...dot, opacity: 1 }], 300);
+
+  // 2. The dot glides up and opens into the empty loader ring.
+  await anim(ghost, [
+    { ...dot, opacity: 1, background: '#3d5a80', boxShadow: 'inset 0 0 0 0 #e4e1da' },
+    { ...loader, opacity: 1, background: 'rgba(61,90,128,0)', boxShadow: 'inset 0 0 0 4px #e4e1da' },
+  ], 460, 0, 'cubic-bezier(.3,0,.1,1)');
+  anim($('.ready'), [{ opacity: 0 }, { opacity: 1 }], 1);
+  anim(ghost, [{ opacity: 1 }, { opacity: 0 }], 1);
+
+  // 3. The breath (from C): title in, ring fills once.
+  anim(set, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 360);
+  anim(sub, [{ opacity: 0 }, { opacity: 1 }], 360, 80);
+  await anim($('.ready .fill'), [{ strokeDashoffset: 176 }, { strokeDashoffset: 0 }], 900, 100, 'cubic-bezier(.4,0,.6,1)');
+
+  // 4. Title lifts into the top bar; the full ring grows into the listening ring.
+  set.style.transformOrigin = 'left center';
+  const from = set.getBoundingClientRect();
+  anim($('.sess'), [{ opacity: 0 }, { opacity: 1 }], 1);
+  const title = $('.title');
+  ['.title', '.qblock', '.orb', '.segs', '.bottom', '.toprow .r'].forEach((s) => anim($(s), [{ opacity: 0 }, { opacity: 0 }], 1));
+  const to = title.getBoundingClientRect();
+  const dx = to.left - from.left, dy = to.top + to.height / 2 - (from.top + from.height / 2), sc = to.height / from.height;
+  anim(set, [{ transform: 'none', color: '#2a2a2a' }, { transform: `translate(${dx}px, ${dy}px) scale(${sc})`, color: '#888888' }], 440);
+  anim(sub, [{ opacity: 1 }, { opacity: 0 }], 160);
+  anim(ghost, [{ ...loader, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' }, { ...loader, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' }], 1);
+  anim(ring, [{ opacity: 1 }, { opacity: 0 }], 1);
+  anim(ghost, [
+    { ...loader, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
+    { ...orb, opacity: 1, boxShadow: 'inset 0 0 0 6px #3d5a80' },
+  ], 520, 0, 'cubic-bezier(.3,0,.1,1)');
+  anim($('.toprow .r'), [{ opacity: 0 }, { opacity: 1 }], 260, 200);
+  anim($('.segs'), [{ opacity: 1 }, { opacity: 1 }], 1);
+  all($$('.segs span'), [{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], 200, 180, 22);
+  anim($('.bottom'), [{ opacity: 0 }, { opacity: 1 }], 300, 200);
+  await wait(440);
+  anim(title, [{ opacity: 0 }, { opacity: 1 }], 1);
+  anim($('.ready'), [{ opacity: 1 }, { opacity: 0 }], 1);
+  await wait(100);
+  anim($('.orb'), [{ opacity: 0 }, { opacity: 1 }], 1);
+  anim(ghost, [{ opacity: 1 }, { opacity: 0 }], 1);
+
+  // 5. The question fades in last.
+  await anim($('.qblock'), [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 380);
+}
+</script>
+</body>
+</html>

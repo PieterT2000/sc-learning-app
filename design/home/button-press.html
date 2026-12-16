@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Home · how buttons respond to a press</title>
+<style>
+  :root { --accent: #3d5a80; --accent-soft: #f0f4f8; --page: #f8f7f4; --ink: #2a2a2a; --muted: #888; --line: #d0cec8; --gold: #e0ac10; --silver: #a9bfd3; --bronze: #a45d2b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { font-family: "Noto Serif", Georgia, serif; background: #e9e9e7; color: var(--ink); padding: 32px 24px 64px; }
+  header { max-width: 1240px; margin: 0 auto 24px; }
+  header h1 { font-size: 22px; font-weight: 600; }
+  header p { font-size: 14px; color: #555; margin-top: 6px; line-height: 1.55; max-width: 880px; }
+  .row { display: flex; gap: 40px 34px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
+  .cell { width: 375px; }
+  .cell .tag { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .cell h2 { font-size: 17px; font-weight: 600; }
+  .cell p.why { font-size: 13px; color: #555; line-height: 1.55; margin: 6px 0 14px; min-height: 104px; }
+  .notes { max-width: 1240px; margin: 40px auto 0; font-size: 13px; color: #444; line-height: 1.6; }
+  .notes h3 { font-size: 14px; color: var(--ink); margin-bottom: 6px; }
+  .notes ul { padding-left: 18px; }
+
+  .phone { width: 375px; height: 760px; border-radius: 40px; background: var(--page); border: 1px solid #cfcfcb; box-shadow: 0 18px 50px rgba(0,0,0,.12); position: relative; overflow: hidden; user-select: none;
+    display: flex; flex-direction: column; align-items: center; padding: 56px 24px 0; }
+  .brand { font-size: 38px; font-weight: 500; letter-spacing: .5px; }
+  .tagline { font-size: 14px; color: var(--muted); margin: 2px 0 18px; }
+  .win { width: 280px; height: 280px; border-radius: 50%; position: relative; flex: none; cursor: pointer; border: 0;
+    background:
+      radial-gradient(circle, #2f2f2f 0 13%, transparent 13.4%),
+      radial-gradient(circle, var(--gold) 0 18%, transparent 18.4%),
+      repeating-conic-gradient(from 15deg, transparent 0 29deg, #2f2f2f 29deg 30deg),
+      radial-gradient(circle, transparent 0 56%, #2f2f2f 56.3% 57%, transparent 57.3%),
+      conic-gradient(from 15deg, var(--gold) 0 30deg, var(--silver) 0 60deg, #cfd9e4 0 90deg, var(--bronze) 0 120deg, var(--gold) 0 150deg, #dde3e9 0 180deg, var(--silver) 0 210deg, #e4e1da 0 240deg, var(--bronze) 0 270deg, var(--gold) 0 300deg, #e4e1da 0 330deg, var(--silver) 0 360deg);
+    box-shadow: inset 0 0 0 5px #f4f4f2, inset 0 0 0 6px #2f2f2f; }
+  .hint { font-size: 14px; color: var(--muted); margin: 14px 0 24px; }
+  .btns { width: 100%; display: flex; flex-direction: column; gap: 12px; }
+  .btn { position: relative; overflow: hidden; height: 56px; width: 100%; border-radius: 999px; border: 0; background: var(--accent); color: #fff; font: inherit; font-size: 18px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+  .btn svg { width: 20px; height: 20px; }
+  .links { margin-top: 24px; display: flex; flex-direction: column; align-items: center; gap: 18px; }
+  .link { position: relative; font: inherit; font-size: 18px; color: var(--muted); background: none; border: 0; cursor: pointer; padding: 2px 0; }
+
+  /* ---------- A: soft press ---------- */
+  .A .btn, .A .link, .A .win { transition: transform .35s cubic-bezier(.3,1.6,.5,1), filter .2s; }
+  .A .btn.down { transform: scale(.96); filter: brightness(.88); transition-duration: .08s; }
+  .A .link.down { transform: scale(.94); color: var(--accent); transition-duration: .08s; }
+  .A .win.down { transform: scale(.97); filter: brightness(1.08); transition-duration: .1s; }
+
+  /* ---------- B: pressed in ---------- */
+  .B .btn { box-shadow: 0 4px 0 #2b4060; transition: transform .12s, box-shadow .12s; }
+  .B .btns { gap: 16px; }
+  .B .btn.down { transform: translateY(4px); box-shadow: 0 0 0 #2b4060; }
+  .B .link { transition: transform .12s, color .12s; }
+  .B .link::after { content: ''; position: absolute; left: 50%; right: 50%; bottom: -2px; height: 1.5px; background: var(--accent); transition: left .25s, right .25s; }
+  .B .link.down { color: var(--accent); }
+  .B .link.down::after { left: 0; right: 0; }
+  .B .win { transition: transform .15s, box-shadow .15s; }
+  .B .win.down { transform: translateY(3px) scale(.985); }
+
+  /* ---------- C: ripple from the finger ---------- */
+  .C .btn, .C .link, .C .win { transition: transform .3s cubic-bezier(.3,1.4,.5,1); }
+  .C .btn.down { transform: scale(.98); transition-duration: .1s; }
+  .C .link { overflow: hidden; border-radius: 10px; padding: 2px 12px; }
+  .C .link.down { color: var(--accent); }
+  .C .win.down { transform: scale(.985); transition-duration: .1s; }
+  .ripple { position: absolute; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%) scale(0); animation: ripple .6s ease-out forwards; }
+  .btn .ripple { background: rgba(255,255,255,.35); }
+  .link .ripple { background: rgba(61,90,128,.14); }
+  .win .ripple { background: rgba(255,255,255,.55); mix-blend-mode: screen; }
+  @keyframes ripple { to { transform: translate(-50%, -50%) scale(1); opacity: 0; } }
+
+  @media (prefers-reduced-motion: reduce) { .phone * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Home: how buttons respond to a press</h1>
+  <p>Today nothing on Home moves when you press it. Press and hold anything below (the window, both buttons, both links) to compare. Whichever feel you pick becomes the standard for every button in the app; later pages only get their own touches where a control needs one (the dock, toggles, the window squares).</p>
+</header>
+
+<div class="row" id="row"></div>
+
+<div class="notes">
+  <h3>Common to all three</h3>
+  <ul>
+    <li>The response starts on the press, not the release, so it feels instant on a phone.</li>
+    <li>Letting go, or sliding your finger off, springs it back.</li>
+    <li>Reduced motion keeps only the colour change.</li>
+    <li>Disabled buttons don't respond.</li>
+  </ul>
+</div>
+
+<template id="phoneTpl">
+  <div class="phone">
+    <div class="brand">Catechesis</div>
+    <div class="tagline">Learn the Westminster Shorter Catechism</div>
+    <button class="win press" aria-label="Your window"></button>
+    <div class="hint">Tap the window to view your progress</div>
+    <div class="btns">
+      <button class="btn press">Jump in <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+      <button class="btn press">Practise Category <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
+    </div>
+    <div class="links"><button class="link press">Catechism Reference</button><button class="link press">Settings</button></div>
+  </div>
+</template>
+
+<script>
+const STYLES = [
+  { key: 'A', name: 'Soft press', why: 'Everything shrinks slightly under your finger and darkens a touch, then springs back with a small bounce. Quiet and quick, and it suits every kind of control, from big buttons to text links.' },
+  { key: 'B', name: 'Pressed in', why: 'Buttons sit on a thin shadow and push down into the page like a physical key. Text links grow an underline from the middle. More tactile and more noticeable, but the shadow changes how the buttons look at rest.' },
+  { key: 'C', name: 'Ripple from your finger', why: 'A soft wave spreads out from exactly where you touched, with a very slight shrink. On the window it reads as light catching the glass. The most visible of the three, and it shows you where the press landed.' },
+];
+const row = document.getElementById('row');
+const tpl = document.getElementById('phoneTpl');
+for (const s of STYLES) {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.innerHTML = `<div class="tag">Style ${s.key}</div><h2>${s.name}</h2><p class="why">${s.why}</p>`;
+  const phone = tpl.content.firstElementChild.cloneNode(true);
+  phone.classList.add(s.key);
+  cell.appendChild(phone);
+  row.appendChild(cell);
+}
+// Press on pointerdown, release on up/leave/cancel, like the app would.
+document.querySelectorAll('.press').forEach((el) => {
+  const up = () => el.classList.remove('down');
+  el.addEventListener('pointerdown', (e) => {
+    el.classList.add('down');
+    if (el.closest('.C')) {
+      const r = el.getBoundingClientRect();
+      const size = Math.hypot(r.width, r.height) * 2;
+      const dot = document.createElement('span');
+      dot.className = 'ripple';
+      Object.assign(dot.style, { left: e.clientX - r.left + 'px', top: e.clientY - r.top + 'px', width: size + 'px', height: size + 'px' });
+      if (el.classList.contains('win')) el.style.overflow = 'hidden';
+      el.appendChild(dot);
+      dot.addEventListener('animationend', () => dot.remove());
+    }
+  });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach((ev) => el.addEventListener(ev, up));
+});
+</script>
+</body>
+</html>

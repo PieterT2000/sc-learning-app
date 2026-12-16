@@ -53,7 +53,7 @@ export function QuestionDetails({ id, onBack }: { id: number; onBack: () => void
 
   return (
     <div className="fixed inset-0 z-50 mx-auto max-w-[420px] overflow-y-auto bg-page px-6 pb-10 pt-4">
-      <button onClick={onBack} aria-label="Back" className="-ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
+      <button onClick={onBack} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
         <ChevronLeft size={26} />
       </button>
       <h1 className="mt-2 flex items-start gap-3 text-xl font-semibold leading-snug text-ink">

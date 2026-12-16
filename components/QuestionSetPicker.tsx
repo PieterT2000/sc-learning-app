@@ -36,7 +36,7 @@ export function QuestionSetPicker({
   onOpenQuestion,
 }: {
   onBack: () => void;
-  onStart: (ids: number[], title: string) => void;
+  onStart: (ids: number[], title: string, from?: DOMRect) => void;
   /** The Catechism page, opened at this question. */
   onOpenQuestion: (id: number) => void;
 }) {
@@ -83,7 +83,7 @@ export function QuestionSetPicker({
         <button
           onClick={onBack}
           aria-label="Back"
-          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-accent"
+          className="press-icon flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-accent"
         >
           <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
@@ -125,7 +125,7 @@ export function QuestionSetPicker({
             }}
             aria-pressed={sel}
             style={picking && sel ? { animationDelay: `${-(i % 7) * 0.05}s` } : undefined}
-            className={`relative flex w-full cursor-pointer select-none items-baseline gap-1.5 rounded-lg [-webkit-touch-callout:none] ${picking && sel ? 'motion-safe:animate-wiggle-x' : ''} border-0 px-1.5 py-[5px] text-left text-ink ${LINE[s.level]} ${
+            className={`press-tint relative flex w-full cursor-pointer select-none items-baseline gap-1.5 rounded-lg [-webkit-touch-callout:none] ${picking && sel ? 'motion-safe:animate-wiggle-x' : ''} border-0 px-1.5 py-[5px] text-left text-ink ${LINE[s.level]} ${
               sel ? 'bg-accent/15' : within ? 'bg-accent-soft' : 'bg-transparent'
             }`}
           >
@@ -142,7 +142,7 @@ export function QuestionSetPicker({
         show={chosen.length > 0}
         label={chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}
         detail={`${ids.length} question${ids.length === 1 ? '' : 's'} · ${chosen.length === 1 ? range(chosen[0]) : title}`}
-        onStart={() => onStart(ids, title)}
+        onStart={(from) => onStart(ids, title, from)}
       />
     </div>
   );
