@@ -10,7 +10,7 @@ import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
 import { StartBar } from './StartBar';
-import { QuestionPopup } from './QuestionPopup';
+import { POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
 /**
  * Home (design/home/home-v2.html) and the window's page
@@ -462,7 +462,7 @@ export function WindowScreens({
       // A long press on a question picks several; no menu.
       onContextMenu={home ? undefined : (e) => (e.target as Element).closest('[data-q]') && e.preventDefault()}
       // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
-      className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? 'pb-[calc(38dvh+130px)]' : 'pb-32'}`}
+      className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? POPUP_ROOM : 'pb-32'}`}
     >
       {home ? (
         <div key="home-title" className={`mb-[18px] text-center ${fade}`}>

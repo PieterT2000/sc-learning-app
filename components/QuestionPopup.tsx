@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { getAllQuestions, questionMark, type ProgressState } from '@/lib/progressStore';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { Medal } from './SessionSummary';
@@ -10,8 +11,12 @@ const QUESTIONS = getAllQuestions();
  * The card above Start on the window's page and Categories: each picked
  * question with its medal (or "Not tried") and a link to its place on the
  * Catechism page. Several questions scroll inside the card; Clear selection
- * stays pinned to its bottom.
+ * stays pinned to its bottom. The card's height is put in --popup-h, so the
+ * page under it can leave just that much room to scroll (POPUP_ROOM).
  */
+/** Bottom padding for a page under the card: enough to scroll its last row clear of it. */
+export const POPUP_ROOM = 'pb-[calc(var(--popup-h,0px)+80px)]';
+
 export function QuestionPopup({
   ids,
   progress,
@@ -27,8 +32,19 @@ export function QuestionPopup({
   maxHeight?: string;
 }) {
   useBackLayer(true, onClear);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = boxRef.current!;
+    const root = document.documentElement;
+    const seen = new ResizeObserver(() => root.style.setProperty('--popup-h', `${box.offsetHeight}px`));
+    seen.observe(box);
+    return () => {
+      seen.disconnect();
+      root.style.removeProperty('--popup-h');
+    };
+  }, []);
   return (
-    <div className="fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5">
+    <div ref={boxRef} className="fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5">
       <div
         key={ids.join()}
         style={{ maxHeight }}

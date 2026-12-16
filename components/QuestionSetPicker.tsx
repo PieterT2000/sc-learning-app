@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
 import { loadProgress, type ProgressState } from '@/lib/progressStore';
-import { QuestionPopup } from './QuestionPopup';
+import { POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 import { StartBar } from './StartBar';
 import { HOLD_MS } from './WindowScreens';
 
@@ -78,7 +78,7 @@ export function QuestionSetPicker({
   const title = chosen.map((s) => s.label).join(', ');
 
   return (
-    <div className={`flex flex-col ${chosen.length ? 'pb-[calc(38dvh+130px)]' : 'pb-32'}`}>
+    <div className={`flex flex-col ${chosen.length ? POPUP_ROOM : 'pb-32'}`}>
       <div className="-ml-2 flex h-11 items-center gap-1">
         <button
           onClick={onBack}
