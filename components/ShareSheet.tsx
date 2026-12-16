@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { Download, Share2, X } from 'lucide-react';
+import { useRef, useState } from 'react';
+import { Download, Share2 } from 'lucide-react';
 import { getMarkCounts, getTotalQuestions, type ProgressState } from '@/lib/progressStore';
 import { RoseWindow } from './RoseWindow';
+import { Sheet } from './SettingsSheet';
 
 /**
  * "Share your window" (design/window/page-final.html): a card with the window,
@@ -67,34 +68,15 @@ function download(file: File) {
 
 export function ShareSheet({ open, progress, onClose }: { open: boolean; progress: ProgressState; onClose: () => void }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const closeRef = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
   const counts = getMarkCounts(progress);
   const line = `${counts.none + counts.bronze + counts.silver + counts.gold} of ${getTotalQuestions()} · ${counts.gold} gold`;
 
-  // Behaves as a dialog: focus moves in on open, Escape closes, focus goes back on close.
-  useEffect(() => {
-    if (!open) return;
-    const opener = document.activeElement as HTMLElement | null;
-    const timer = setTimeout(() => closeRef.current?.focus(), 50);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', onKey);
-    return () => {
-      clearTimeout(timer);
-      document.removeEventListener('keydown', onKey);
-      opener?.focus();
-    };
-  }, [open, onClose]);
-
-  const picture = async () => {
-    const svg = cardRef.current!.querySelector('svg')!;
-    return new File([await cardImage(svg, line)], 'catechesis-window.png', { type: 'image/png' });
-  };
-
   const run = (how: 'share' | 'save') => async () => {
     setBusy(true);
     try {
-      const file = await picture();
+      const svg = cardRef.current!.querySelector('svg')!;
+      const file = new File([await cardImage(svg, line)], 'catechesis-window.png', { type: 'image/png' });
       if (how === 'share' && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: 'Catechesis', text: `My window: ${line}` });
       } else {
@@ -113,36 +95,9 @@ export function ShareSheet({ open, progress, onClose }: { open: boolean; progres
   const circle = 'flex h-12 w-12 items-center justify-center rounded-full border-[1.5px] border-line text-ink';
 
   return (
-    <>
-      <div
-        onClick={onClose}
-        className={`fixed inset-0 z-30 bg-page/40 backdrop-blur-[10px] transition-opacity duration-200 ${
-          open ? 'opacity-100' : 'pointer-events-none opacity-0'
-        }`}
-      />
-      <div
-        role="dialog"
-        aria-modal={open}
-        aria-label="Share your window"
-        className={`fixed inset-x-2.5 bottom-2.5 z-40 mx-auto max-w-[400px] rounded-[26px] border border-line bg-page px-[22px] pb-6 pt-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] ${
-          open ? 'opacity-100' : 'invisible translate-y-6 scale-[.98] opacity-0'
-        }`}
-      >
-        <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-line" />
-        <div className="mb-0.5 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-ink">Share your window</h2>
-          <button
-            ref={closeRef}
-            onClick={onClose}
-            aria-label="Close"
-            className="-mr-[7px] flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-muted"
-          >
-            <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-white">
-              <X size={16} strokeWidth={1.75} aria-hidden />
-            </span>
-          </button>
-        </div>
-
+    // Placed against the screen, not the page, which may be scrolled.
+    <div className={`fixed inset-0 z-30 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
+      <Sheet open={open} onClose={onClose} title="Share your window">
         <div ref={cardRef} className="mt-3 flex flex-col items-center gap-2.5 rounded-[18px] border border-line bg-white pb-4 pt-[18px]">
           {open && <RoseWindow progress={progress} size={200} />}
           <div className="text-xl font-medium text-ink">Catechesis</div>
@@ -163,7 +118,7 @@ export function ShareSheet({ open, progress, onClose }: { open: boolean; progres
             Save image
           </button>
         </div>
-      </div>
-    </>
+      </Sheet>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadSettings, saveSettings, type Settings } from '@/lib/progressStore';
 import { FEEDBACK_LEVELS } from '@/lib/feedbackLevels';
 import { LISTEN_WAITS } from '@/lib/handsFreeConfig';
@@ -66,20 +66,20 @@ function Radios<T extends string>({
 }
 
 /**
- * The session's Options sheet (learning options), rising from the bottom over a blurred view of the
- * session. Each change is saved straight away; the session reads the settings
- * again at the start of each question.
+ * A sheet rising from the bottom over a blurred view of the page behind. It behaves as a dialog:
+ * focus moves in on open, Escape closes, focus goes back on close. Needs a positioned parent.
  */
-export const SettingsSheet = memo(function SettingsSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const [s, setS] = useState<Settings>(loadSettings);
-
-  useEffect(() => {
-    if (open) setS(loadSettings());
-  }, [open]);
-
-  const set = (patch: Partial<Settings>) => setS(saveSettings(patch));
-
-  // Behaves as a dialog: focus moves in on open, Escape closes, focus goes back on close.
+export function Sheet({
+  open,
+  onClose,
+  title,
+  children,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: ReactNode;
+}) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -108,18 +108,18 @@ export const SettingsSheet = memo(function SettingsSheet({ open, onClose }: { op
       <div
         role="dialog"
         aria-modal={open}
-        aria-label="Options"
+        aria-label={title}
         className={`absolute inset-x-2.5 bottom-2.5 z-30 rounded-[26px] border border-line bg-page px-[22px] pb-5 pt-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] ${
           open ? 'opacity-100' : 'invisible translate-y-6 scale-[.98] opacity-0'
         }`}
       >
         <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-line" />
         <div className="mb-0.5 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-ink">Options</h2>
+          <h2 className="text-lg font-semibold text-ink">{title}</h2>
           <button
             ref={closeRef}
             onClick={onClose}
-            aria-label="Close options"
+            aria-label={`Close ${title.toLowerCase()}`}
             className="-mr-[7px] flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-muted"
           >
             <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-white">
@@ -127,40 +127,68 @@ export const SettingsSheet = memo(function SettingsSheet({ open, onClose }: { op
             </span>
           </button>
         </div>
-
-        <div id="opt-feedback" className={group}>Feedback</div>
-        <Radios
-          name="feedback"
-          labelledBy="opt-feedback"
-          options={FEEDBACK_LEVELS}
-          value={s.feedbackLevel}
-          onChange={(feedbackLevel) => set({ feedbackLevel })}
-        />
-        <Toggle label="Read answer back" on={s.readAnswer} onChange={(readAnswer) => set({ readAnswer })} last />
-
-        <div className={group}>Answering</div>
-        <Toggle label="Hands-free" on={s.handsFree} onChange={(handsFree) => set({ handsFree })} />
-        <Toggle
-          label="Edit text before submitting"
-          on={s.answerStyle === 'review'}
-          onChange={(on) => set({ answerStyle: on ? 'review' : 'hands-free' })}
-          last
-        />
-
-        <div id="opt-listen" className={group}>Listening time</div>
-        <Radios
-          name="listen-wait"
-          labelledBy="opt-listen"
-          options={LISTEN_WAITS}
-          value={s.listenWait}
-          onChange={(listenWait) => set({ listenWait })}
-          last
-        />
-
-        <p className="mt-3 text-center text-[13px] text-muted">
-          Settings will take effect from the next question.
-        </p>
+        {children}
       </div>
     </>
+  );
+}
+
+/**
+ * The session's Options sheet (learning options). Each change is saved straight away; the session
+ * reads the settings again at the start of each question.
+ */
+export const SettingsSheet = memo(function SettingsSheet({
+  open,
+  onClose,
+  title = 'Options',
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** "Learning options" when opened from the Settings page. */
+  title?: string;
+}) {
+  const [s, setS] = useState<Settings>(loadSettings);
+
+  useEffect(() => {
+    if (open) setS(loadSettings());
+  }, [open]);
+
+  const set = (patch: Partial<Settings>) => setS(saveSettings(patch));
+
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <div id="opt-feedback" className={group}>Feedback</div>
+      <Radios
+        name="feedback"
+        labelledBy="opt-feedback"
+        options={FEEDBACK_LEVELS}
+        value={s.feedbackLevel}
+        onChange={(feedbackLevel) => set({ feedbackLevel })}
+      />
+      <Toggle label="Read answer back" on={s.readAnswer} onChange={(readAnswer) => set({ readAnswer })} last />
+
+      <div className={group}>Answering</div>
+      <Toggle label="Hands-free" on={s.handsFree} onChange={(handsFree) => set({ handsFree })} />
+      <Toggle
+        label="Edit text before submitting"
+        on={s.answerStyle === 'review'}
+        onChange={(on) => set({ answerStyle: on ? 'review' : 'hands-free' })}
+      />
+      <Toggle label="Voice commands" on={s.sayDone} onChange={(sayDone) => set({ sayDone })} last />
+
+      <div id="opt-listen" className={group}>Listening time</div>
+      <Radios
+        name="listen-wait"
+        labelledBy="opt-listen"
+        options={LISTEN_WAITS}
+        value={s.listenWait}
+        onChange={(listenWait) => set({ listenWait })}
+        last
+      />
+
+      <p className="mt-3 text-center text-[13px] text-muted">
+        Settings will take effect from the next question.
+      </p>
+    </Sheet>
   );
 });

@@ -49,7 +49,7 @@ export default function Home() {
           mode={view === 'home' ? 'home' : 'window'}
           onOpenWindow={() => setView('progress')}
           onBack={() => setView('home')}
-          // ponytail: Start always runs the first category, God (Q1-12), until it
+          // ponytail: Jump in always runs the first category, God (Q1-12), until it
           // recommends a set.
           onStart={() => startSet('c1')}
           onStartQuestions={startIds}
@@ -60,7 +60,12 @@ export default function Home() {
 
       {view === 'settings' && <SettingsScreen onBack={() => setView('home')} />}
 
-      {view === 'picker' && <QuestionSetPicker onBack={() => setView('home')} onStart={startSet} />}
+      {view === 'picker' && (
+        <QuestionSetPicker
+          onBack={() => setView('home')}
+          onStart={(ids, title) => startIds(title, ids)}
+        />
+      )}
 
       {view === 'session' && (
         <HandsFreeMode title={sessionTitle} questions={sessionQuestions} onExit={endSession} />

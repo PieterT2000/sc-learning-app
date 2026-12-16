@@ -1,125 +1,81 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { loadSettings, saveSettings } from '@/lib/progressStore';
-import { FEEDBACK_LEVELS, DEFAULT_FEEDBACK_LEVEL, type FeedbackLevel } from '@/lib/feedbackLevels';
-import { LISTEN_WAITS, DEFAULT_LISTEN_WAIT, type ListenWait } from '@/lib/handsFreeConfig';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, MoreHorizontal, RotateCcw, type LucideIcon } from 'lucide-react';
+import { resetProgress } from '@/lib/progressStore';
+import { Sheet, SettingsSheet } from './SettingsSheet';
 
+type Open = 'options' | 'reset' | null;
+
+// Groups of rows, as in design/home/home-v2.html.
+const GROUPS: [string, { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean }[]][] = [
+  ['Learning', [{ id: 'options', label: 'Learning options', icon: MoreHorizontal }]],
+  ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
+];
+
+/** The Settings page: a list of rows, each opening a sheet. */
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
-  const [feedbackLevel, setFeedbackLevel] = useState<FeedbackLevel>(DEFAULT_FEEDBACK_LEVEL);
-
-  const [listenWait, setListenWait] = useState<ListenWait>(DEFAULT_LISTEN_WAIT);
-
-  const [sayDone, setSayDone] = useState(true);
-
-  // localStorage is client-only; read after mount to avoid an SSR mismatch.
-  useEffect(() => {
-    const s = loadSettings();
-    setFeedbackLevel(s.feedbackLevel);
-    setListenWait(s.listenWait);
-    setSayDone(s.sayDone);
-  }, []);
-
-  const toggleSayDone = () => {
-    setSayDone(!sayDone);
-    saveSettings({ sayDone: !sayDone });
+  const [open, setOpen] = useState<Open>(null);
+  const [armed, setArmed] = useState(false); // Reset needs a second tap
+  const close = () => {
+    setOpen(null);
+    setArmed(false);
   };
 
-  const chooseWait = (wait: ListenWait) => {
-    setListenWait(wait);
-    saveSettings({ listenWait: wait });
-  };
-
-  const choose = (level: FeedbackLevel) => {
-    setFeedbackLevel(level);
-    saveSettings({ feedbackLevel: level });
+  const reset = () => {
+    if (!armed) return setArmed(true);
+    resetProgress();
+    onBack(); // Home shows the cleared window
   };
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between pb-5 pt-3 text-xs text-muted">
+      <div className="-ml-3 flex h-10 items-center gap-1.5">
         <button
           onClick={onBack}
-          className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-accent"
+          aria-label="Back"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-ink"
         >
-          &larr; Home
+          <ChevronLeft size={26} strokeWidth={1.75} aria-hidden />
         </button>
-        <span>Settings</span>
+        <h1 className="text-xl font-semibold text-ink">Settings</h1>
       </div>
 
-      <div className="mb-1.5 text-xl font-semibold text-ink">Waiting time</div>
-      <p className="mb-4 text-[13px] leading-normal text-muted">
-        Hands-free mode only: how long you can be quiet before it stops listening and
-        checks your answer. You can finish sooner with &ldquo;I&rsquo;m done&rdquo;.
-      </p>
-
-      <div className="mb-3 flex flex-col gap-2">
-        {LISTEN_WAITS.map((w) => (
-          <button
-            key={w.id}
-            onClick={() => chooseWait(w.id)}
-            aria-pressed={w.id === listenWait}
-            className={`flex cursor-pointer flex-col gap-[3px] rounded-xl border-2 px-3.5 py-3 text-left ${
-              w.id === listenWait ? 'border-accent bg-accent-soft' : 'border-line bg-white'
-            }`}
-          >
-            <span className="text-sm font-semibold text-ink">{w.label}</span>
-            <span className="text-xs text-muted">{w.blurb}</span>
-          </button>
-        ))}
-      </div>
-
-      <button
-        onClick={toggleSayDone}
-        role="switch"
-        aria-checked={sayDone}
-        className={`flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 px-3.5 py-3 text-left ${
-          sayDone ? 'border-accent bg-accent-soft' : 'border-line bg-white'
-        }`}
-      >
-        <span className="text-sm font-semibold text-ink">Voice commands</span>
-        <span className="text-sm font-semibold text-accent">{sayDone ? 'On' : 'Off'}</span>
-      </button>
-      <p className="mb-8 mt-2 text-xs leading-normal text-muted">
-        Say &ldquo;done&rdquo; to check your answer, &ldquo;skip&rdquo; for the next question,
-        &ldquo;restart&rdquo; to start the answer again, or &ldquo;end session&rdquo;. Say one on its
-        own, then pause. To hear them, what you say is sent for transcription each time you pause.
-      </p>
-
-      <div className="mb-1.5 text-xl font-semibold text-ink">Feedback</div>
-      <p className="mb-4 text-[13px] leading-normal text-muted">
-        How much the app says out loud after each attempt. The
-        on-screen result &mdash; verdict and green/red word comparison &mdash; is always
-        shown regardless.
-      </p>
-
-      <div className="flex flex-col gap-2">
-        {FEEDBACK_LEVELS.map((f) => {
-          const active = f.id === feedbackLevel;
-          return (
+      {GROUPS.map(([name, rows]) => (
+        <section key={name}>
+          <h2 className="mb-1 mt-[22px] text-[11px] uppercase tracking-[1.2px] text-muted">{name}</h2>
+          {rows.map(({ id, label, icon: Icon, danger }) => (
             <button
-              key={f.id}
-              onClick={() => choose(f.id)}
-              className={`flex cursor-pointer flex-col gap-[3px] rounded-xl border-2 px-3.5 py-3 text-left ${
-                active ? 'border-accent bg-accent-soft' : 'border-line bg-white'
+              key={id}
+              onClick={() => setOpen(id)}
+              className={`flex w-full cursor-pointer items-center gap-3 border-b border-line bg-transparent py-[13px] text-left text-base ${
+                danger ? 'text-diff-bad' : 'text-ink'
               }`}
             >
-              <span className="text-sm font-semibold text-ink">{f.label}</span>
-              <span className="text-xs text-muted">{f.blurb}</span>
+              <Icon size={20} strokeWidth={1.8} className={`w-[22px] ${danger ? '' : 'text-muted'}`} aria-hidden />
+              {label}
+              <ChevronRight size={18} strokeWidth={1.75} className="ml-auto text-line" aria-hidden />
             </button>
-          );
-        })}
-      </div>
-      <p className="mt-3 text-xs leading-normal text-[#aaa]">
-        Tap &ldquo;Next question&rdquo; while feedback is playing to skip the rest.
-      </p>
+          ))}
+        </section>
+      ))}
 
-      <button
-        onClick={onBack}
-        className="mt-8 w-full cursor-pointer rounded-2xl border-0 bg-accent py-4 text-base font-semibold text-white"
-      >
-        Done
-      </button>
+      {/* The sheets are placed against the screen, not the page, which may be scrolled. */}
+      <div className={`fixed inset-0 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
+        <SettingsSheet open={open === 'options'} onClose={close} title="Learning options" />
+
+        <Sheet open={open === 'reset'} onClose={close} title="Reset progress">
+          <p className="mt-3 text-[15px] text-ink">Clears every pane of your window.</p>
+          <button
+            onClick={reset}
+            className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-diff-bad text-base font-medium ${
+              armed ? 'bg-diff-bad text-white' : 'bg-white text-diff-bad'
+            }`}
+          >
+            {armed ? 'Tap again to clear your window' : 'Reset progress'}
+          </button>
+        </Sheet>
+      </div>
     </div>
   );
 }

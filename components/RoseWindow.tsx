@@ -168,11 +168,15 @@ export function RoseWindow({
           onOpen();
         }
       }}
-      className={`relative z-10 overflow-hidden rounded-full bg-gradient-to-b from-[#b4b9bf] to-[#e1e3e6] ${
+      className={`relative z-10 overflow-hidden rounded-full bg-gradient-to-b from-[#9fb6cc] to-[#e2e9f0] ${
         onOpen ? 'cursor-pointer' : 'touch-none'
       }`}
       style={{ width: size, height: size }}
     >
+      {/* Weather behind the glass: clouds drift past, seen most through panes not yet coloured. */}
+      <span aria-hidden className="window-cloud" style={{ top: '18%', width: '45%', animationDuration: '48s', animationDelay: '-10s' }} />
+      <span aria-hidden className="window-cloud" style={{ top: '48%', width: '60%', animationDuration: '70s', animationDelay: '-45s' }} />
+      <span aria-hidden className="window-cloud" style={{ top: '72%', width: '38%', animationDuration: '56s', animationDelay: '-30s' }} />
       {svg}
     </div>
   );

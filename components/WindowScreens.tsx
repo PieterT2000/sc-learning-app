@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, Pause, Play, Share } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Pause, Play, Share } from 'lucide-react';
 import { getAllQuestions, loadProgress, questionMark, type ProgressState } from '@/lib/progressStore';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
 import { MARK_STYLE } from './markStyles';
@@ -48,7 +48,7 @@ export function WindowScreens({
   mode: 'home' | 'window';
   onOpenWindow: () => void;
   onBack: () => void;
-  /** Home's Start. */
+  /** Home's Jump in. */
   onStart: () => void;
   /** The window page's Start, titled as the button names the questions. */
   onStartQuestions: (title: string, ids: number[]) => void;
@@ -261,11 +261,11 @@ export function WindowScreens({
       ref={rootRef}
       onPointerDown={home ? undefined : pointerDown}
       onClick={home ? undefined : click}
-      // Home is exactly the visible height (less the page's padding), so Start never needs a scroll.
-      className={home ? 'flex h-[calc(100dvh-5rem)] flex-col items-center' : '-mt-6 flex flex-col pb-32'}
+      // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
+      className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : '-mt-6 flex flex-col pb-32'}
     >
       {home ? (
-        <h1 key="home-title" className={`mb-[18px] mt-10 text-[38px] font-medium tracking-[0.5px] text-ink ${fade}`}>
+        <h1 key="home-title" className={`mb-[18px] text-[38px] font-medium tracking-[0.5px] text-ink ${fade}`}>
           Catechesis
         </h1>
       ) : (
@@ -383,6 +383,10 @@ export function WindowScreens({
   );
 }
 
+const homeButton =
+  'inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-accent text-lg font-medium text-white';
+
+/** Under the window on Home: Jump in, Practise Category and Settings. */
 function HomeLinks({
   fade,
   onStart,
@@ -396,22 +400,18 @@ function HomeLinks({
 }) {
   return (
     <>
-      <nav className={`mt-[46px] flex flex-col items-center gap-[22px] ${fade}`}>
-        <button onClick={onOpenCategories} className={link}>
-          Categories
+      <p className={`mb-6 mt-3 text-sm text-muted ${fade}`}>Tap the window to view your progress</p>
+      <div className={`flex w-full flex-col gap-3 ${fade}`}>
+        <button onClick={onStart} className={homeButton}>
+          Jump in <ArrowRight size={20} aria-hidden />
         </button>
-        <button onClick={onOpenSettings} className={link}>
-          Settings
-        </button>
-      </nav>
-      <div className={`mt-auto w-full pt-8 ${fade}`}>
-        <button
-          onClick={onStart}
-          className="h-14 w-full cursor-pointer rounded-full border-[1.5px] border-accent bg-transparent text-lg font-medium text-accent"
-        >
-          Start
+        <button onClick={onOpenCategories} className={homeButton}>
+          Practise Category <ArrowRight size={20} aria-hidden />
         </button>
       </div>
+      <button onClick={onOpenSettings} className={`mt-6 ${link} ${fade}`}>
+        Settings
+      </button>
     </>
   );
 }

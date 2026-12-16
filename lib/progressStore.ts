@@ -122,6 +122,17 @@ function save(state: ProgressState): void {
   }
 }
 
+/** Clears every medal and attempt. Settings are kept. */
+export function resetProgress(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+    // Otherwise the old data would be carried over again on the next load.
+    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+  } catch {
+    // blocked storage - nothing was kept anyway
+  }
+}
+
 // --- marks ------------------------------------------------------------------
 
 export function questionMark(state: ProgressState, questionId: number): Mark {
