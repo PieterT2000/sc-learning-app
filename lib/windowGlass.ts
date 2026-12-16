@@ -50,8 +50,14 @@ vec2 LD2;   // where the light comes from; it moves as the window tilts
 
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float h11(float x){ return fract(sin(x*127.1)*43758.5453); }
+// The random value at each corner of the noise grid. Cells that share a corner must get exactly the
+// same one, or the clouds break into square patches. Some phone chips work h21 out with different
+// rounding in each cell, so this uses whole numbers only, which floats hold exactly.
+float mod289(float x){ return x - 289.*floor((x + .5)/289.); }
+float perm(float x){ return mod289((x*34. + 1.)*x); }
+float corner(vec2 i){ return perm(perm(mod289(i.x)) + mod289(i.y))/289.; }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
-  return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+  return mix(mix(corner(i), corner(i+vec2(1,0)), f.x), mix(corner(i+vec2(0,1)), corner(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*noise(p); p = p*2.03 + 17.1; a *= .5; } return v; }
 vec4 cell(float i){ return texture2D(prog, vec2((i+.5)/128., .5)); }
 float grade(float i){ return floor(cell(i).r*255./60. + .5); }
@@ -393,7 +399,7 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
         b[i * 4 + 1] = picked ? 255 : 0;
       };
       for (let id = 1; id <= TOTAL; id++) put(id - 1, questionMark(progress, id), !!selected?.has(id));
-      CATEGORIES.forEach((c, i) => put(110 + i, lowestMedal(progress, range(c.from, c.to)), selectedSet === c.id));
+      CATEGORIES.forEach((c, i) => put(110 + i, lowestMedal(progress, range(c.from, c.to)), selectedSet === c.id || selectedSet === 'all'));
       const centre = lowestMedal(progress, range(1, TOTAL));
       put(120, centre, selectedSet === 'all');
       gl.activeTexture(gl.TEXTURE0);

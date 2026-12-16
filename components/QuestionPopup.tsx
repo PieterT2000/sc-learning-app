@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { getAllQuestions, questionMark, type ProgressState } from '@/lib/progressStore';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { Medal } from './SessionSummary';
@@ -10,25 +11,44 @@ const QUESTIONS = getAllQuestions();
  * The card above Start on the window's page and Categories: each picked
  * question with its medal (or "Not tried") and a link to its place on the
  * Catechism page. Several questions scroll inside the card; Clear selection
- * stays pinned to its bottom.
+ * stays pinned to its bottom. The card's height is put in --popup-h, so the
+ * page under it can leave just that much room to scroll (POPUP_ROOM).
  */
+/** Bottom padding for a page under the card: enough to scroll its last row clear of it. */
+export const POPUP_ROOM = 'pb-[calc(var(--popup-h,0px)+80px)]';
+
 export function QuestionPopup({
   ids,
   progress,
   onOpen,
   onClear,
+  maxHeight = '38dvh',
 }: {
   ids: number[];
   progress: ProgressState;
   onOpen: (id: number) => void;
   onClear: () => void;
+  /** A CSS length; the card scrolls beyond it. */
+  maxHeight?: string;
 }) {
   useBackLayer(true, onClear);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = boxRef.current!;
+    const root = document.documentElement;
+    const seen = new ResizeObserver(() => root.style.setProperty('--popup-h', `${box.offsetHeight}px`));
+    seen.observe(box);
+    return () => {
+      seen.disconnect();
+      root.style.removeProperty('--popup-h');
+    };
+  }, []);
   return (
-    <div className="fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5">
+    <div ref={boxRef} className="fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5">
       <div
         key={ids.join()}
-        className="max-h-[38dvh] overflow-y-auto rounded-[18px] border border-line bg-white px-[18px] shadow-[0_8px_24px_rgba(0,0,0,.12)] animate-[rise_.25s_both]"
+        style={{ maxHeight }}
+        className="overflow-y-auto rounded-[18px] border border-line bg-white px-[18px] shadow-[0_8px_24px_rgba(0,0,0,.12)] animate-[rise_.25s_both]"
       >
         {ids.map((id) => {
           const mark = questionMark(progress, id);

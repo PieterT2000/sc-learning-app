@@ -10,13 +10,13 @@ import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
 import { StartBar } from './StartBar';
-import { QuestionPopup } from './QuestionPopup';
+import { POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
 /**
  * Home (design/home/home-v2.html) and the window's page
- * (design/window/page-final.html) share one window: tapping it on Home shrinks
- * it into place at the top of its page, and ‹ grows it back. On Home the
- * window only opens the page. On its page, tap or drag across questions, tap
+ * (design/window/page-final.html) share one window: tapping it on Home grows
+ * it into place at the top of its page, a little larger so its panes are easier
+ * to pick, and ‹ takes it back. On Home the window only opens the page. On its page, tap or drag across questions, tap
  * a petal or category title for a category, the centre for the whole
  * catechism, a gap to clear; Start rises while anything is picked. ▶ replays
  * the order the questions were first answered. A medal in the small panel
@@ -24,6 +24,10 @@ import { QuestionPopup } from './QuestionPopup';
  */
 
 const TOTAL = 107;
+// The window on its own page: nearly the width of the screen, a little larger than on Home.
+const OPEN_SIZE = 'min(100vw - 1.5rem, 360px)';
+// Keeps the card of picked questions clear of the window above it, on all but very short screens.
+const POPUP_MAX_HEIGHT = `clamp(120px, calc(100dvh - 180px - ${OPEN_SIZE}), 38dvh)`;
 const DIVISIONS = QUESTION_SETS.filter((s) => s.level === 1);
 const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
 const QUESTIONS = getAllQuestions();
@@ -182,7 +186,7 @@ export function WindowScreens({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress === null]);
 
-  // The window glides and shrinks (or grows) from where it was to where it now sits.
+  // The window glides and grows (or shrinks) from where it was to where it now sits.
   useLayoutEffect(() => {
     const from = fromRect.current;
     const el = winRef.current;
@@ -458,7 +462,7 @@ export function WindowScreens({
       // A long press on a question picks several; no menu.
       onContextMenu={home ? undefined : (e) => (e.target as Element).closest('[data-q]') && e.preventDefault()}
       // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
-      className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? 'pb-[calc(38dvh+130px)]' : 'pb-32'}`}
+      className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? POPUP_ROOM : 'pb-32'}`}
     >
       {home ? (
         <div key="home-title" className={`mb-[18px] text-center ${fade}`}>
@@ -501,7 +505,7 @@ export function WindowScreens({
         <div ref={winRef}>
           <RoseWindow
             progress={shown}
-            size={home ? 'min(100cqw, 100cqh)' : 230}
+            size={home ? 'min(100cqw, 100cqh)' : OPEN_SIZE}
             onOpen={home ? () => switchTo(onOpenWindow) : undefined}
             selected={sel}
             selectedSet={set}
@@ -598,7 +602,13 @@ export function WindowScreens({
       )}
     </div>
     {!home && <ShareSheet open={sharing} progress={progress} onClose={closeShare} />}
-    {!home && ids.length > 0 && <QuestionPopup ids={ids} progress={progress} onOpen={onOpenQuestion} onClear={clear} />}
+    {!home && ids.length > 0 && <QuestionPopup
+        ids={ids}
+        progress={progress}
+        onOpen={onOpenQuestion}
+        onClear={clear}
+        maxHeight={POPUP_MAX_HEIGHT}
+      />}
     {/* Outside the page: its fade-in would otherwise carry the button down with it. */}
     {!home && (
       <StartBar
