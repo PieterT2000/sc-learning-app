@@ -54,7 +54,7 @@ export function DockButton({
   wide,
 }: {
   label: string;
-  onClick: () => void;
+  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   children: React.ReactNode;
   primary?: boolean;
   disabled?: boolean;
@@ -119,6 +119,7 @@ export function HandsFreeMode({
   title,
   questions,
   introFrom,
+  keepDock,
   onExit,
 }: {
   /** The question set's name, shown at the top of the session. */
@@ -126,6 +127,8 @@ export function HandsFreeMode({
   questions: CatechismQuestion[];
   /** Where Home's Jump in button shrank to: the session opens by carrying it into its circle. */
   introFrom?: DOMRect | null;
+  /** The opening keeps the bottom bar in place and only fades its buttons in (coming from the review page). */
+  keepDock?: boolean;
   onExit: (answers: SessionAnswer[]) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
@@ -806,7 +809,12 @@ export function HandsFreeMode({
         { opacity: 1, transform: 'none' },
       ], 340, 1600 + i * step, 'backwards', 'cubic-bezier(.3,.7,.4,1)')
     );
-    if (dockRef.current) run(dockRef.current, [{ opacity: 0 }, { opacity: 1 }], 300, 1660, 'backwards');
+    const dock = dockRef.current;
+    if (dock) {
+      const fade = (el: Element) => run(el, [{ opacity: 0 }, {}], 300, 1660, 'backwards');
+      if (keepDock) [...dock.children].forEach(fade);
+      else fade(dock);
+    }
     // 1980–2360: the real circle takes over, then the question appears.
     run(orbEl, [{ opacity: 0 }, { opacity: 1 }], 250, 1980, 'backwards');
     hide(ring, 2230);

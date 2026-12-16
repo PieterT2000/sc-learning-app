@@ -8,6 +8,86 @@
  * animation is `animate-micpulse`, defined in tailwind.config.ts.
  */
 
+/*
+ * Soft press: anything tappable shrinks a little and darkens under the finger,
+ * then springs back. `:where` keeps this at zero specificity, so a control's own
+ * transition or transform classes win over it. design/home/button-press.html, style A.
+ */
+:where(button:not(:disabled), [role='button']) {
+  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1), filter 0.2s, color 0.2s;
+  -webkit-tap-highlight-color: transparent;
+}
+:where(button:not(:disabled):active, [role='button']:active) {
+  transform: scale(0.96);
+  filter: brightness(0.88);
+  transition-duration: 0.08s;
+}
+/* Icon-only buttons (back, search, close, play, share): a soft circle behind the icon. */
+.press-icon {
+  border-radius: 9999px;
+}
+.press-icon:active {
+  transform: scale(0.9);
+  filter: none;
+  background-color: #f0f4f8;
+}
+/* Full-width rows: a tint instead of shrinking, which would shift the text. */
+.press-tint:active {
+  transform: none;
+  filter: none;
+  background-color: rgba(61, 90, 128, 0.08);
+}
+/* Large areas: darken only. */
+.press-flat:active {
+  transform: none;
+}
+/* The window brightens instead, like light on the glass. */
+.press-glow:active {
+  transform: scale(0.97);
+  filter: brightness(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(button:not(:disabled):active, [role='button']:active),
+  .press-glow:active,
+  .press-icon:active {
+    transform: none;
+  }
+}
+
+/*
+ * Moving between screens (lib/pageTransition.ts): forward, the old screen slides a
+ * little left and fades as the new one comes in from the right; back is the reverse.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.32s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+}
+html[data-nav='forward']::view-transition-old(root) {
+  animation-name: nav-out-left;
+}
+html[data-nav='forward']::view-transition-new(root) {
+  animation-name: nav-in-right;
+}
+html[data-nav='back']::view-transition-old(root) {
+  animation-name: nav-out-right;
+}
+html[data-nav='back']::view-transition-new(root) {
+  animation-name: nav-in-left;
+}
+@keyframes nav-out-left {
+  to { opacity: 0; transform: translateX(-32px); }
+}
+@keyframes nav-in-right {
+  from { opacity: 0; transform: translateX(32px); }
+}
+@keyframes nav-out-right {
+  to { opacity: 0; transform: translateX(32px); }
+}
+@keyframes nav-in-left {
+  from { opacity: 0; transform: translateX(-32px); }
+}
+
 /* Medals on the session's result screen: metal only, no ribbon. No grade is an empty outline. */
 .medal-gold {
   background:
@@ -66,6 +146,9 @@
  */
 .cat-grid { position: absolute; display: grid; transform-origin: 0 0; --z: 0; }
 .cat-grid .sq { position: relative; overflow: hidden; cursor: pointer; border-radius: calc(4 * var(--u)); background: #e7e4dc; --p: 0; }
+/* Pressing a question darkens it slightly; it can't shrink, as the grid zooms with transforms. */
+.cat-grid .sq { transition: filter 0.2s; }
+.cat-grid .sq:active { filter: brightness(0.92); transition-duration: 0.08s; }
 .cat-grid .n, .cat-grid .t { font-size: calc(3.5 * var(--u)); line-height: 1.25; }
 /* At --z 0 the number is centred at four times the size; at 1 it sits exactly on the hidden copy in front of the wording. */
 .cat-grid .n {

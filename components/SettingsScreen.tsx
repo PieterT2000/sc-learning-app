@@ -34,7 +34,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         <button
           onClick={onBack}
           aria-label="Back"
-          className="flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-accent"
+          className="press-icon flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-accent"
         >
           <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
@@ -48,7 +48,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
             <button
               key={id}
               onClick={() => setOpen(id)}
-              className={`flex w-full cursor-pointer items-center gap-3 border-b border-line bg-transparent py-[13px] text-left text-base ${
+              className={`press-tint flex w-full cursor-pointer items-center gap-3 border-b border-line bg-transparent py-[13px] text-left text-base ${
                 danger ? 'text-diff-bad' : 'text-ink'
               }`}
             >
