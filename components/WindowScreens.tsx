@@ -423,7 +423,7 @@ function HomeLinks({
       </div>
       <nav className={`mt-6 flex flex-col items-center gap-[18px] ${fade}`}>
         <button onClick={onOpenCatechism} className={link}>
-          Catechism
+          Catechism Reference
         </button>
         <button onClick={onOpenSettings} className={link}>
           Settings

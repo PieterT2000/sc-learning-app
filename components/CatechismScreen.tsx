@@ -378,7 +378,7 @@ export function CatechismScreen({ onBack, onStart }: { onBack: () => void; onSta
         <button onClick={back} aria-label="Back" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
           <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
-        <h1 className="flex-1 text-xl font-semibold text-ink">Catechism</h1>
+        <h1 className="flex-1 text-xl font-semibold text-ink">Catechism Reference</h1>
         <button onClick={() => setSearch('')} aria-label="Search" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
           <Search size={22} strokeWidth={2.25} aria-hidden />
         </button>
