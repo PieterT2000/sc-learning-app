@@ -16,7 +16,6 @@ Still to build:
 
 - [ ] **Session screens** (PR #22). Listening, edit, result, the Options sheet and the review page.
 - [ ] **Home.** The window, the three links and Start. Needs the window's design first.
-- [ ] **The window's page.** The progress grid.
 - [ ] **Categories.** Replaces the question picker.
 - [ ] **Catechism.** The full catechism with search and scripture references (needs a source for the references).
 - [ ] **Settings.** A page of rows, each opening a sheet like the Options sheet.

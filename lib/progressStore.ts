@@ -36,6 +36,8 @@ export interface QuestionStats {
   last: Level;
   /** ISO timestamp of the most recent attempt (null for data carried over from v1). */
   lastAt: string | null;
+  /** ISO timestamp of the first attempt; missing for data from before it was kept. */
+  firstAt?: string | null;
 }
 
 export interface ProgressState {
@@ -175,11 +177,14 @@ export function recordAnswer(questionId: number, level: Level): { before: Mark; 
   const before = questionMark(state, questionId);
   const best = prev && LEVEL_RANK[prev.best] > LEVEL_RANK[level] ? prev.best : level;
 
+  const now = new Date().toISOString();
   state.questions[questionId] = {
     attempts: (prev?.attempts ?? 0) + 1,
     best,
     last: level,
-    lastAt: new Date().toISOString(),
+    lastAt: now,
+    // Older data has no first attempt: its last attempt is the earliest date known.
+    firstAt: prev ? prev.firstAt ?? prev.lastAt : now,
   };
   state.totalAttempts += 1;
   save(state);
