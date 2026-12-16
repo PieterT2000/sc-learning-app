@@ -107,8 +107,11 @@ export function SessionSummary({
   const toReview = answers
     .filter((a) => a.result.level !== 'gold')
     .sort((a, b) => LEVEL_RANK[a.result.level] - LEVEL_RANK[b.result.level]);
-  const ungradedIds = answers.filter((a) => a.result.level === 'none').map((a) => a.question.id);
-  const belowGoldIds = answers.filter((a) => a.result.level !== 'gold').map((a) => a.question.id);
+  // Questions the session never reached count as ungraded, so both retry buttons pick them up.
+  const answeredIds = new Set(answers.map((a) => a.question.id));
+  const unansweredIds = questions.map((q) => q.id).filter((id) => !answeredIds.has(id));
+  const ungradedIds = [...answers.filter((a) => a.result.level === 'none').map((a) => a.question.id), ...unansweredIds];
+  const belowGoldIds = [...answers.filter((a) => a.result.level !== 'gold').map((a) => a.question.id), ...unansweredIds];
 
   // The medals and figures glide between the big view and the row at the top:
   // note where they were, let React move them, then animate from the old place.
@@ -345,7 +348,11 @@ export function SessionSummary({
                   <Detail a={a} />
                 </div>
               ))}
-              {filter === null && !list.length && <p className="pt-6 text-center text-[15px] text-muted">Every answer was gold.</p>}
+              {filter === null && !list.length && (
+                <p className="pt-6 text-center text-[15px] text-muted">
+                  {answers.length ? 'Every answer was gold.' : 'No questions were answered.'}
+                </p>
+              )}
             </div>
           )}
         </div>
