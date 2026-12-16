@@ -42,6 +42,9 @@ type Phase =
 /** The circle's size and centre on the stage, and its ring width and inner gap. */
 type Orb = { cx: number; cy: number; s: number; rw: number; gap: number };
 
+/** Ways of leaving a question, each with its own animation. */
+type Move = 'skip' | 'restart' | 'next';
+
 const MOVE = 'duration-[600ms] ease-[cubic-bezier(.45,0,.2,1)] motion-reduce:transition-none';
 const BARS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -187,6 +190,8 @@ export function HandsFreeMode({
   const resultTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const resultAtRef = useRef(0); // when the result appeared
   const turnRef = useRef(0); // changes with each question, so a superseded one stops
+  // Plays the animation for skipping, restarting or moving on, around the change of question (set below).
+  const moveRef = useRef<(kind: Move, go: () => Promise<void>) => Promise<void>>((_, go) => go());
 
   const question = questions[index];
   const isListening = phase === 'listening' || phase === 'capturing' || phase === 'stalled';
@@ -543,7 +548,7 @@ export function HandsFreeMode({
       if (!activeRef.current) return;
 
       if (currentIndexRef.current < questions.length - 1) {
-        await goToQuestion(currentIndexRef.current + 1);
+        await moveRef.current('next', () => goToQuestion(currentIndexRef.current + 1));
       } else {
         recordSessionComplete();
         if (!wasSkipped) await speak("That's this session's questions done. Nicely done.");
@@ -649,7 +654,7 @@ export function HandsFreeMode({
   const repeatQuestion = useCallback(() => {
     abortSpeech();
     teardownAudio();
-    void goToQuestion(currentIndexRef.current);
+    void moveRef.current('restart', () => goToQuestion(currentIndexRef.current));
   }, [goToQuestion, teardownAudio]);
 
   // Moves on without grading this question.
@@ -659,7 +664,7 @@ export function HandsFreeMode({
     abortSpeech();
     teardownAudio();
     if (currentIndexRef.current < questions.length - 1) {
-      void goToQuestion(currentIndexRef.current + 1);
+      void moveRef.current('skip', () => goToQuestion(currentIndexRef.current + 1));
     } else {
       endSession();
     }
@@ -681,6 +686,13 @@ export function HandsFreeMode({
     else if (phase === 'editing') void submitDraft();
     // Submit becomes Next in place: a double tap on Submit shouldn't skip the result.
     else if (phase === 'result' && performance.now() - resultAtRef.current > 600) requestSkip();
+  };
+
+  // The tapped dock button's icon acts out what it does (the circle turns back, the arrows dart on).
+  const spin = (e: React.MouseEvent<HTMLButtonElement>, frames: Keyframe[], duration: number) => {
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      e.currentTarget.querySelector('svg')?.animate(frames, { duration, easing: 'cubic-bezier(.45,0,.2,1)' });
+    }
   };
 
   const tapStage = () => {
@@ -826,6 +838,176 @@ export function HandsFreeMode({
       made.forEach((a) => a.cancel());
     };
   }, [intro, measured]);
+
+  // --- moving between questions, and the grade ----------------------------------
+  // Each action moves differently:
+  //  skip:    the question flicks off to the left like a card; the next slides in from the right.
+  //  restart: the question blurs away as the circle spins back a full turn, then is drawn
+  //           in again from left to right.
+  //  next:    the medal arcs up into this question's segment of the bar, which bounces as it
+  //           lands, while the page lifts away; the next question rises from below.
+  const medalRef = useRef<HTMLDivElement>(null);
+  const burstRef = useRef<HTMLDivElement>(null);
+  const gradeRef = useRef<HTMLDivElement>(null);
+  const movingRef = useRef(false);
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const POP = 'cubic-bezier(.3,1.5,.5,1)';
+
+  moveRef.current = async (kind, go) => {
+    const q = qBlockRef.current;
+    const stage = stageRef.current;
+    if (!q || !stage || reduced()) return go();
+    if (movingRef.current) return;
+    movingRef.current = true;
+    const held: Animation[] = [];
+    const hold = (el: Element, frames: Keyframe[], duration: number, easing = 'cubic-bezier(.45,0,.7,.4)') => {
+      const a = el.animate(frames, { duration, easing, fill: 'forwards' });
+      held.push(a);
+      return a.finished;
+    };
+    const waits: Promise<unknown>[] = [];
+
+    if (kind === 'skip') {
+      waits.push(hold(q, [{}, { opacity: 0, transform: 'translateX(-75%) rotate(-6deg)' }], 260));
+    } else if (kind === 'restart') {
+      waits.push(hold(q, [{}, { opacity: 0, filter: 'blur(6px)', transform: 'scale(.96)' }], 280));
+      orbRef.current?.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], {
+        duration: 650,
+        easing: 'cubic-bezier(.45,0,.2,1)',
+      });
+    } else {
+      // Everything on the page but the circle flicks off to the left, as Skip does.
+      [...stage.children]
+        .filter((el) => !el.contains(orbRef.current))
+        .forEach((el) => waits.push(hold(el, [{}, { opacity: 0, transform: 'translateX(-75%) rotate(-6deg)' }], 260)));
+      const medal = medalRef.current;
+      const seg = segsRef.current?.children[0]?.children[currentIndexRef.current];
+      if (medal && seg) {
+        const a = medal.getBoundingClientRect();
+        const b = seg.getBoundingClientRect();
+        const fly = document.createElement('div');
+        fly.className = `${[...medal.classList].find((c) => c.startsWith('medal-'))} pointer-events-none fixed z-[30] rounded-full`;
+        Object.assign(fly.style, { left: `${a.left}px`, top: `${a.top}px`, width: `${a.width}px`, height: `${a.height}px` });
+        document.body.appendChild(fly);
+        // Hidden while its copy flies; let go only once its own fade-out (600ms) is over.
+        const hide = medal.animate([{ opacity: 0 }, { opacity: 0 }], { duration: 1, fill: 'forwards' });
+        setTimeout(() => hide.cancel(), 1400);
+        const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+        const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+        waits.push(
+          fly
+            .animate(
+              [
+                { transform: 'none' },
+                { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - 40}px) scale(.42)`, offset: 0.5 },
+                { transform: `translate(${dx}px, ${dy}px) scale(${b.height / a.height})`, opacity: 0.85 },
+              ],
+              { duration: 560, easing: 'cubic-bezier(.5,0,.3,1)' }
+            )
+            .finished.then(() => {
+              fly.remove();
+              seg.animate([{ transform: 'scaleY(1)' }, { transform: 'scaleY(2.4)', offset: 0.4 }, { transform: 'scaleY(1)' }], {
+                duration: 380,
+                easing: POP,
+              });
+            })
+        );
+      }
+    }
+
+    await Promise.all(waits);
+    const going = go();
+    // Let the next question draw before bringing it in.
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    held.forEach((a) => a.cancel());
+    const enter: Record<Move, [Keyframe[], number, string]> = {
+      skip: [[{ opacity: 0, transform: 'translateX(45%)' }, {}], 440, 'cubic-bezier(.2,.9,.3,1.08)'],
+      restart: [[{ clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0 0 0)' }], 700, 'cubic-bezier(.3,0,.2,1)'],
+      next: [[{ opacity: 0, transform: 'translateX(45%)' }, {}], 440, 'cubic-bezier(.2,.9,.3,1.08)'],
+    };
+    const [frames, duration, easing] = enter[kind];
+    q.animate(frames, { duration, easing });
+    movingRef.current = false;
+    return going;
+  };
+
+  // Submitting a spoken answer: the circle draws in a breath and two rings ripple out from it.
+  useEffect(() => {
+    const orbEl = orbRef.current;
+    const burst = burstRef.current;
+    if (phase !== 'transcribing' || !orbEl || !burst || reduced()) return;
+    orbEl.animate([{ transform: 'scale(1)' }, { transform: 'scale(.93)', offset: 0.35 }, { transform: 'scale(1)' }], {
+      duration: 420,
+      easing: 'cubic-bezier(.45,0,.2,1)',
+    });
+    [0, 180].forEach((delay) => {
+      const ring = document.createElement('span');
+      ring.className = 'absolute inset-0 rounded-full border-[3px] border-accent';
+      burst.appendChild(ring);
+      ring
+        .animate([{ opacity: 0.6, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.5)' }], {
+          duration: 800,
+          delay,
+          easing: 'cubic-bezier(.2,.8,.3,1)',
+          fill: 'backwards',
+        })
+        .finished.then(() => ring.remove());
+    });
+  }, [phase]);
+
+  // The grade: as the medal settles, sparks in its colours burst out from it and the
+  // grade's name springs up into focus. No grade gets no sparks and drops in quietly.
+  const gradeLevel = phase === 'result' ? result?.level : undefined;
+  useEffect(() => {
+    const grade = gradeRef.current;
+    const burst = burstRef.current;
+    if (!gradeLevel || !grade || !burst || reduced()) return;
+    const [name, blurbEl] = [...grade.children];
+    if (gradeLevel === 'none') {
+      name?.animate([{ opacity: 0, transform: 'translateY(-12px)' }, {}], { duration: 420, delay: 420, easing: 'ease-out', fill: 'backwards' });
+    } else {
+      name?.animate(
+        [
+          { opacity: 0, transform: 'translateY(16px) scale(.8)', filter: 'blur(6px)' },
+          { opacity: 1, transform: 'scale(1.08)', filter: 'blur(0)', offset: 0.65 },
+          { transform: 'none' },
+        ],
+        { duration: 560, delay: 420, easing: 'cubic-bezier(.3,.7,.4,1)', fill: 'backwards' }
+      );
+      const SPARKS: Record<Exclude<Level, 'none'>, [number, string, string]> = {
+        gold: [14, '#e0ac10', '#f7d774'],
+        silver: [10, '#a9bfd3', '#e9edf1'],
+        bronze: [7, '#a45d2b', '#d08a52'],
+      };
+      const [count, c1, c2] = SPARKS[gradeLevel];
+      for (let i = 0; i < count; i++) {
+        const spark = document.createElement('span');
+        const size = i % 3 ? 7 : 5;
+        spark.className = 'absolute rounded-full';
+        Object.assign(spark.style, {
+          left: `calc(50% - ${size / 2}px)`,
+          top: `calc(50% - ${size / 2}px)`,
+          width: `${size}px`,
+          height: `${size}px`,
+          background: i % 2 ? c1 : c2,
+        });
+        burst.appendChild(spark);
+        const angle = (i / count) * 2 * Math.PI + Math.random() * 0.4;
+        const r = 98 + Math.random() * 22; // just past the medal's edge
+        spark
+          .animate(
+            [
+              { opacity: 0, transform: 'translate(0, 0) scale(1)' },
+              { opacity: 1, offset: 0.15 },
+              { opacity: 0, transform: `translate(${Math.cos(angle) * r}px, ${Math.sin(angle) * r}px) scale(.3)` },
+            ],
+            { duration: 750, delay: 500 + Math.random() * 80, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' }
+          )
+          .finished.then(() => spark.remove());
+      }
+    }
+    blurbEl?.animate([{ opacity: 0, transform: 'translateY(8px)' }, {}], { duration: 380, delay: 640, easing: 'ease-out', fill: 'backwards' });
+  }, [gradeLevel, phase]);
 
   const listenEnd = 40 + 30 + box.bigQ; // bottom of the question while listening
   const resultEnd = 22 + 20 + box.smallQ; // bottom of the shrunk question
@@ -1011,12 +1193,15 @@ export function HandsFreeMode({
               </div>
               {level && (
                 <div
+                  ref={medalRef}
                   className={`medal-${level} absolute rounded-full transition-all ${MOVE} ${
                     phase === 'result' ? (paused ? 'opacity-30' : 'opacity-100') : 'opacity-0'
                   }`}
                   style={{ inset: orb.gap }}
                 />
               )}
+              {/* Sparks and ripples are added here by the animations above. */}
+              <div ref={burstRef} className="absolute inset-0" aria-hidden />
               {phase === 'result' && paused && !applied.handsFree && (
                 <div className="absolute inset-0 flex items-center justify-center" role="img" aria-label="Muted">
                   <MicOff size={44} {...ICON} className="text-accent" />
@@ -1035,6 +1220,7 @@ export function HandsFreeMode({
           {phase === 'result' && level && (
             <>
               <div
+                ref={gradeRef}
                 className={`pointer-events-none absolute inset-x-0 text-center transition-opacity duration-300 ${
                   resultView === 'mid' ? 'opacity-100 delay-300' : 'opacity-0'
                 }`}
@@ -1077,7 +1263,7 @@ export function HandsFreeMode({
             </DockButton>
             {phase !== 'result' && (
               // Clears what was heard, reads the question again and listens again.
-              <DockButton label="Restart" onClick={repeatQuestion} disabled={phase === 'transcribing' || phase === 'off'}>
+              <DockButton label="Restart" onClick={(e) => { spin(e, [{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], 650); repeatQuestion(); }} disabled={phase === 'transcribing' || phase === 'off'}>
                 <RotateCcw size={21} {...ICON} />
               </DockButton>
             )}
@@ -1090,7 +1276,7 @@ export function HandsFreeMode({
               {phase === 'result' ? <ArrowRight size={28} {...ICON} /> : <Check size={30} {...ICON} />}
             </DockButton>
             {phase !== 'result' && (
-              <DockButton label="Skip" onClick={skipQuestion} disabled={phase === 'transcribing' || phase === 'off'}>
+              <DockButton label="Skip" onClick={(e) => { spin(e, [{ transform: 'none' }, { transform: 'translateX(8px)', offset: 0.4 }, { transform: 'none' }], 380); skipQuestion(); }} disabled={phase === 'transcribing' || phase === 'off'}>
                 <ChevronsRight size={24} {...ICON} />
               </DockButton>
             )}
