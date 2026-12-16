@@ -78,6 +78,7 @@ export function CatechismScreen({
 
   const cam = useRef<Cam>(FULL);
   const frame = useRef(0);
+  const finish = useRef<(() => void) | undefined>(undefined); // the running animation's `done`
   const zoomedNow = useRef(false);
   const detailNow = useRef(detail);
   detailNow.current = detail;
@@ -125,6 +126,7 @@ export function CatechismScreen({
   /** Moves the camera to `to` over `ms`, then calls `done`. A finger on the page stops it. */
   const animate = (to: Partial<Cam>, ms: number, ease = easeOut, done?: () => void) => {
     cancelAnimationFrame(frame.current);
+    finish.current = done;
     if (!size) return;
     const from = cam.current;
     const target = { ...from, ...to };
@@ -134,7 +136,10 @@ export function CatechismScreen({
       cam.current = between(from, target, ease(t), size.w, size.h);
       paint();
       if (t < 1) frame.current = requestAnimationFrame(step);
-      else done?.();
+      else {
+        finish.current = undefined;
+        done?.();
+      }
     };
     frame.current = requestAnimationFrame(step);
   };
@@ -144,6 +149,7 @@ export function CatechismScreen({
     const measure = () => {
       const el = stageRef.current!;
       cancelAnimationFrame(frame.current);
+      finish.current = undefined;
       cam.current = FULL;
       setDetail(null);
       setLeaving(null);
@@ -157,10 +163,26 @@ export function CatechismScreen({
       cancelAnimationFrame(frame.current);
     };
   }, []);
-  useLayoutEffect(paint, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A new size closes every box, including one paint() left open mid-move.
+  useLayoutEffect(() => {
+    if (!g) return;
+    for (const box of gridRef.current?.children ?? []) {
+      (box as HTMLElement).style.removeProperty('--p');
+      (box as HTMLElement).style.height = `${g.ch * F}px`;
+    }
+    paint();
+  }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     if (g && openAt) openQ(openAt);
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Stops the animation where it is, still doing what it would have done at the end (a closing box closes). */
+  const stop = () => {
+    cancelAnimationFrame(frame.current);
+    const done = finish.current;
+    finish.current = undefined;
+    done?.();
+  };
 
   const resetBox = (id: number) => {
     const box = gridRef.current?.children[id - 1] as HTMLElement | undefined;
@@ -214,7 +236,9 @@ export function CatechismScreen({
       });
       animate(to, 550, easeOut, () => {
         resetBox(d.id);
+        detailNow.current = null;
         setDetail(null);
+        cam.current = { ...cam.current, p: 0 };
       });
     } else if (zoomedNow.current) animate(FULL, 500);
     else onBack();
@@ -277,7 +301,7 @@ export function CatechismScreen({
       swipe.current = e.isPrimary ? local(e) : null;
       return;
     }
-    cancelAnimationFrame(frame.current); // catch the grid mid-glide
+    stop(); // catch the grid mid-glide
     if (e.isPrimary) {
       fingers.current.clear(); // the first finger down means no others are
       gesture.current = null;
@@ -347,7 +371,7 @@ export function CatechismScreen({
 
   const onWheel = (e: WheelEvent) => {
     if (open !== null || !size || !g) return;
-    cancelAnimationFrame(frame.current);
+    stop();
     const { x, y } = local(e);
     const c = cam.current;
     cam.current = settle(g, size.w, size.h, zoomAbout(c, x, y, c.s * Math.exp(-e.deltaY * 0.002)));
