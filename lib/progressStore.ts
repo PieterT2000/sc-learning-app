@@ -38,6 +38,8 @@ export interface QuestionStats {
   lastAt: string | null;
   /** ISO timestamp of the first attempt; missing for data from before it was kept. */
   firstAt?: string | null;
+  /** Every attempt, oldest first; missing for attempts made before it was kept. */
+  history?: { level: Level; at: string }[];
 }
 
 export interface ProgressState {
@@ -185,6 +187,7 @@ export function recordAnswer(questionId: number, level: Level): { before: Mark; 
     lastAt: now,
     // Older data has no first attempt: its last attempt is the earliest date known.
     firstAt: prev ? prev.firstAt ?? prev.lastAt : now,
+    history: [...(prev?.history ?? []), { level, at: now }],
   };
   state.totalAttempts += 1;
   save(state);

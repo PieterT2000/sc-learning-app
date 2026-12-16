@@ -35,6 +35,15 @@ const config: Config = {
           '0%, 100%': { transform: 'scale(1)', opacity: '1' },
           '50%': { transform: 'scale(1.08)', opacity: '0.7' },
         },
+        // While picking several: picked questions rock slightly, picked areas (Categories) shift side to side.
+        wiggle: {
+          '0%, 100%': { transform: 'rotate(-1.2deg)' },
+          '50%': { transform: 'rotate(1.2deg)' },
+        },
+        'wiggle-x': {
+          '0%, 100%': { transform: 'translateX(-1px)' },
+          '50%': { transform: 'translateX(1px)' },
+        },
         rise: {
           from: { opacity: '0', transform: 'translateY(8px)' },
           to: { opacity: '1', transform: 'none' },
@@ -43,6 +52,8 @@ const config: Config = {
       animation: {
         micpulse: 'micpulse 2s infinite',
         rise: 'rise .35s .45s both',
+        wiggle: 'wiggle .3s ease-in-out infinite',
+        'wiggle-x': 'wiggle-x .3s ease-in-out infinite',
       },
     },
   },
