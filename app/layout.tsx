@@ -11,7 +11,7 @@ const notoSerif = Noto_Serif({
 });
 
 export const metadata = {
-  title: 'Catechism Voice',
+  title: 'Catechesis',
   description: 'Voice-first Westminster Shorter Catechism memorization',
 };
 

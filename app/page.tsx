@@ -9,6 +9,7 @@ import { WindowScreens } from '@/components/WindowScreens';
 import { SessionSummary } from '@/components/SessionSummary';
 import { QuestionDetails } from '@/components/QuestionDetails';
 import { primeVoices } from '@/lib/tts';
+import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore';
@@ -37,6 +38,17 @@ export default function Home() {
   const [detailsId, setDetailsId] = useState<number | null>(null);
   // The Catechism page opened at a question from the window's page, drawn over it so Back returns there.
   const [catechismAt, setCatechismAt] = useState<number | null>(null);
+
+  // Every permission is asked for up front: the microphone as the app opens, and the phone's
+  // motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
+  useEffect(() => {
+    navigator.mediaDevices
+      ?.getUserMedia({ audio: true })
+      .then((s) => s.getTracks().forEach((t) => t.stop()))
+      .catch(() => {});
+    window.addEventListener('pointerup', askForTilt, { once: true });
+    return () => window.removeEventListener('pointerup', askForTilt);
+  }, []);
 
   // The phone's back gesture closes the top one of these, instead of leaving the app.
   useBackLayer(view !== 'home', () => backHome());
