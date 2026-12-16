@@ -12,7 +12,7 @@ import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
 import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
 import { replaceWord, suggestionsFor } from './mishearings';
-import { pauseAroundQuotes, commasAroundQuotes } from './speechPauses';
+import { pauseAroundQuotes, commasAroundQuotes, plainSpeech, stressMarked } from './speechPauses';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -144,6 +144,14 @@ console.log('pauses around quotes');
   const timed = pauseAroundQuotes(line, '|');
   check('a pause goes either side of what was said and what the answer says', timed === 'You said |“of the word”| instead of |“by the word”.| Plus more.', timed);
   check('the browser voice gets commas around a quote', commasAroundQuotes(line) === 'You said, “of the word”, instead of, “by the word”. Plus more.', commasAroundQuotes(line));
+}
+
+console.log('stress on the words that differ');
+{
+  const g = grade(9, seed[8].answer.replace(', by the word', ' of the word'));
+  check('only the differing word is marked, in both quotes', g.speechMarkup === 'You said “⟦of⟧ the word of his power” instead of “⟦by⟧ the word of his power”.', g.speechMarkup);
+  check('the screen never sees the marks', !/[⟦⟧]/.test(g.feedback + g.wordChanges) && g.feedback === plainSpeech(g.speechMarkup), g.feedback);
+  check('marks become tags, and a stray one is dropped', stressMarked('a ⟦b⟧ c⟧ ⟦d', '<s>', '</s>') === 'a <s>b</s> c d', stressMarked('a ⟦b⟧ c⟧ ⟦d', '<s>', '</s>'));
 }
 
 console.log('grading dictionary');

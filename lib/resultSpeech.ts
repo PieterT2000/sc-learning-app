@@ -29,14 +29,14 @@ export async function resultUtterances(
 
   utterances.push({ text: briefVerdict(grade) });
   if (level === 'full' && grade.level !== 'gold' && !grade.answerAsFeedback) {
-    let { feedback } = grade;
+    let spoken = grade.speechMarkup;
     // For Bronze and Silver the fixed sentences say exactly what the next grade
     // needs. The model is only ever asked to explain a miss.
     if (AI_FEEDBACK_ENABLED && grade.level === 'none') {
-      feedback = await fetchFeedbackText(grade, correctAnswer, answerText);
-      onFeedback(feedback);
+      spoken = await fetchFeedbackText(grade, correctAnswer, answerText);
+      onFeedback(spoken);
     }
-    utterances.push({ text: feedback });
+    utterances.push({ text: spoken });
   }
 
   if (readAnswer || grade.answerAsFeedback) {

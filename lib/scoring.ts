@@ -10,6 +10,7 @@
 import dictionary from './gradingDictionary.json';
 import { wordLevelDiff } from './wordDiff';
 import { findCorrections, type Correction } from './corrections';
+import { plainSpeech } from './speechPauses';
 import {
   SKIPPED_IN_BRONZE,
   NEGATIONS,
@@ -71,6 +72,8 @@ export interface Grade {
    * with an LLM-phrased version built from the same facts.
    */
   feedback: string;
+  /** `feedback` with the words to stress marked (see speechPauses.ts), for reading out. */
+  speechMarkup: string;
 }
 
 // --- words ------------------------------------------------------------------
@@ -314,10 +317,11 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
     swaps,
     outOfOrder: everyOwnWord && !ordered,
     negated: level !== 'gold' && negated,
-    wordChanges: spokenCorrections(corrections),
+    wordChanges: plainSpeech(spokenCorrections(corrections)),
   };
 
-  return { ...facts, diffs, feedback: templateFeedback(facts, entry.answer, corrections, ownWords) };
+  const speechMarkup = templateFeedback(facts, entry.answer, corrections, ownWords);
+  return { ...facts, diffs, feedback: plainSpeech(speechMarkup), speechMarkup };
 }
 
 /** The first few corrections, then a note that there are more. */
@@ -338,14 +342,14 @@ function missingConcepts(names: string[]): string {
  * ideas left out, not the words, or gives the answer if too much is gone.
  */
 function templateFeedback(
-  g: Omit<Grade, 'diffs' | 'feedback'>,
+  g: Omit<Grade, 'diffs' | 'feedback' | 'speechMarkup'>,
   answer: string,
   corrections: Correction[],
   ownWords: string[]
 ): string {
   if (g.level === 'gold') return 'Word perfect — every word of the answer.';
   if (g.level === 'silver') {
-    return g.wordChanges;
+    return spokenCorrections(corrections);
   }
 
   if (g.level === 'bronze') {

@@ -5,6 +5,7 @@
  * A quote never reaches past the answer's punctuation, which separates ideas.
  */
 import { SKIPPED_IN_BRONZE } from './scoringConfig';
+import { STRESS_OPEN, STRESS_CLOSE } from './speechPauses';
 
 type Diff = { op: -1 | 0 | 1; word: string };
 
@@ -26,8 +27,23 @@ const MAX_QUOTED = 4;
 const key = (raw: string) => raw.toLowerCase().replace(/[^a-z0-9]/g, '');
 /** A word that says something, unlike "of" or "his". */
 const carries = (d: Diff) => !SKIPPED_IN_BRONZE.has(key(d.word));
-const join = (words: Diff[]) =>
-  words.map((d) => d.word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '')).join(' ');
+const bare = (d: Diff) => d.word.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
+const join = (words: Diff[]) => words.map(bare).join(' ');
+/**
+ * A quote with the words that differ marked for stress. Nothing is marked when
+ * the whole quote differs, as there is nothing to set it against.
+ */
+const quote = (words: Diff[]) => {
+  const partly = words.some((d) => d.op === 0);
+  return words
+    .map((d, i) => {
+      if (!partly || d.op === 0) return bare(d);
+      const opens = i === 0 || words[i - 1].op === 0;
+      const closes = i === words.length - 1 || words[i + 1].op === 0;
+      return `${opens ? STRESS_OPEN : ''}${bare(d)}${closes ? STRESS_CLOSE : ''}`;
+    })
+    .join(' ');
+};
 const beginning = (words: Diff[]) => join(words.slice(0, 3));
 /** Whether the answer has a comma, full stop or the like after this word. */
 const endsClause = (d: Diff) => d.op !== 1 && /[,;:.!?]["'”’)]*$/.test(d.word);
@@ -106,19 +122,19 @@ export function findCorrections(diffs: Diff[]): Correction[] {
           ? `You left out the part beginning “${beginning(removed)}”.`
           : alone
             ? `You left out “${join(removed)}”.`
-            : `You left out “${join(removed)}” in “${join(expected)}”.`;
+            : `You left out “${join(removed)}” in “${quote(expected)}”.`;
     } else if (onlyAdded) {
       sentence =
         added.length > MAX_QUOTED
           ? `You added some words ${follows ? `after “${follows}”` : 'at the start'}.`
           : alone && follows
             ? `You added “${join(added)}” after “${follows}”.`
-            : `You added “${join(added)}” in “${join(said)}”.`;
+            : `You added “${join(added)}” in “${quote(said)}”.`;
     } else {
       sentence =
         expected.length > MAX_PHRASE || said.length > MAX_PHRASE || said.length === 0
           ? `The part beginning “${beginning(expected)}” came out differently.`
-          : `You said “${join(said)}” instead of “${join(expected)}”.`;
+          : `You said “${quote(said)}” instead of “${quote(expected)}”.`;
     }
 
     return {
