@@ -13,6 +13,8 @@
  * on screen too).
  */
 
+import { commaAfterQuotes } from './speechPauses';
+
 export function isSpeechSynthesisSupported(): boolean {
   return typeof window !== 'undefined' && 'speechSynthesis' in window;
 }
@@ -38,7 +40,7 @@ function speakWithWebSpeech(text: string, rate: number): Promise<void> {
   return new Promise((resolve) => {
     window.speechSynthesis.cancel(); // clear any stuck/queued utterance first
 
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(commaAfterQuotes(text));
     utterance.rate = rate;
     // ponytail: the browser voice can't change volume mid-sentence, so a mute applies from the next one.
     utterance.volume = speechMuted ? 0 : 1;

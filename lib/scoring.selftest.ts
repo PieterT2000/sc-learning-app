@@ -12,6 +12,7 @@ import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
 import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
 import { replaceWord, suggestionsFor } from './mishearings';
+import { pauseAfterQuotes, commaAfterQuotes } from './speechPauses';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -95,9 +96,9 @@ console.log('feedback');
 {
   const q92 = (order: string, covenant: string) => `A Sacrament is a holy ordinance ${order} by Christ; wherein, by sensible signs, Christ and the benefits of the ${covenant} are represented, sealed, and applied to believers`;
   const swapped = grade(92, q92('instituted', 'covenant of life')).feedback;
-  check('a swapped key word is told in its phrase, with the idea', swapped.includes('The concept of Christ and the benefits of the new covenant was missing.') && swapped.includes('“benefits of the covenant of life” instead of “benefits of the new covenant”'), swapped);
+  check('a swapped key word is told in its phrase, with the idea', swapped.includes('Only one key idea was missing: the concept of Christ and the benefits of the new covenant.') && swapped.includes('“benefits of the covenant of life” instead of “benefits of the new covenant”'), swapped);
   const q20 = grade(20, seed[19].answer.replace('covenant of grace', 'covenant of life')).feedback;
-  check('"covenant of life" instead of "covenant of grace"', q20 === 'You’ve got most of it. The concept of a covenant of grace was missing. You said “covenant of life” instead of “covenant of grace”.', q20);
+  check('"covenant of life" instead of "covenant of grace"', q20 === 'You’ve got most of it. Only one key idea was missing: the concept of a covenant of grace. You said “covenant of life” instead of “covenant of grace”.', q20);
   const two = grade(4, 'God is a Spirit, infinite, and unchangeable, in his being, wisdom and power').feedback;
   check('several ideas are named together', two === 'You’ve got most of it. The concepts of God being eternal and of his holiness, justice, goodness and truth were missing.', two);
   check('under half met gets no "most of it"', !grade(4, 'God is a Spirit, infinite and eternal').feedback.includes('most of it'));
@@ -135,6 +136,14 @@ console.log('feedback');
   check('words said out of order are still told so', swappedRound.includes('order'), swappedRound);
   check('no feedback uses the removed phrases', seed.every((q) => !/relearn|almost the entire|none of the key/i.test(grade(q.id, '').feedback)));
   check('every idea name fits "the concept of"', dictionary.questions.every((q) => q.ideas.every((i) => !/^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(i.idea))), dictionary.questions.flatMap((q) => q.ideas.map((i) => i.idea)).filter((n) => /^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(n)));
+}
+
+console.log('pauses around quotes');
+{
+  const line = 'You said “of the word” instead of “by the word”. Plus more.';
+  const timed = pauseAfterQuotes(line, '|');
+  check('a pause follows what was said and what the answer says', timed === 'You said “of the word”| instead of “by the word”.| Plus more.', timed);
+  check('the browser voice gets a comma where a quote runs on', commaAfterQuotes(line) === 'You said “of the word”, instead of “by the word”. Plus more.', commaAfterQuotes(line));
 }
 
 console.log('grading dictionary');

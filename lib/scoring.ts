@@ -327,9 +327,8 @@ function spokenCorrections(corrections: Correction[]): string {
   return told.join(' ');
 }
 
-/** "The concept of a was missing." or "The concepts of a, of b and of c were missing." */
+/** "The concepts of a, of b and of c were missing." */
 function missingConcepts(names: string[]): string {
-  if (names.length === 1) return `The concept of ${names[0]} was missing.`;
   const each = names.map((name) => `of ${name}`);
   return `The concepts ${each.slice(0, -1).join(', ')} and ${each[each.length - 1]} were missing.`;
 }
@@ -387,7 +386,9 @@ function templateFeedback(
 
   return [
     most && !g.negated ? 'You’ve got most of it.' : '',
-    missingConcepts(g.missingIdeas),
+    g.missingIdeas.length === 1
+      ? `Only one key idea was missing: the concept of ${g.missingIdeas[0]}.`
+      : missingConcepts(g.missingIdeas),
     ...swapped,
     negation,
   ]
