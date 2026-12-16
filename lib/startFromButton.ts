@@ -33,8 +33,9 @@ export function startFromButton(btn: HTMLElement): Promise<DOMRect | undefined |
   // The label: its own colour, and any child with a colour of its own.
   btn.animate([{}, { color: 'rgba(255,255,255,0)' }], opts(150, 120));
   [...btn.children].forEach((el) => el.animate([{}, { opacity: 0 }], opts(150, 120)));
+  // All gone by 440ms, when the session takes over.
   sink.forEach((el, i) =>
-    el.animate([{}, { opacity: 0, transform: 'translateY(18px)' }], opts(320, 120 + Math.min(i, 8) * 25))
+    el.animate([{}, { opacity: 0, transform: 'translateY(18px)' }], opts(300, 100 + Math.min(i, 3) * 13))
   );
   return btn
     .animate([{ clipPath: `inset(0 0 ${round})` }, { clipPath: `inset(0 ${side}px ${round})` }], opts(300, 140))

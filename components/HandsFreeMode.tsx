@@ -1131,10 +1131,10 @@ export function HandsFreeMode({
   );
 }
 
-/** "Questions 1–12" for a run of questions in order, otherwise how many there are. */
+/** "Questions 1–12" for an unbroken run (in any order), otherwise how many there are. */
 function questionRange(questions: CatechismQuestion[]): string {
-  const first = questions[0].id;
-  const inOrder = questions.every((q, i) => q.id === first + i);
-  if (questions.length === 1) return `Question ${first}`;
-  return inOrder ? `Questions ${first}–${first + questions.length - 1}` : `${questions.length} questions`;
+  const ids = questions.map((q) => q.id).sort((a, b) => a - b);
+  if (ids.length === 1) return `Question ${ids[0]}`;
+  const run = ids.every((id, i) => id === ids[0] + i);
+  return run ? `Questions ${ids[0]}–${ids[ids.length - 1]}` : `${ids.length} questions`;
 }
