@@ -8,6 +8,7 @@ import { MARK_STYLE } from './markStyles';
 import { RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
 import { StartBar } from './StartBar';
+import { QuestionPopup } from './QuestionPopup';
 
 /**
  * Home (design/home/home-v2.html) and the window's page
@@ -26,14 +27,29 @@ const QUESTIONS = getAllQuestions();
 const link = 'cursor-pointer border-0 bg-transparent p-0 text-lg text-muted';
 const range = (from: number, to: number) => `Q${from}–${to}`;
 
+// ponytail: hold time to start picking several; tune if it feels slow or fast.
+export const HOLD_MS = 600;
+
 interface Drag {
   from: number;
+  /** Picking several: after a hold, or once the finger reaches another question. */
+  multi: boolean;
+  /** This question was the only one picked: a tap unpicks it. */
+  only: boolean;
   on: boolean;
   base: Set<number>;
   x: number;
   y: number;
   speed: number;
   timer?: ReturnType<typeof setInterval>;
+  hold?: ReturnType<typeof setTimeout>;
+}
+
+/** Everything between where the press started and `q`, in question order, picked or unpicked. */
+function rangeOf(d: Drag, q: number): Set<number> {
+  const next = new Set(d.base);
+  for (let i = Math.min(d.from, q); i <= Math.max(d.from, q); i++) d.on ? next.add(i) : next.delete(i);
+  return next;
 }
 
 export function WindowScreens({
@@ -45,6 +61,7 @@ export function WindowScreens({
   onOpenCategories,
   onOpenCatechism,
   onOpenSettings,
+  onOpenQuestion,
 }: {
   mode: 'home' | 'window';
   onOpenWindow: () => void;
@@ -56,6 +73,8 @@ export function WindowScreens({
   onOpenCategories: () => void;
   onOpenCatechism: () => void;
   onOpenSettings: () => void;
+  /** The Catechism page, opened at this question. */
+  onOpenQuestion: (id: number) => void;
 }) {
   const home = mode === 'home';
   const [progress, setProgress] = useState<ProgressState | null>(null);
@@ -68,6 +87,12 @@ export function WindowScreens({
   const drag = useRef<Drag | null>(null);
   // A press on a question already picked it; the click that follows must not clear it.
   const pressed = useRef(false);
+  // The last question pressed without Shift: Shift-click picks everything from it.
+  const anchor = useRef<number | null>(null);
+  // After a hold, taps add or remove questions instead of picking just one, until nothing is picked.
+  const [picking, setPicking] = useState(false);
+  const pickingRef = useRef(false);
+  pickingRef.current = picking;
   const rootRef = useRef<HTMLDivElement>(null);
   const winRef = useRef<HTMLDivElement>(null);
   // Where the window was just before switching screens; the fade only plays after a switch.
@@ -103,14 +128,16 @@ export function WindowScreens({
     );
   }, [mode]);
 
-  // Dragging: everything between where it started and the finger, in question
-  // order. Holding near the top or bottom edge scrolls.
+  // A tap picks just that question (or unpicks it). Holding, Ctrl, or dragging onto
+  // another question, picks several: everything between where it started and
+  // the finger, in question order. Holding near the top or bottom edge scrolls.
   useEffect(() => {
     const dragTo = (q: number) => {
       const d = drag.current!;
-      const next = new Set(d.base);
-      for (let i = Math.min(d.from, q); i <= Math.max(d.from, q); i++) d.on ? next.add(i) : next.delete(i);
-      setSel(next);
+      if (!d.multi && q === d.from) return;
+      d.multi = true;
+      setSet(null);
+      setSel(rangeOf(d, q));
     };
     const at = (x: number, y: number) => {
       const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-q]');
@@ -122,6 +149,7 @@ export function WindowScreens({
       d.x = e.clientX;
       d.y = e.clientY;
       at(d.x, d.y);
+      if (!d.multi) return;
       d.speed = d.y > window.innerHeight - 120 ? 12 : d.y < 60 ? -12 : 0;
       if (d.speed && !d.timer)
         d.timer = setInterval(() => {
@@ -130,19 +158,32 @@ export function WindowScreens({
           at(drag.current.x, drag.current.y);
         }, 16);
     };
-    const up = () => {
-      clearInterval(drag.current?.timer);
+    const end = (tapped: boolean) => {
+      const d = drag.current;
+      if (!d) return;
+      clearInterval(d.timer);
+      clearTimeout(d.hold);
       drag.current = null;
+      if (!tapped || d.multi) return;
+      setSet(null);
+      if (pickingRef.current) setSel(rangeOf(d, d.from));
+      else setSel(d.only ? new Set() : new Set([d.from]));
     };
+    const up = () => end(true);
+    const cancel = () => end(false);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
-    window.addEventListener('pointercancel', up);
+    window.addEventListener('pointercancel', cancel);
     return () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
-      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('pointercancel', cancel);
     };
   }, []);
+
+  useEffect(() => {
+    if (sel.size === 0) setPicking(false);
+  }, [sel]);
 
   const clear = () => {
     setSet(null);
@@ -179,18 +220,43 @@ export function WindowScreens({
     if (!el) return;
     e.preventDefault();
     const q = Number(el.dataset.q);
-    // A drag that starts on a picked question unpicks; picking a question drops a picked category.
+    // Picking several adds to what's picked, or unpicks if it starts on a picked question; it drops a picked category.
     const base = set ? new Set<number>() : new Set(sel);
-    setSet(null);
-    drag.current = { from: q, on: !base.has(q), base, x: e.clientX, y: e.clientY, speed: 0 };
-    const next = new Set(base);
-    drag.current.on ? next.add(q) : next.delete(q);
-    setSel(next);
+    const d: Drag = {
+      from: q,
+      multi: false,
+      only: !set && sel.size === 1 && sel.has(q),
+      on: !base.has(q),
+      base,
+      x: e.clientX,
+      y: e.clientY,
+      speed: 0,
+    };
+    // Shift adds everything from the last question pressed; Ctrl (or Cmd) adds or removes this one.
+    if (e.shiftKey && anchor.current !== null) {
+      d.from = anchor.current;
+      d.on = true;
+    } else anchor.current = q;
+    if (e.ctrlKey || e.shiftKey || e.metaKey) {
+      d.multi = true;
+      setSet(null);
+      setSel(rangeOf(d, q));
+    }
+    d.hold = setTimeout(() => {
+      if (drag.current !== d || d.multi) return;
+      d.multi = true;
+      setPicking(true);
+      navigator.vibrate?.(10);
+      setSet(null);
+      setSel(rangeOf(d, q));
+    }, HOLD_MS);
+    drag.current = d;
   };
 
   // Spins the window, the shortest way round, to put the set at the top.
   const pickSet = (id: string) => {
     if (set === id) return clear();
+    setPicking(false);
     const s = questionSetById(id);
     setSet(id);
     setSel(new Set(idsForQuestionSet(id)));
@@ -263,8 +329,10 @@ export function WindowScreens({
       ref={rootRef}
       onPointerDown={home ? undefined : pointerDown}
       onClick={home ? undefined : click}
+      // A long press on a question picks several; no menu.
+      onContextMenu={home ? undefined : (e) => (e.target as Element).closest('[data-q]') && e.preventDefault()}
       // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
-      className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : '-mt-6 flex flex-col pb-32'}
+      className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? 'pb-[calc(38dvh+130px)]' : 'pb-32'}`}
     >
       {home ? (
         <div key="home-title" className={`mb-[18px] text-center ${fade}`}>
@@ -362,7 +430,8 @@ export function WindowScreens({
                           role="checkbox"
                           aria-checked={on}
                           aria-label={`Question ${q}`}
-                          className={`relative flex h-[30px] w-[30px] cursor-pointer touch-none select-none items-center justify-center rounded text-[11px] tabular-nums ${
+                          style={picking && on ? { animationDelay: `${-(q % 7) * 0.05}s` } : undefined}
+                          className={`relative flex h-[30px] w-[30px] cursor-pointer touch-none select-none items-center justify-center rounded text-[11px] tabular-nums [-webkit-touch-callout:none] ${picking && on ? 'motion-safe:animate-wiggle' : ''} ${
                             MARK_STYLE[questionMark(shown, q)].tile
                           } ${on ? 'outline outline-2 outline-offset-1 outline-ink' : sel.size ? 'opacity-40' : ''}`}
                         >
@@ -380,6 +449,7 @@ export function WindowScreens({
       )}
     </div>
     {!home && <ShareSheet open={sharing} progress={progress} onClose={closeShare} />}
+    {!home && ids.length > 0 && <QuestionPopup ids={ids} progress={progress} onOpen={onOpenQuestion} onClear={clear} />}
     {/* Outside the page: its fade-in would otherwise carry the button down with it. */}
     {!home && (
       <StartBar

@@ -46,6 +46,7 @@ console.log('marks');
   recordAnswer(1, 'gold');
   check('a better answer raises the mark', mark(1) === 'gold');
   const q1 = loadProgress().questions[1];
+  check('each attempt is kept in order', q1.history?.map((h) => h.level).join() === 'bronze,gold', q1);
   check('the first attempt date is kept', !!q1.firstAt && q1.firstAt <= (q1.lastAt ?? ''), q1);
   const worse = recordAnswer(1, 'silver');
   check('a weaker answer keeps the best mark', worse.after === 'gold' && mark(1) === 'gold', worse);

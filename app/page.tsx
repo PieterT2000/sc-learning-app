@@ -7,6 +7,7 @@ import { QuestionSetPicker } from '@/components/QuestionSetPicker';
 import { CatechismScreen } from '@/components/CatechismScreen';
 import { WindowScreens } from '@/components/WindowScreens';
 import { SessionSummary } from '@/components/SessionSummary';
+import { QuestionDetails } from '@/components/QuestionDetails';
 import { primeVoices } from '@/lib/tts';
 import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
@@ -20,6 +21,10 @@ export default function Home() {
   const [sessionQuestions, setSessionQuestions] = useState<CatechismQuestion[]>([]);
   const [summaryAnswers, setSummaryAnswers] = useState<SessionAnswer[]>([]);
   const [startedAt, setStartedAt] = useState(0);
+  // A question's answer history, drawn over the Catechism page.
+  const [detailsId, setDetailsId] = useState<number | null>(null);
+  // The Catechism page opened at a question from the window's page, drawn over it so Back returns there.
+  const [catechismAt, setCatechismAt] = useState<number | null>(null);
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
   const startSession = (questions: CatechismQuestion[]) => {
@@ -57,6 +62,7 @@ export default function Home() {
           onOpenCategories={() => setView('picker')}
           onOpenCatechism={() => setView('catechism')}
           onOpenSettings={() => setView('settings')}
+          onOpenQuestion={setCatechismAt}
         />
       )}
 
@@ -66,11 +72,16 @@ export default function Home() {
         <QuestionSetPicker
           onBack={() => setView('home')}
           onStart={(ids, title) => startIds(title, ids)}
+          onOpenQuestion={setCatechismAt}
         />
       )}
 
       {view === 'catechism' && (
-        <CatechismScreen onBack={() => setView('home')} onStart={(id) => startIds(`Question ${id}`, [id])} />
+        <CatechismScreen
+          onBack={() => setView('home')}
+          onStart={(id) => startIds(`Question ${id}`, [id])}
+          onOpenDetails={setDetailsId}
+        />
       )}
 
       {view === 'session' && (
@@ -87,6 +98,21 @@ export default function Home() {
           onDone={() => setView('home')}
         />
       )}
+      {catechismAt !== null && (
+        <div className="relative z-40">
+          <CatechismScreen
+            openAt={catechismAt}
+            onBack={() => setCatechismAt(null)}
+            onStart={(id) => {
+              setCatechismAt(null);
+              startIds(`Question ${id}`, [id]);
+            }}
+            onOpenDetails={setDetailsId}
+          />
+        </div>
+      )}
+
+      {detailsId !== null && <QuestionDetails id={detailsId} onBack={() => setDetailsId(null)} />}
     </main>
   );
 }

@@ -53,7 +53,18 @@ function highlight(text: string, term: string): ReactNode {
  * (0 at full size, 1 zoomed in) to turn the big number into the small one in
  * front of the question.
  */
-export function CatechismScreen({ onBack, onStart }: { onBack: () => void; onStart: (id: number) => void }) {
+export function CatechismScreen({
+  onBack,
+  onStart,
+  onOpenDetails,
+  openAt,
+}: {
+  onBack: () => void;
+  onStart: (id: number) => void;
+  onOpenDetails: (id: number) => void;
+  /** Opens at this question, and ‹ goes straight back to the page it came from. */
+  openAt?: number;
+}) {
   const stageRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -131,6 +142,9 @@ export function CatechismScreen({ onBack, onStart }: { onBack: () => void; onSta
     };
   }, []);
   useLayoutEffect(paint, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (g && openAt) openQ(openAt);
+  }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetBox = (id: number) => {
     const box = gridRef.current?.children[id - 1] as HTMLElement | undefined;
@@ -347,6 +361,12 @@ export function CatechismScreen({ onBack, onStart }: { onBack: () => void; onSta
                         <span className="text-accent">{q.id}.</span> {q.question}
                       </div>
                       <div className="leading-[1.55]">{q.answer}</div>
+                      <button
+                        onClick={() => onOpenDetails(q.id)}
+                        className="mt-[0.9em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px]"
+                      >
+                        See my answer history
+                      </button>
                       {refs.length > 0 && (
                         <div className="mt-[1.5em]">
                           {refs.map(([ref, verse]) => (
@@ -375,7 +395,7 @@ export function CatechismScreen({ onBack, onStart }: { onBack: () => void; onSta
 
       {/* The title sits over the grid, with a fade behind it. */}
       <div className="absolute inset-x-0 top-0 z-[15] flex items-center gap-2.5 bg-gradient-to-b from-page from-55% to-page/0 px-4 pb-[22px] pt-[18px]">
-        <button onClick={back} aria-label="Back" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+        <button onClick={openAt ? onBack : back} aria-label="Back" className="flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
           <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
         <h1 className="flex-1 text-xl font-semibold text-ink">Catechism Reference</h1>
