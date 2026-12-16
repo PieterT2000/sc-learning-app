@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, Pause, Play, Share } from 'lucide-react';
-import { getAllQuestions, loadProgress, questionMark, type ProgressState } from '@/lib/progressStore';
+import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, type ProgressState } from '@/lib/progressStore';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
-import { MARK_STYLE } from './markStyles';
+import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
 import { StartBar } from './StartBar';
@@ -17,7 +17,8 @@ import { QuestionPopup } from './QuestionPopup';
  * window only opens the page. On its page, tap or drag across questions, tap
  * a petal or category title for a category, the centre for the whole
  * catechism, a gap to clear; Start rises while anything is picked. ▶ replays
- * the order the questions were first answered.
+ * the order the questions were first answered. A medal in the small panel
+ * picks (or unpicks) every question with that medal.
  */
 
 const TOTAL = 107;
@@ -307,6 +308,16 @@ export function WindowScreens({
   };
 
   const ids = [...sel].sort((a, b) => a - b);
+  const byMark = (m: Mark) => QUESTIONS.filter((q) => questionMark(progress, q.id) === m).map((q) => q.id);
+  // Adds this medal's questions to what's picked, or removes them if they're all picked already.
+  const pickMark = (m: Mark) => {
+    const qs = byMark(m);
+    const all = qs.every((q) => sel.has(q));
+    const next = set ? new Set<number>() : new Set(sel);
+    qs.forEach((q) => (all && !set ? next.delete(q) : next.add(q)));
+    setSet(null);
+    setSel(next);
+  };
   const picked = set ? questionSetById(set) : null;
   const startLabel = picked
     ? picked.id === 'all'
@@ -398,6 +409,27 @@ export function WindowScreens({
           <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted">
             {hist || 'Tap on the window to choose a question or category, or select below.'}
           </p>
+          <div role="group" aria-label="Pick by medal" className="mx-auto mt-2 flex w-fit gap-1 rounded-full border border-line bg-card p-1">
+            {MARK_ORDER.map((m) => {
+              const qs = byMark(m);
+              const on = !set && qs.length > 0 && qs.every((q) => sel.has(q));
+              return (
+                <button
+                  key={m}
+                  onClick={() => pickMark(m)}
+                  disabled={!qs.length}
+                  aria-pressed={on}
+                  aria-label={`${MARK_LABELS[m]}: ${qs.length}`}
+                  className={`flex cursor-pointer items-center gap-1.5 rounded-full border-0 px-2.5 py-1.5 text-xs tabular-nums text-ink disabled:cursor-default disabled:opacity-35 ${
+                    on ? 'bg-ink/10' : 'bg-transparent'
+                  }`}
+                >
+                  <span className={`h-4 w-4 rounded-full ${MARK_STYLE[m].fill}`} />
+                  {qs.length}
+                </button>
+              );
+            })}
+          </div>
           {DIVISIONS.map((d, i) => (
             <section key={d.id}>
               {/* A division: more space above than between categories, and a line from the end of its name to the edge of the page. */}
