@@ -17,18 +17,22 @@ export function QuestionPopup({
   progress,
   onOpen,
   onClear,
+  maxHeight = '38dvh',
 }: {
   ids: number[];
   progress: ProgressState;
   onOpen: (id: number) => void;
   onClear: () => void;
+  /** A CSS length; the card scrolls beyond it. */
+  maxHeight?: string;
 }) {
   useBackLayer(true, onClear);
   return (
     <div className="fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5">
       <div
         key={ids.join()}
-        className="max-h-[38dvh] overflow-y-auto rounded-[18px] border border-line bg-white px-[18px] shadow-[0_8px_24px_rgba(0,0,0,.12)] animate-[rise_.25s_both]"
+        style={{ maxHeight }}
+        className="overflow-y-auto rounded-[18px] border border-line bg-white px-[18px] shadow-[0_8px_24px_rgba(0,0,0,.12)] animate-[rise_.25s_both]"
       >
         {ids.map((id) => {
           const mark = questionMark(progress, id);
