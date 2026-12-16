@@ -1,0 +1,42 @@
+'use client';
+
+/**
+ * The Start button that rises from the bottom while something is chosen: on the
+ * window's page, Categories and the Catechism page. It floats over the page
+ * with no bar behind it and names what it starts ("Start · Ten Commandments").
+ *
+ * Render it outside any animated or transformed element: a transform (even a
+ * fade-in that moves) on a parent pins it to that parent instead of the
+ * screen, and it ends up below the page.
+ */
+export function StartBar({
+  show,
+  label,
+  detail,
+  onStart,
+}: {
+  show: boolean;
+  /** After "Start · ". */
+  label: string;
+  /** The small line under it. */
+  detail?: string;
+  onStart: () => void;
+}) {
+  return (
+    <div
+      className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[420px] px-5 pb-7 transition-transform duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] ${
+        show ? '' : 'translate-y-[140%]'
+      }`}
+    >
+      <button
+        onClick={onStart}
+        tabIndex={show ? 0 : -1}
+        aria-hidden={!show}
+        className="flex h-14 w-full cursor-pointer flex-col items-center justify-center rounded-full border-0 bg-accent leading-tight text-white shadow-[0_8px_24px_rgba(0,0,0,.2)]"
+      >
+        <span className="text-[17px] font-semibold">Start · {label}</span>
+        {detail && <small className="max-w-[290px] truncate text-xs opacity-75">{detail}</small>}
+      </button>
+    </div>
+  );
+}
