@@ -4,6 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ArrowRight, ChevronLeft, Pause, Play, Share } from 'lucide-react';
 import { getAllQuestions, loadProgress, questionMark, type ProgressState } from '@/lib/progressStore';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
+import { primeVoices } from '@/lib/tts';
 import { MARK_STYLE } from './markStyles';
 import { RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
@@ -49,8 +50,8 @@ export function WindowScreens({
   mode: 'home' | 'window';
   onOpenWindow: () => void;
   onBack: () => void;
-  /** Home's Jump in. */
-  onStart: () => void;
+  /** Home's Jump in, given where its button shrank to (not given with reduced motion). */
+  onStart: (from?: DOMRect) => void;
   /** The window page's Start, titled as the button names the questions. */
   onStartQuestions: (title: string, ids: number[]) => void;
   onOpenCategories: () => void;
@@ -405,16 +406,45 @@ function HomeLinks({
   onOpenSettings,
 }: {
   fade: string;
-  onStart: () => void;
+  onStart: (from?: DOMRect) => void;
   onOpenCategories: () => void;
   onOpenCatechism: () => void;
   onOpenSettings: () => void;
 }) {
+  const going = useRef(false);
+
+  // Jump in folds into a dot while the rest of Home sinks away; the session
+  // then carries the dot on into its loader ring (components/HandsFreeMode.tsx).
+  const jump = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (going.current) return;
+    going.current = true;
+    primeVoices(); // in the tap, for iOS; the session starts after the animation
+    const btn = e.currentTarget;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return onStart();
+    const r = btn.getBoundingClientRect();
+    const side = (r.width - r.height) / 2;
+    const ease = 'cubic-bezier(.45,0,.2,1)';
+    const opts = (duration: number, delay = 0): KeyframeAnimationOptions => ({ duration, delay, easing: ease, fill: 'both' });
+    const row = btn.parentElement!;
+    const sink = [...row.parentElement!.children, ...row.children].filter((el) => el !== row && el !== btn);
+    btn.animate([{ transform: 'scale(1)' }, { transform: 'scale(.97)' }, { transform: 'scale(1)' }], opts(140));
+    btn.animate([{ color: '#fff' }, { color: 'rgba(255,255,255,0)' }], opts(150, 120));
+    sink.forEach((el, i) =>
+      el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(18px)' }], opts(320, 120 + i * 25))
+    );
+    btn
+      .animate(
+        [{ clipPath: `inset(0 0 round ${r.height / 2}px)` }, { clipPath: `inset(0 ${side}px round ${r.height / 2}px)` }],
+        opts(300, 140)
+      )
+      .finished.then(() => onStart(new DOMRect(r.left + side, r.top, r.height, r.height)));
+  };
+
   return (
     <>
       <p className={`mb-6 mt-3 text-sm text-muted ${fade}`}>Tap the window to view your progress</p>
       <div className={`flex w-full flex-col gap-3 ${fade}`}>
-        <button onClick={onStart} className={homeButton}>
+        <button onClick={jump} className={homeButton}>
           Jump in <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
         <button onClick={onOpenCategories} className={homeButton}>

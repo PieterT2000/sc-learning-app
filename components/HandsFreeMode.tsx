@@ -118,11 +118,14 @@ export const GradeBar = memo(function GradeBar({
 export function HandsFreeMode({
   title,
   questions,
+  introFrom,
   onExit,
 }: {
   /** The question set's name, shown at the top of the session. */
   title: string;
   questions: CatechismQuestion[];
+  /** Where Home's Jump in button shrank to: the session opens by carrying it into its circle. */
+  introFrom?: DOMRect | null;
   onExit: (answers: SessionAnswer[]) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
@@ -616,15 +619,21 @@ export function HandsFreeMode({
     await goToQuestion(0);
   }, [goToQuestion, acquireWakeLock]);
 
-  // The session starts as soon as it opens. The tap that opened it has already
-  // unlocked audio (primeVoices, in app/page.tsx). The timer lets React's development
-  // double mount cancel the first start.
+  // From Jump in, the opening animation plays first; null once it has finished.
+  const [intro, setIntro] = useState(() =>
+    introFrom && questions.length && !matchMedia('(prefers-reduced-motion: reduce)').matches ? introFrom : null
+  );
+
+  // The session starts as soon as it opens, or once the opening animation ends, so
+  // the first question isn't read over it. The tap that opened it has already
+  // unlocked audio (primeVoices). The timer lets React's development double mount
+  // cancel the first start.
   useEffect(() => {
-    if (!questions.length) return;
+    if (!questions.length || intro) return;
     const timer = setTimeout(() => void startSession(), 0);
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [intro === null]);
 
   const submitDraft = useCallback(async () => {
     const text = draft.trim();
@@ -710,6 +719,106 @@ export function HandsFreeMode({
     return () => observer.disconnect();
   }, [question, phase === 'off']);
 
+  // --- opening animation (from Jump in) ---------------------------------------
+  // The dot the button became glides to the middle and opens into a loader ring
+  // under the set's name. The ring fills once, the name lifts into the top bar, and
+  // the ring grows into the listening circle. Times are in ms from the session opening.
+  const titleRef = useRef<HTMLSpanElement>(null);
+  const countRef = useRef<HTMLSpanElement>(null);
+  const segsRef = useRef<HTMLDivElement>(null);
+  const qBlockRef = useRef<HTMLDivElement>(null);
+  const orbRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const dotRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
+  const loaderRef = useRef<SVGSVGElement>(null);
+  const loaderFillRef = useRef<SVGCircleElement>(null);
+  const nameRef = useRef<HTMLDivElement>(null);
+  const subRef = useRef<HTMLDivElement>(null);
+  const measured = box.w > 0;
+
+  useLayoutEffect(() => {
+    if (!intro || !measured) return;
+    const [title, count, segs, qBlock, orbEl, dot, ring, loader, fill, name, sub] = [
+      titleRef, countRef, segsRef, qBlockRef, orbRef, dotRef, ringRef, loaderRef, loaderFillRef, nameRef, subRef,
+    ].map((r) => r.current);
+    if (!title || !count || !segs || !qBlock || !orbEl || !dot || !ring || !loader || !fill || !name || !sub) return;
+    const ease = 'cubic-bezier(.45,0,.2,1)';
+    const glide = 'cubic-bezier(.3,0,.1,1)';
+    const made: Animation[] = [];
+    // `both` holds the first frame until it starts and the last after; the session's
+    // own parts use `backwards`, so they go back to their normal styles afterwards.
+    // Later steps on an element go with `forwards`, so they don't override earlier ones before they start.
+    const run = (el: Element, frames: Keyframe[], duration: number, delay = 0, fill: FillMode = 'both', easing = ease) => {
+      const a = el.animate(frames, { duration, delay, easing, fill });
+      // Otherwise the browser drops a finished step as soon as a later step on the
+      // same property exists, even one that hasn't started yet.
+      a.persist();
+      made.push(a);
+    };
+    const show = (el: Element, at: number, fill: FillMode = 'forwards') => run(el, [{ opacity: 0 }, { opacity: 1 }], 1, at, fill);
+    const hide = (el: Element, at: number) => run(el, [{ opacity: 1 }, { opacity: 0 }], 1, at, 'forwards');
+    const rect = (r: DOMRect, inset = 0) => ({
+      left: `${r.left + inset}px`, top: `${r.top + inset}px`, width: `${r.width - 2 * inset}px`, height: `${r.height - 2 * inset}px`,
+    });
+    const from = rect(intro);
+    const loaderBox = rect(loader.getBoundingClientRect(), 2); // the svg's stroke sits 2px in
+    const orbBox = rect(orbEl.getBoundingClientRect());
+    // Measured before anything moves them.
+    const n = name.getBoundingClientRect();
+    const t = title.getBoundingClientRect();
+
+    // 0–460: the dot glides up and opens into the empty loader ring.
+    run(dot, [
+      { ...from, opacity: 1, background: '#3d5a80', boxShadow: 'inset 0 0 0 0 #e4e1da' },
+      { ...loaderBox, opacity: 1, background: 'rgba(61,90,128,0)', boxShadow: 'inset 0 0 0 4px #e4e1da' },
+    ], 460, 0, 'both', glide);
+    hide(dot, 460);
+    show(loader, 460);
+    // 460–1460: the set's name, then the ring fills once.
+    run(name, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 360, 460);
+    run(sub, [{ opacity: 0 }, { opacity: 1 }], 360, 540);
+    run(fill, [{ strokeDashoffset: 176 }, { strokeDashoffset: 0 }], 900, 560, 'both', 'cubic-bezier(.4,0,.6,1)');
+    // 1460–1980: the name lifts into the top bar; the ring grows into the listening circle.
+    const dx = t.left - n.left;
+    const dy = t.top + t.height / 2 - (n.top + n.height / 2);
+    run(name, [
+      { transform: 'none', color: '#2a2a2a' },
+      { transform: `translate(${dx}px, ${dy}px) scale(${t.height / n.height})`, color: '#888888' },
+    ], 440, 1460, 'forwards');
+    run(sub, [{ opacity: 1 }, { opacity: 0 }], 160, 1460, 'forwards');
+    hide(loader, 1460);
+    run(ring, [
+      { ...loaderBox, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
+      { ...orbBox, opacity: 1, boxShadow: 'inset 0 0 0 6px #e4e1da' },
+    ], 520, 1460, 'forwards', glide);
+    show(title, 1900, 'both'); // nothing else hides it before then
+    hide(name, 1900);
+    run(count, [{ opacity: 0 }, { opacity: 1 }], 260, 1660, 'backwards');
+    const bars = [...segs.children[0].children];
+    // Segments drop in one after another, overshooting a little as they land; all
+    // done by 2340, before the animation ends.
+    const step = Math.min(40, 400 / bars.length);
+    bars.forEach((el, i) =>
+      run(el, [
+        { opacity: 0, transform: 'translateY(-16px) scale(.4, 2)' },
+        { opacity: 1, transform: 'translateY(3px) scale(1.1, .8)', offset: 0.6 },
+        { opacity: 1, transform: 'none' },
+      ], 340, 1600 + i * step, 'backwards', 'cubic-bezier(.3,.7,.4,1)')
+    );
+    if (dockRef.current) run(dockRef.current, [{ opacity: 0 }, { opacity: 1 }], 300, 1660, 'backwards');
+    // 1980–2360: the real circle takes over, then the question appears.
+    run(orbEl, [{ opacity: 0 }, { opacity: 1 }], 250, 1980, 'backwards');
+    hide(ring, 2230);
+    run(qBlock, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 380, 1980, 'backwards');
+
+    const done = setTimeout(() => setIntro(null), 2360);
+    return () => {
+      clearTimeout(done);
+      made.forEach((a) => a.cancel());
+    };
+  }, [intro, measured]);
+
   const listenEnd = 40 + 30 + box.bigQ; // bottom of the question while listening
   const resultEnd = 22 + 20 + box.smallQ; // bottom of the shrunk question
   const orbs: Record<'listen' | 'mid' | 'compact', Orb> = {
@@ -753,8 +862,8 @@ export function HandsFreeMode({
         {/* Top: section, count and one bar segment per question */}
         <div className="flex-none px-[22px] pt-4">
           <div className="mb-3.5 flex items-center justify-between text-[13px] text-muted">
-            <span className="truncate pr-3">{title}</span>
-            <span className="flex flex-none items-center gap-2.5">
+            <span ref={titleRef} className="truncate pr-3">{title}</span>
+            <span ref={countRef} className="flex flex-none items-center gap-2.5">
               <span className="tabular-nums">
                 {index + 1} / {questions.length}
               </span>
@@ -767,7 +876,9 @@ export function HandsFreeMode({
               </button>
             </span>
           </div>
-          <GradeBar questions={questions} given={given} current={index} waiting={phase !== 'result'} />
+          <div ref={segsRef}>
+            <GradeBar questions={questions} given={given} current={index} waiting={phase !== 'result'} />
+          </div>
         </div>
 
         {/* The middle: tap to mute while listening, or to pause the countdown on a result */}
@@ -799,7 +910,7 @@ export function HandsFreeMode({
             </div>
           </div>
 
-          <div className={`absolute inset-x-7 transition-[top] ${MOVE} ${small ? 'top-[22px]' : 'top-10'}`}>
+          <div ref={qBlockRef} className={`absolute inset-x-7 transition-[top] ${MOVE} ${small ? 'top-[22px]' : 'top-10'}`}>
             <div
               className={`transition-all ${MOVE} ${small ? 'mb-1 text-xs' : 'mb-3 text-sm'} ${
                 'text-muted'
@@ -846,6 +957,7 @@ export function HandsFreeMode({
           {/* The listening circle, which becomes the medal */}
           {box.w > 0 && (
             <div
+              ref={orbRef}
               className={`pointer-events-none absolute transition-all ${MOVE} ${phase === 'editing' ? 'opacity-0' : ''}`}
               style={{ left: orb.cx - orb.s / 2, top: orb.cy - orb.s / 2, width: orb.s, height: orb.s }}
               role={isListening || phase === 'asking' ? 'img' : undefined}
@@ -951,7 +1063,7 @@ export function HandsFreeMode({
 
         {/* Bottom controls */}
         {!typing && (
-          <div className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
+          <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
             <DockButton label="End session" onClick={endSession}>
               <X size={22} {...ICON} />
             </DockButton>
@@ -977,8 +1089,44 @@ export function HandsFreeMode({
           </div>
         )}
 
+        {intro && (
+          <div className="pointer-events-none absolute inset-0 z-[6] flex flex-col items-center justify-center" aria-hidden>
+            <div ref={nameRef} className="origin-left text-[40px] font-semibold tracking-[-0.3px] text-ink opacity-0">
+              {title}
+            </div>
+            <div ref={subRef} className="mt-1.5 text-[15px] text-muted opacity-0">
+              {questionRange(questions)}
+            </div>
+            <svg ref={loaderRef} viewBox="0 0 64 64" className="mt-[34px] h-16 w-16 -rotate-90 opacity-0">
+              <circle cx="32" cy="32" r="28" fill="none" stroke="#e4e1da" strokeWidth="4" />
+              <circle
+                ref={loaderFillRef}
+                cx="32"
+                cy="32"
+                r="28"
+                fill="none"
+                stroke="#3d5a80"
+                strokeWidth="4"
+                strokeLinecap="round"
+                strokeDasharray="176"
+                strokeDashoffset="176"
+              />
+            </svg>
+          </div>
+        )}
+        {intro && <div ref={dotRef} className="pointer-events-none fixed z-[7] rounded-full opacity-0" aria-hidden />}
+        {intro && <div ref={ringRef} className="pointer-events-none fixed z-[7] rounded-full opacity-0" aria-hidden />}
+
         <SettingsSheet open={sheetOpen} onClose={closeSheet} />
       </div>
     </div>
   );
+}
+
+/** "Questions 1–12" for a run of questions in order, otherwise how many there are. */
+function questionRange(questions: CatechismQuestion[]): string {
+  const first = questions[0].id;
+  const inOrder = questions.every((q, i) => q.id === first + i);
+  if (questions.length === 1) return `Question ${first}`;
+  return inOrder ? `Questions ${first}–${first + questions.length - 1}` : `${questions.length} questions`;
 }

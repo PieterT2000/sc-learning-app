@@ -20,21 +20,26 @@ export default function Home() {
   const [sessionQuestions, setSessionQuestions] = useState<CatechismQuestion[]>([]);
   const [summaryAnswers, setSummaryAnswers] = useState<SessionAnswer[]>([]);
   const [startedAt, setStartedAt] = useState(0);
+  // Where Jump in's button ended up, for the session's opening animation.
+  const [introFrom, setIntroFrom] = useState<DOMRect | null>(null);
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
-  const startSession = (questions: CatechismQuestion[]) => {
+  // Jump in primes audio itself in its tap, as it calls this after its own animation.
+  const startSession = (questions: CatechismQuestion[], from: DOMRect | null = null) => {
     primeVoices();
+    setIntroFrom(from);
     setSessionQuestions(questions);
     setStartedAt(Date.now());
     setView('session');
   };
 
-  const startIds = (title: string, ids: number[]) => {
+  const startIds = (title: string, ids: number[], from?: DOMRect) => {
     setSessionTitle(title);
-    startSession(getSessionQuestions(ids));
+    startSession(getSessionQuestions(ids), from);
   };
 
-  const startSet = (setId: string) => startIds(questionSetById(setId).label, idsForQuestionSet(setId));
+  const startSet = (setId: string, from?: DOMRect) =>
+    startIds(questionSetById(setId).label, idsForQuestionSet(setId), from);
 
   // Every session ends on the review page, even with nothing answered.
   const endSession = (answers: SessionAnswer[]) => {
@@ -52,8 +57,8 @@ export default function Home() {
           onBack={() => setView('home')}
           // ponytail: Jump in always runs the first category, God (Q1-12), until it
           // recommends a set.
-          onStart={() => startSet('c1')}
-          onStartQuestions={startIds}
+          onStart={(from) => startSet('c1', from)}
+          onStartQuestions={(title, ids) => startIds(title, ids)}
           onOpenCategories={() => setView('picker')}
           onOpenCatechism={() => setView('catechism')}
           onOpenSettings={() => setView('settings')}
@@ -74,7 +79,7 @@ export default function Home() {
       )}
 
       {view === 'session' && (
-        <HandsFreeMode title={sessionTitle} questions={sessionQuestions} onExit={endSession} />
+        <HandsFreeMode title={sessionTitle} questions={sessionQuestions} introFrom={introFrom} onExit={endSession} />
       )}
 
       {view === 'summary' && (
