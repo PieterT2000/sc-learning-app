@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
+import { StartBar } from './StartBar';
 
 const range = (s: QuestionSet) => (s.from === s.to ? `Q${s.from}` : `Q${s.from}–${s.to}`);
 const tree = (s: QuestionSet): QuestionSet[] => [s, ...childSets(s).flatMap(tree)];
@@ -78,24 +79,12 @@ export function QuestionSetPicker({
         );
       })}
 
-      <div
-        className={`fixed inset-x-0 bottom-0 mx-auto max-w-[420px] px-5 pb-7 transition-transform duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] ${
-          chosen.length ? '' : 'translate-y-full'
-        }`}
-      >
-        <button
-          onClick={() => onStart(ids, title)}
-          tabIndex={chosen.length ? 0 : -1}
-          className="flex h-14 w-full cursor-pointer flex-col items-center justify-center rounded-full border-0 bg-accent leading-tight text-white shadow-[0_8px_24px_rgba(0,0,0,.18)]"
-        >
-          <span className="text-[17px] font-semibold">
-            Start · {chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}
-          </span>
-          <small className="max-w-[290px] truncate text-xs opacity-75">
-            {ids.length} question{ids.length === 1 ? '' : 's'} · {chosen.length === 1 ? range(chosen[0]) : title}
-          </small>
-        </button>
-      </div>
+      <StartBar
+        show={chosen.length > 0}
+        label={chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}
+        detail={`${ids.length} question${ids.length === 1 ? '' : 's'} · ${chosen.length === 1 ? range(chosen[0]) : title}`}
+        onStart={() => onStart(ids, title)}
+      />
     </div>
   );
 }

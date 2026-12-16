@@ -35,16 +35,6 @@
   box-shadow: inset 0 0 0 2px #a3a3a3;
 }
 
-/*
- * Home window: shrinks on short screens so Jump in and Practise Category fit without scrolling.
- * 438px is everything else on Home. dvh tracks mobile browser bars; vh is the fallback for older browsers.
- */
-.home-window {
-  width: min(300px, calc(100vh - 438px));
-  width: min(300px, calc(100dvh - 438px));
-  aspect-ratio: 1;
-}
-
 /* Clouds drifting behind the window's glass (components/RoseWindow.tsx). */
 .window-cloud {
   position: absolute;
@@ -65,33 +55,3 @@
     animation-play-state: paused;
   }
 }
-
-/*
- * Catechism page (components/CatechismScreen.tsx). Nothing here animates by itself: the component sets the
- * grid's transform every frame, plus these variables:
- *   --u      1px for a 36px-wide box, so text and corners scale with the box
- *   --lines  lines of question wording that fit in a box
- *   --z      0 at full size, 1 zoomed in: the big centred number shrinks into the corner and the wording fades in
- *   --p      on the open box, 0 to 1 as it grows: the wording fades out and the full question fades in
- */
-.cat-grid { position: absolute; display: grid; transform-origin: 0 0; --z: 0; }
-.cat-grid .sq { position: relative; overflow: hidden; cursor: pointer; border-radius: calc(4 * var(--u)); background: #e7e4dc; --p: 0; }
-.cat-grid .n, .cat-grid .t { font-size: calc(3.5 * var(--u)); line-height: 1.25; }
-/* At --z 0 the number is centred at four times the size; at 1 it sits exactly on the hidden copy in front of the wording. */
-.cat-grid .n {
-  position: absolute; white-space: nowrap; font-weight: 600; color: #3d5a80; opacity: calc(1 - var(--p));
-  left: calc(50% * (1 - var(--z)) + 4 * var(--u) * var(--z));
-  top: calc(50% * (1 - var(--z)) + 4 * var(--u) * var(--z));
-  transform: translate(calc(-50% * (1 - var(--z))), calc(-50% * (1 - var(--z)))) scale(calc(4 - 3 * var(--z)));
-  transform-origin: calc(50% * (1 - var(--z))) calc(50% * (1 - var(--z)));
-}
-.cat-grid .dot { opacity: var(--z); }
-.cat-grid .t {
-  position: absolute; inset: calc(4 * var(--u)) calc(4 * var(--u)) auto; max-height: calc(var(--lines) * 1.25em); overflow: hidden;
-  color: #2a2a2a; opacity: calc((var(--z) * 1.6 - 0.6) * (1 - var(--p))); /* comes in once the number is mostly out of the way */
-  display: -webkit-box; -webkit-line-clamp: var(--lines); -webkit-box-orient: vertical;
-}
-.cat-grid .ghost { visibility: hidden; font-weight: 600; }
-/* The full question, at its real size once the box is open. It scrolls, with no scroll bar. */
-.cat-grid .d { position: absolute; inset: 0; padding: 18px 20px; font-size: 18px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; opacity: var(--p); }
-.cat-grid .d::-webkit-scrollbar { display: none; }
