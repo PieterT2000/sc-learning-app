@@ -1,91 +1,101 @@
 'use client';
 
 import { useState } from 'react';
-import { ALL_SET_ID, childSets, questionSetById, questionSetSize, type QuestionSet } from '@/lib/questionSets';
+import { ChevronLeft } from 'lucide-react';
+import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
 
-const LABEL_SIZE = ['text-base', 'text-sm', 'text-sm', 'text-[13px]'] as const;
+const range = (s: QuestionSet) => (s.from === s.to ? `Q${s.from}` : `Q${s.from}–${s.to}`);
+const tree = (s: QuestionSet): QuestionSet[] => [s, ...childSets(s).flatMap(tree)];
+/** True when a sits inside b (a smaller area within a larger one). */
+const inside = (a: QuestionSet, b: QuestionSet) =>
+  a.id !== b.id && a.level > b.level && a.from >= b.from && a.to <= b.to;
 
-/** One set as a box: a tappable header, then its child sets as boxes inside it. */
-function SetBox({
-  set,
-  selected,
-  onChoose,
-}: {
-  set: QuestionSet;
-  selected: string;
-  onChoose: (id: string) => void;
-}) {
-  const active = set.id === selected;
-  const children = childSets(set);
-  const range = set.from === set.to ? `Q${set.from}` : `Q${set.from}–${set.to}`;
+const LINE = [
+  'text-[17px] italic mb-1.5',
+  'mt-4 text-xs uppercase tracking-[1.6px]',
+  'mt-2 text-base font-semibold',
+  'pl-[22px] text-sm',
+] as const;
 
-  return (
-    // Hover highlights only the innermost box under the pointer, not its parents.
-    <div
-      className={`set-box rounded-xl border-2 [&:hover:not(:has(.set-box:hover))]:border-accent [&:hover:not(:has(.set-box:hover))]:bg-accent-soft ${
-        active ? 'border-accent bg-accent-soft' : 'border-line bg-white'
-      }`}
-    >
-      <button
-        onClick={() => onChoose(set.id)}
-        aria-pressed={active}
-        className="flex w-full cursor-pointer items-baseline justify-between gap-2.5 border-0 bg-transparent px-3 py-2.5 text-left"
-      >
-        <span className={`${LABEL_SIZE[set.level]} font-semibold leading-[1.35] text-ink`}>
-          {active ? '✓ ' : ''}
-          {set.label}
-        </span>
-        <span className="shrink-0 text-xs text-muted">{range}</span>
-      </button>
-      {children.length > 0 && (
-        <div className="flex flex-col gap-1.5 px-2 pb-2">
-          {children.map((c) => (
-            <SetBox key={c.id} set={c} selected={selected} onChoose={onChoose} />
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
+/**
+ * Categories: the booklet's contents page (design/categories/categories-final.html).
+ * Tap lines to choose areas, several at once; Start rises while anything is chosen.
+ */
 export function QuestionSetPicker({
   onBack,
   onStart,
 }: {
   onBack: () => void;
-  onStart: (setId: string) => void;
+  onStart: (ids: number[], title: string) => void;
 }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const chosen = selected ? questionSetById(selected) : null;
+  const [chosenIds, setChosenIds] = useState<string[]>([]);
+  const chosen = chosenIds.map(questionSetById).sort((a, b) => a.from - b.from);
+
+  // Choosing an area drops any chosen area it contains or sits inside.
+  const pick = (s: QuestionSet) =>
+    setChosenIds((ids) =>
+      ids.includes(s.id)
+        ? ids.filter((id) => id !== s.id)
+        : [...ids.filter((id) => { const o = questionSetById(id); return !inside(o, s) && !inside(s, o); }), s.id],
+    );
+
+  // Chosen areas never overlap, so their ranges can simply be joined.
+  const ids = chosen.flatMap((s) => Array.from({ length: s.to - s.from + 1 }, (_, i) => s.from + i));
+  const title = chosen.map((s) => s.label).join(', ');
 
   return (
-    <div className="flex flex-col pb-24">
-      <div className="flex items-center justify-between pb-4 pt-3 text-xs text-muted">
+    <div className="flex flex-col pb-32">
+      <div className="-ml-2 flex h-11 items-center gap-1">
         <button
           onClick={onBack}
-          className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-accent"
+          aria-label="Back"
+          className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-ink"
         >
-          &larr; Home
+          <ChevronLeft size={26} />
         </button>
-        <span>Choose questions</span>
+        <h1 className="text-xl font-semibold text-ink">Categories</h1>
       </div>
 
-      <SetBox
-        set={questionSetById(ALL_SET_ID)}
-        selected={selected ?? ''}
-        onChoose={(id) => setSelected(id === selected ? null : id)}
-      />
+      <p className="mb-[18px] mt-1.5 text-center text-[15px] text-muted">Choose a category to practise, then tap start</p>
 
-      {chosen && (
-        <div className="fixed inset-x-0 bottom-0 mx-auto max-w-[420px] bg-page px-6 pb-6 pt-3">
+      {tree(questionSetById(ALL_SET_ID)).map((s) => {
+        const sel = chosenIds.includes(s.id);
+        const within = chosen.some((c) => inside(s, c));
+        return (
           <button
-            onClick={() => onStart(chosen.id)}
-            className="min-h-14 w-full cursor-pointer rounded-full border-0 bg-accent px-4 py-3 text-base font-medium text-white"
+            key={s.id}
+            onClick={() => pick(s)}
+            aria-pressed={sel}
+            className={`relative flex w-full cursor-pointer items-baseline gap-1.5 rounded-lg border-0 px-1.5 py-[5px] text-left text-ink ${LINE[s.level]} ${
+              sel ? 'bg-accent/15' : within ? 'bg-accent-soft' : 'bg-transparent'
+            }`}
           >
-            Start · {chosen.label} · {questionSetSize(chosen.id)} questions
+            {sel && <span className="absolute -left-3 text-[13px] not-italic text-accent">✓</span>}
+            <span className={`max-w-[76%] flex-none ${s.level === 0 ? 'text-center' : ''}`}>{s.label}</span>
+            <span className="min-w-3 flex-1 -translate-y-1 border-b-[1.5px] border-dotted border-line" />
+            <span className="flex-none text-xs normal-case tracking-normal text-muted tabular-nums">{range(s)}</span>
           </button>
-        </div>
-      )}
+        );
+      })}
+
+      <div
+        className={`fixed inset-x-0 bottom-0 mx-auto max-w-[420px] px-5 pb-7 transition-transform duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] ${
+          chosen.length ? '' : 'translate-y-full'
+        }`}
+      >
+        <button
+          onClick={() => onStart(ids, title)}
+          tabIndex={chosen.length ? 0 : -1}
+          className="flex h-14 w-full cursor-pointer flex-col items-center justify-center rounded-full border-0 bg-accent leading-tight text-white shadow-[0_8px_24px_rgba(0,0,0,.18)]"
+        >
+          <span className="text-[17px] font-semibold">
+            Start · {chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}
+          </span>
+          <small className="max-w-[290px] truncate text-xs opacity-75">
+            {ids.length} question{ids.length === 1 ? '' : 's'} · {chosen.length === 1 ? range(chosen[0]) : title}
+          </small>
+        </button>
+      </div>
     </div>
   );
 }
