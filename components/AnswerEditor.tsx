@@ -138,9 +138,9 @@ export function AnswerEditor({
             <button
               onClick={() => areaRef.current?.blur()}
               aria-label="Hide keyboard"
-              className="-ml-[5px] flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-muted"
+              className="-ml-[5px] flex h-11 w-11 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent text-accent"
             >
-              <ChevronDown size={22} strokeWidth={1.75} aria-hidden />
+              <ChevronDown size={22} strokeWidth={2.25} aria-hidden />
             </button>
             <button
               onPointerDown={(e) => e.preventDefault()} // keep the keyboard up until it submits

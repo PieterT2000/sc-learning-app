@@ -260,9 +260,9 @@ export function SessionSummary({
                           <span className="flex-1 text-[15px] leading-snug text-ink">{a.question.question}</span>
                           <ChevronRight
                             size={16}
-                            strokeWidth={1.75}
+                            strokeWidth={2.25}
                             aria-hidden
-                            className={`flex-none text-muted transition-transform ${open ? 'rotate-90' : ''}`}
+                            className={`flex-none text-accent transition-transform ${open ? 'rotate-90' : ''}`}
                           />
                         </button>
                         {open && (
@@ -282,7 +282,7 @@ export function SessionSummary({
             <Medal level="none" size={20} />
           </DockButton>
           <DockButton label="Done" primary onClick={() => ready && onDone()}>
-            <Check size={30} strokeWidth={1.75} aria-hidden />
+            <Check size={30} strokeWidth={2.25} aria-hidden />
           </DockButton>
           <DockButton label="Retry silver and below" wide disabled={!belowGoldIds.length} onClick={() => ready && onPractiseAgain(belowGoldIds)}>
             <span className="flex">

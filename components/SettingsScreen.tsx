@@ -34,9 +34,9 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         <button
           onClick={onBack}
           aria-label="Back"
-          className="flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-ink"
+          className="flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-accent"
         >
-          <ChevronLeft size={26} strokeWidth={1.75} aria-hidden />
+          <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
         <h1 className="text-xl font-semibold text-ink">Settings</h1>
       </div>
@@ -52,9 +52,9 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
                 danger ? 'text-diff-bad' : 'text-ink'
               }`}
             >
-              <Icon size={20} strokeWidth={1.8} className={`w-[22px] ${danger ? '' : 'text-muted'}`} aria-hidden />
+              <Icon size={20} strokeWidth={2.25} className={`w-[22px] ${danger ? '' : 'text-accent'}`} aria-hidden />
               {label}
-              <ChevronRight size={18} strokeWidth={1.75} className="ml-auto text-line" aria-hidden />
+              <ChevronRight size={18} strokeWidth={2.25} className="ml-auto text-accent" aria-hidden />
             </button>
           ))}
         </section>

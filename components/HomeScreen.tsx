@@ -8,16 +8,18 @@ import { RoseWindow } from './RoseWindow';
 const button =
   'inline-flex h-14 w-full cursor-pointer items-center justify-center gap-2 rounded-full border-0 bg-accent text-lg font-medium text-white';
 
-/** The title, the window, Jump in, Practise Category and Settings. */
+/** The title, the window, Jump in, Practise Category, Catechism and Settings. */
 export function HomeScreen({
   onStart,
   onOpenWindow,
   onOpenCategories,
+  onOpenCatechism,
   onOpenSettings,
 }: {
   onStart: () => void;
   onOpenWindow: () => void;
   onOpenCategories: () => void;
+  onOpenCatechism: () => void;
   onOpenSettings: () => void;
 }) {
   const [progress, setProgress] = useState<ProgressState | null>(null);
@@ -39,16 +41,21 @@ export function HomeScreen({
 
       <div className="flex w-full flex-col gap-3">
         <button onClick={onStart} className={button}>
-          Jump in <ArrowRight size={20} aria-hidden />
+          Jump in <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
         <button onClick={onOpenCategories} className={button}>
-          Practise Category <ArrowRight size={20} aria-hidden />
+          Practise Category <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
 
-      <button onClick={onOpenSettings} className="mt-6 cursor-pointer border-0 bg-transparent p-0 text-lg text-muted">
-        Settings
-      </button>
+      <nav className="mt-6 flex flex-col items-center gap-[18px]">
+        <button onClick={onOpenCatechism} className="cursor-pointer border-0 bg-transparent p-0 text-lg text-muted">
+          Catechism
+        </button>
+        <button onClick={onOpenSettings} className="cursor-pointer border-0 bg-transparent p-0 text-lg text-muted">
+          Settings
+        </button>
+      </nav>
     </div>
   );
 }

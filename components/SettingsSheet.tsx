@@ -120,10 +120,10 @@ export function Sheet({
             ref={closeRef}
             onClick={onClose}
             aria-label={`Close ${title.toLowerCase()}`}
-            className="-mr-[7px] flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-muted"
+            className="-mr-[7px] flex h-11 w-11 cursor-pointer items-center justify-center border-0 bg-transparent p-0 text-accent"
           >
             <span className="flex h-[30px] w-[30px] items-center justify-center rounded-full border border-line bg-white">
-              <X size={16} strokeWidth={1.75} aria-hidden />
+              <X size={16} strokeWidth={2.25} aria-hidden />
             </span>
           </button>
         </div>

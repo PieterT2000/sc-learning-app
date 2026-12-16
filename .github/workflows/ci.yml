@@ -28,5 +28,8 @@ jobs:
       - name: Progress self-tests
         run: npm run test:progress
 
+      - name: Catechism grid self-tests
+        run: npm run test:camera
+
       - name: Build
         run: npm run build

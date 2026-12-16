@@ -72,7 +72,7 @@ export function ProgressScreen({
           <button
             onClick={() => setSelectedId(null)}
             aria-label="Close"
-            className="cursor-pointer border-0 bg-transparent p-0 text-base leading-none text-muted"
+            className="cursor-pointer border-0 bg-transparent p-0 text-lg font-bold leading-none text-accent"
           >
             ×
           </button>
@@ -105,7 +105,7 @@ export function ProgressScreen({
       <div className="flex items-center justify-between pb-5 pt-3 text-xs text-muted">
         <button
           onClick={onBack}
-          className="cursor-pointer border-0 bg-transparent p-0 text-[13px] text-accent"
+          className="cursor-pointer border-0 bg-transparent p-0 text-[13px] font-semibold text-accent"
         >
           &larr; Home
         </button>
