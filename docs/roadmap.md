@@ -4,21 +4,18 @@ Open work only. What the app does today is described in the [README](../README.m
 
 ## UI redesign
 
-The approved screens are described in [design/README.md](../design/README.md). Each stage is built in its own pull request, using the mockups for layout and behaviour and keeping the app's own colours and type.
+The approved screens are described in [design/README.md](../design/README.md) and are all built.
 
 Still to design:
 
-- [ ] **The window.** Its own design session for the real window (wooden frame, lead, glass, rain on the glass), done before Home is built.
+- [ ] **The window.** Its own design session for the real window (wooden frame, lead, glass, rain on the glass) and its weather. Home has a flat window with drifting clouds until then.
 - [ ] **First-run screen.** Asking for the microphone and introducing the window.
 - [ ] **When things go wrong.** Microphone permission denied, no speech heard, no connection to the speech service, and typing when there's no microphone.
 
 Still to build:
 
-- [ ] **Session screens** (PR #22). Listening, edit, result, the Options sheet and the review page.
-- [ ] **Home.** The window, the three links and Start. Needs the window's design first.
-- [ ] **Categories.** Replaces the question picker.
-- [ ] **Catechism.** The full catechism with search and scripture references (needs a source for the references).
-- [ ] **Settings.** A page of rows, each opening a sheet like the Options sheet.
+- [ ] **Settings rows.** Reading voice, Test microphone, Text size, Sky, Share your window, Back up progress and About. Only Learning options and Reset progress are built.
+- [ ] **What Jump in starts.** It starts the first category; what it should recommend for each user is not decided.
 
 ## v1: public launch
 
