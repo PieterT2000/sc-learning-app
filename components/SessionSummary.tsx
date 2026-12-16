@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Check, ChevronRight } from 'lucide-react';
+import { X } from 'lucide-react';
 import { LEVEL_RANK, type Level } from '@/lib/scoring';
 import { MARK_RANK, type CatechismQuestion, type Mark } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
@@ -60,7 +60,6 @@ export function SessionSummary({
 }) {
   const [small, setSmall] = useState(false);
   const [filter, setFilter] = useState<Filter>(null);
-  const [openIds, setOpenIds] = useState<Set<number>>(new Set());
   const [secs] = useState(() => Math.round((Date.now() - startedAt) / 1000));
   // A second tap on Next for the last question lands here: ignore the bottom buttons briefly.
   const [ready, setReady] = useState(false);
@@ -72,7 +71,9 @@ export function SessionSummary({
 
   const count = (l: Level) => answers.filter((a) => a.result.level === l).length;
   const improved = answers.filter(isUp);
-  const weakestFirst = [...answers].sort((a, b) => LEVEL_RANK[a.result.level] - LEVEL_RANK[b.result.level]);
+  const toReview = answers
+    .filter((a) => a.result.level !== 'gold')
+    .sort((a, b) => LEVEL_RANK[a.result.level] - LEVEL_RANK[b.result.level]);
   const ungradedIds = answers.filter((a) => a.result.level === 'none').map((a) => a.question.id);
   const belowGoldIds = answers.filter((a) => a.result.level !== 'gold').map((a) => a.question.id);
 
@@ -88,6 +89,12 @@ export function SessionSummary({
     before.current = flipEls().map((e) => e.getBoundingClientRect());
     setSmall(toSmall);
   };
+
+  // After a moment the medals move up on their own to make room for the answers to review.
+  useEffect(() => {
+    const timer = setTimeout(() => moveTo(true), 1200);
+    return () => clearTimeout(timer);
+  }, []);
 
   useLayoutEffect(() => {
     const first = before.current;
@@ -136,20 +143,13 @@ export function SessionSummary({
     },
   };
 
-  const toggle = (id: number) =>
-    setOpenIds((s) => {
-      const next = new Set(s);
-      if (!next.delete(id)) next.add(id);
-      return next;
-    });
-
   // empty: greyed out (the improved figure only; medals stay in full colour at 0).
   const tile = (selected: boolean, empty = false) =>
     `cursor-pointer rounded-xl border-0 transition-[background-color,opacity] duration-200 disabled:cursor-default ${
       selected ? 'bg-accent-soft' : 'bg-transparent'
     } ${empty ? 'opacity-20' : filter && !selected ? 'opacity-40' : ''}`;
 
-  const list = filter === 'up' ? improved : answers.filter((a) => a.result.level === filter);
+  const list = filter === null ? toReview : filter === 'up' ? improved : answers.filter((a) => a.result.level === filter);
 
   return (
     <div className="fixed inset-0 z-10 bg-page">
@@ -167,7 +167,12 @@ export function SessionSummary({
               small ? 'flex-none border-b border-line pb-2 pt-1' : 'flex flex-1 flex-col justify-center'
             }`}
           >
-            <div className={`grid ${small ? 'mt-3 grid-cols-4 gap-1' : 'grid-cols-2 gap-x-2.5 gap-y-[30px]'}`}>
+            <h2 className={`text-center font-semibold text-ink ${small ? 'mt-2 text-[17px]' : 'mb-9 text-[28px]'}`}>
+              <span data-flip className="inline-block">
+                Session complete
+              </span>
+            </h2>
+            <div className={`grid ${small ? 'mt-1 grid-cols-4 gap-1' : 'grid-cols-2 gap-x-2.5 gap-y-[30px]'}`}>
               {LEVELS.map((l) => {
                 const n = count(l);
                 return (
@@ -221,7 +226,11 @@ export function SessionSummary({
               </button>
             </div>
 
-            {!small && <p className="mt-6 text-center text-[15px] text-muted">Tap a medal to see your answers</p>}
+            <p className={`text-center text-muted ${small ? 'mt-0.5' : 'mt-6'}`}>
+              <span data-flip className={`inline-block ${small ? 'text-xs' : 'text-[15px]'}`}>
+                Tap a medal to filter
+              </span>
+            </p>
           </div>
 
           {small && (
@@ -230,69 +239,42 @@ export function SessionSummary({
               {...swipe}
               className="min-h-0 flex-1 animate-rise overflow-y-auto motion-reduce:animate-none px-[22px] pb-5 pt-1 [scrollbar-width:none]"
             >
-              {filter
-                ? list.map((a) => (
-                    <div key={a.question.id} className="border-b border-line pb-[18px] pt-4">
-                      <div className="mb-2 flex items-center gap-2.5 text-[13px] text-muted">
-                        <Medal level={a.result.level} size={22} up={isUp(a)} />
-                        Question {a.question.id}
-                        {filter === 'up' && (
-                          <span className="ml-auto flex items-center gap-[5px]">
-                            <Medal level={a.before} size={16} /> → <Medal level={a.after} size={20} />
-                          </span>
-                        )}
-                      </div>
-                      <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{a.question.question}</p>
-                      <Detail a={a} />
-                    </div>
-                  ))
-                : weakestFirst.map((a) => {
-                    const open = openIds.has(a.question.id);
-                    return (
-                      <div key={a.question.id} className="border-b border-line">
-                        <button
-                          onClick={() => toggle(a.question.id)}
-                          aria-expanded={open}
-                          className="flex w-full cursor-pointer items-center gap-3 border-0 bg-transparent py-3 text-left"
-                        >
-                          <Medal level={a.result.level} size={22} up={isUp(a)} />
-                          <span className="w-[30px] flex-none text-[13px] text-muted">Q{a.question.id}</span>
-                          <span className="flex-1 text-[15px] leading-snug text-ink">{a.question.question}</span>
-                          <ChevronRight
-                            size={16}
-                            strokeWidth={2.25}
-                            aria-hidden
-                            className={`flex-none text-accent transition-transform ${open ? 'rotate-90' : ''}`}
-                          />
-                        </button>
-                        {open && (
-                          <div className="pb-4 pl-[76px]">
-                            <Detail a={a} />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+              {list.map((a) => (
+                <div key={a.question.id} className="border-b border-line pb-[18px] pt-4">
+                  <div className="mb-2 flex items-center gap-2.5 text-[13px] text-muted">
+                    <Medal level={a.result.level} size={22} up={isUp(a)} />
+                    Question {a.question.id}
+                    {filter === 'up' && (
+                      <span className="ml-auto flex items-center gap-[5px]">
+                        <Medal level={a.before} size={16} /> → <Medal level={a.after} size={20} />
+                      </span>
+                    )}
+                  </div>
+                  <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{a.question.question}</p>
+                  <Detail a={a} />
+                </div>
+              ))}
+              {filter === null && !list.length && <p className="pt-6 text-center text-[15px] text-muted">Every answer was gold.</p>}
             </div>
           )}
         </div>
 
-        <div className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-3">
-          <DockButton label="Retry ungraded" wide disabled={!ungradedIds.length} onClick={() => ready && onPractiseAgain(ungradedIds)}>
-            <Medal level="none" size={20} />
+        <div className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
+          <DockButton label="Exit" onClick={() => ready && onDone()}>
+            <X size={22} strokeWidth={2.25} aria-hidden />
           </DockButton>
-          <DockButton label="Done" primary onClick={() => ready && onDone()}>
-            <Check size={30} strokeWidth={2.25} aria-hidden />
-          </DockButton>
-          <DockButton label="Retry silver and below" wide disabled={!belowGoldIds.length} onClick={() => ready && onPractiseAgain(belowGoldIds)}>
+          <DockButton label="Retry silver and below" primary wide disabled={!belowGoldIds.length} onClick={() => ready && onPractiseAgain(belowGoldIds)}>
             <span className="flex">
               {(['silver', 'bronze', 'none'] as const).map((l, i) => (
                 <span
                   key={l}
-                  className={`medal-${l} inline-block h-[15px] w-[15px] rounded-full ${i ? '-ml-[5px]' : ''}`}
+                  className={`medal-${l} inline-block h-5 w-5 rounded-full shadow-[0_0_0_1.5px_#fff] ${i ? '-ml-[7px]' : ''}`}
                 />
               ))}
             </span>
+          </DockButton>
+          <DockButton label="Retry ungraded" wide disabled={!ungradedIds.length} onClick={() => ready && onPractiseAgain(ungradedIds)}>
+            <Medal level="none" size={20} />
           </DockButton>
         </div>
       </div>
