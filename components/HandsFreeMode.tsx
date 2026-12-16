@@ -159,8 +159,6 @@ export function HandsFreeMode({
 
   const { record, addFeedback, answers } = useSessionLog();
 
-  // Whether voice commands ("done", "skip", ...) are on (switched in Settings).
-  const [sayDone] = useState(() => loadSettings().sayDone);
   const listenerRef = useRef<TriggerListener | null>(null);
   const commandRef = useRef<(command: VoiceCommand) => void>(() => {});
   const saidDoneRef = useRef(false); // the answer was finished by saying "done" on its own
@@ -194,11 +192,12 @@ export function HandsFreeMode({
 
   const startListener = useCallback(() => {
     const stream = streamRef.current;
-    if (!sayDone || !stream || listenerRef.current) return;
+    // Voice commands ("done", "skip", ...) can be switched off in Options.
+    if (!appliedRef.current.sayDone || !stream || listenerRef.current) return;
     listenerRef.current = startTriggerListener(stream, mimeTypeRef.current, (command) =>
       commandRef.current(command)
     );
-  }, [sayDone]);
+  }, []);
 
   const teardownAudio = useCallback(() => {
     stopListener();
