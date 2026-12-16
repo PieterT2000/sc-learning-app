@@ -102,7 +102,17 @@
     ["providence", "prudence"],
     ["preserving", "persevering"],
     ["their", "there"],
-    ["eat", "eight"]
+    ["eat", "eight"],
+    ["requireth", "require with"],
+    ["forbiddeth the", "for biddeith for"],
+    ["forbiddeth", "for biddeith", "for biddeth"],
+    ["doth", "darth", "death"],
+    ["wrath", "roth"],
+    ["outward", "output"],
+    ["communicateth", "communicated"],
+    ["life", "knife"],
+    ["of", "off"],
+    ["turn", "turned"]
   ],
   "hardToHear": ["estate", "whereinto", "baptized", "Scriptures", "Godhead", "foreordained", "whatsoever", "executeth", "providence", "dominion", "preserving", "governing", "covenant", "forbidding", "posterity", "transgression", "conformity", "righteousness", "corruption", "communion", "everlasting", "salvation", "Redeemer", "continueth", "conceived", "exaltation", "consisteth", "humiliation", "intercession", "subduing", "restraining", "partakers", "effectual", "applieth", "enlightening", "justification", "adoption", "sanctification", "imputed", "pardoneth", "accepteth", "perseverance", "conscience", "acquitted", "requireth", "summarily", "comprehended", "bondage", "forbiddeth", "iniquity", "ordinances", "sovereignty", "propriety", "profaning", "guiltless", "hallowed", "recreations", "employments", "idleness", "superiors", "inferiors", "prosperity", "endeavours", "tendeth", "thereunto", "adultery", "chastity", "unchaste", "procuring", "furthering", "prejudicial", "injurious", "discontentment", "inordinate", "affections", "heinous", "aggravations", "deserveth", "communicateth", "Sacraments", "instituted", "sensible", "ingrafting", "engagement", "corporal", "carnal", "nourishment", "discern", "unworthily", "acknowledgment", "petition", "hastened", "competent", "temptation", "ascribing", "testimony"],
   "bronzeSynonyms": [
@@ -537,7 +547,7 @@
       "answer": "The souls of believers are, at their death, made perfect in holiness, and do immediately pass into glory; and their bodies, being still united to Christ, do rest in their graves until the resurrection.",
       "reviewed": true,
       "ideas": [
-        { "idea": "souls being made perfect in holiness", "words": [["souls"], ["perfect"], ["holiness", "holy"]] },
+        { "idea": "souls being made perfect in holiness", "words": [["souls"], ["perfect", "perfectly"], ["holiness", "holy"]] },
         { "idea": "passing immediately into glory", "words": [["immediately", "at once", "straight away"], ["glory", "heaven"]] },
         { "idea": "bodies remaining united to Christ", "words": [["bodies", "body"], ["united", "joined"], ["Christ"]] },
         { "idea": "resting in the grave until the resurrection", "words": [["rest", "sleep"], ["graves", "grave"], ["resurrection"]] }

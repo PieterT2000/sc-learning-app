@@ -118,6 +118,21 @@ console.log('feedback');
   check('a whole clause left out is quoted on its own', dropped === 'You left out “and all very good”.', dropped);
   const tail = grade(9, q9.replace('very good', 'very good indeed')).wordChanges;
   check('a word added at the very end says what it followed', tail === 'You added “indeed” after “good”.', tail);
+  // Transcripts from testing on a phone.
+  const q87 = 'Repentance unto knife is a saving grace, whereby a sinner, out of a true sense of his sin, and apprehension of the mercy of God in Christ, Death with grief and hatred off his sin, turned from it unto God, with full purpose of, and endeavor after, new obedience.';
+  is('Q87 "knife", "Death", "off" and "turned" are mishearings', 87, q87, 'gold');
+  is('Q87 "Darth" for "doth"', 87, seed[86].answer.replace('doth', 'Darth'), 'gold');
+  is('Q88 "output" and "communicated"', 88, seed[87].answer.replace('outward', 'output').replace('communicateth', 'communicated'), 'gold');
+  is('Q85 "Roth" for "wrath"', 85, seed[84].answer.replace('wrath', 'Roth'), 'gold');
+  is('Q46 "require with" for "requireth"', 46, seed[45].answer.replace('requireth', 'require with'), 'gold');
+  is('Q47 "for biddeith for" for "forbiddeth the"', 47, seed[46].answer.replace('forbiddeth the', 'for biddeith for'), 'gold');
+  is('Q19 a real "death" is left alone', 19, seed[18].answer, 'gold');
+  is('Q37 "perfectly holy" is Bronze', 37, seed[36].answer.replace('perfect in holiness', 'perfectly holy'), 'bronze');
+  check('small words are not hinted to speech-to-text', !hardWordsFor(87).includes('of'), hardWordsFor(87));
+  const nearly = grade(47, seed[46].answer.replace('the true God as God, and our God', 'God as the only true God'));
+  check('a missing key word is quoted, not blamed on the order', nearly.level === 'bronze' && !nearly.feedback.includes('order') && nearly.feedback.startsWith('You '), [nearly.level, nearly.feedback]);
+  const swappedRound = grade(3, 'What duty God requires of man, and what man is to believe concerning God').feedback;
+  check('words said out of order are still told so', swappedRound.includes('order'), swappedRound);
   check('no feedback uses the removed phrases', seed.every((q) => !/relearn|almost the entire|none of the key/i.test(grade(q.id, '').feedback)));
   check('every idea name fits "the concept of"', dictionary.questions.every((q) => q.ideas.every((i) => !/^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(i.idea))), dictionary.questions.flatMap((q) => q.ideas.map((i) => i.idea)).filter((n) => /^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(n)));
 }
