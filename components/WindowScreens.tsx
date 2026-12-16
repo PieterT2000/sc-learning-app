@@ -265,9 +265,10 @@ export function WindowScreens({
       className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : '-mt-6 flex flex-col pb-32'}
     >
       {home ? (
-        <h1 key="home-title" className={`mb-[18px] text-[38px] font-medium tracking-[0.5px] text-ink ${fade}`}>
-          Catechesis
-        </h1>
+        <div key="home-title" className={`mb-[18px] text-center ${fade}`}>
+          <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
+          <p className="text-sm text-muted">Learn the Westminster Shorter Catechism</p>
+        </div>
       ) : (
         <div key="window-head" className={`flex h-11 items-center justify-between ${fade}`}>
           <div className="flex items-center gap-1">
