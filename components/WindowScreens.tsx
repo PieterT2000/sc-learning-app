@@ -50,6 +50,9 @@ interface Drag {
   base: Set<number>;
   x: number;
   y: number;
+  /** Where the press started. */
+  x0: number;
+  y0: number;
   speed: number;
   timer?: ReturnType<typeof setInterval>;
   hold?: ReturnType<typeof setTimeout>;
@@ -109,6 +112,8 @@ export function WindowScreens({
   const [picking, setPicking] = useState(false);
   const pickingRef = useRef(false);
   pickingRef.current = picking;
+  // A finger is holding or dragging across questions: the card and Start stay out of its way until it lifts.
+  const [selecting, setSelecting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const winRef = useRef<HTMLDivElement>(null);
   // Where the window was just before switching screens; the fade only plays after a switch.
@@ -267,6 +272,8 @@ export function WindowScreens({
       if (!d) return;
       d.x = e.clientX;
       d.y = e.clientY;
+      // Past a tap's wobble, so a plain tap doesn't make the card blink.
+      if (d.multi || Math.hypot(d.x - d.x0, d.y - d.y0) > 8) setSelecting(true);
       at(d.x, d.y);
       if (!d.multi) return;
       d.speed = d.y > window.innerHeight - 120 ? 12 : d.y < 60 ? -12 : 0;
@@ -283,6 +290,7 @@ export function WindowScreens({
       clearInterval(d.timer);
       clearTimeout(d.hold);
       drag.current = null;
+      setSelecting(false);
       if (!tapped || d.multi) return;
       setSet(null);
       if (pickingRef.current) setSel(rangeOf(d, d.from));
@@ -349,6 +357,8 @@ export function WindowScreens({
       base,
       x: e.clientX,
       y: e.clientY,
+      x0: e.clientX,
+      y0: e.clientY,
       speed: 0,
     };
     // Shift adds everything from the last question pressed; Ctrl (or Cmd) adds or removes this one.
@@ -365,6 +375,7 @@ export function WindowScreens({
       if (drag.current !== d || d.multi) return;
       d.multi = true;
       setPicking(true);
+      setSelecting(true);
       navigator.vibrate?.(10);
       setSet(null);
       setSel(rangeOf(d, q));
@@ -608,11 +619,12 @@ export function WindowScreens({
         onOpen={onOpenQuestion}
         onClear={clear}
         maxHeight={POPUP_MAX_HEIGHT}
+        hidden={selecting}
       />}
     {/* Outside the page: its fade-in would otherwise carry the button down with it. */}
     {!home && (
       <StartBar
-        show={sel.size > 0}
+        show={sel.size > 0 && !selecting}
         label={startLabel}
         detail={startSub}
         onStart={(from) => onStartQuestions(picked ? picked.label : startLabel, ids, from)}
