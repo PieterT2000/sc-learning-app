@@ -45,6 +45,8 @@ console.log('marks');
   check('a first answer takes its level', first.before === 'new' && first.after === 'bronze', first);
   recordAnswer(1, 'gold');
   check('a better answer raises the mark', mark(1) === 'gold');
+  const q1 = loadProgress().questions[1];
+  check('the first attempt date is kept', !!q1.firstAt && q1.firstAt <= (q1.lastAt ?? ''), q1);
   const worse = recordAnswer(1, 'silver');
   check('a weaker answer keeps the best mark', worse.after === 'gold' && mark(1) === 'gold', worse);
   check('...but is flagged', isSlipping(loadProgress(), 1));

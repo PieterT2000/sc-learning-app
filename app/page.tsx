@@ -1,11 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { HomeScreen } from '@/components/HomeScreen';
 import { HandsFreeMode } from '@/components/HandsFreeMode';
 import { SettingsScreen } from '@/components/SettingsScreen';
 import { QuestionSetPicker } from '@/components/QuestionSetPicker';
-import { ProgressScreen } from '@/components/ProgressScreen';
+import { WindowScreens } from '@/components/WindowScreens';
 import { SessionSummary } from '@/components/SessionSummary';
 import { primeVoices } from '@/lib/tts';
 import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore';
@@ -29,10 +28,12 @@ export default function Home() {
     setView('session');
   };
 
-  const startSet = (setId: string) => {
-    setSessionTitle(questionSetById(setId).label);
-    startSession(getSessionQuestions(idsForQuestionSet(setId)));
+  const startIds = (title: string, ids: number[]) => {
+    setSessionTitle(title);
+    startSession(getSessionQuestions(ids));
   };
+
+  const startSet = (setId: string) => startIds(questionSetById(setId).label, idsForQuestionSet(setId));
 
   // Every session ends on the review page, even with nothing answered.
   const endSession = (answers: SessionAnswer[]) => {
@@ -41,13 +42,17 @@ export default function Home() {
   };
 
   return (
-    <main className="mx-auto min-h-screen max-w-[420px] bg-page px-6 py-10">
-      {view === 'home' && (
-        <HomeScreen
+    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 py-10">
+      {/* One element for both, so the window moves between them instead of being redrawn. */}
+      {(view === 'home' || view === 'progress') && (
+        <WindowScreens
+          mode={view === 'home' ? 'home' : 'window'}
+          onOpenWindow={() => setView('progress')}
+          onBack={() => setView('home')}
           // ponytail: Start always runs the first category, God (Q1-12), until it
           // recommends a set.
           onStart={() => startSet('c1')}
-          onOpenWindow={() => setView('progress')}
+          onStartQuestions={startIds}
           onOpenCategories={() => setView('picker')}
           onOpenSettings={() => setView('settings')}
         />
@@ -56,13 +61,6 @@ export default function Home() {
       {view === 'settings' && <SettingsScreen onBack={() => setView('home')} />}
 
       {view === 'picker' && <QuestionSetPicker onBack={() => setView('home')} onStart={startSet} />}
-
-      {view === 'progress' && (
-        <ProgressScreen
-          onBack={() => setView('home')}
-          onPractiseSet={startSet}
-        />
-      )}
 
       {view === 'session' && (
         <HandsFreeMode title={sessionTitle} questions={sessionQuestions} onExit={endSession} />
