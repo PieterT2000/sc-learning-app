@@ -10,9 +10,10 @@ import {
   type ReactNode,
   type WheelEvent,
 } from 'react';
-import { ChevronLeft, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { getAllQuestions } from '@/lib/progressStore';
 import { startFromButton } from '@/lib/startFromButton';
+import { useBackLayer } from '@/lib/useBackLayer';
 import scripture from '@/lib/scripture.json';
 import {
   GAP,
@@ -57,10 +58,15 @@ function highlight(text: string, term: string): ReactNode {
 export function CatechismScreen({
   onBack,
   onStart,
+  onOpenDetails,
+  openAt,
 }: {
   onBack: () => void;
   /** Given where Start folded to (lib/startFromButton.ts); nothing under reduced motion. */
   onStart: (id: number, from?: DOMRect) => void;
+  onOpenDetails: (id: number) => void;
+  /** Opens at this question, and ‹ goes straight back to the page it came from. */
+  openAt?: number;
 }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -75,6 +81,11 @@ export function CatechismScreen({
   const zoomedNow = useRef(false);
   const detailNow = useRef(detail);
   detailNow.current = detail;
+  // The question being left for the next or previous one, kept drawn until the move ends.
+  // `keep`: in the same row it stays open and slides away; in another row it closes as the new one opens.
+  const [leaving, setLeaving] = useState<{ id: number; h: number; keep: boolean } | null>(null);
+  const leavingNow = useRef(leaving);
+  leavingNow.current = leaving;
 
   const g = useMemo(() => size && layout(questions.length, size.w, size.h), [size]);
   // The grid is laid out at the size an open question is seen at, and scaled down from there. Text laid out
@@ -99,6 +110,13 @@ export function CatechismScreen({
     if (d && box) {
       box.style.height = `${mix(g.ch, d.h, p) * F}px`;
       box.style.setProperty('--p', String(p));
+    }
+    const l = leavingNow.current;
+    const lbox = l && (grid.children[l.id - 1] as HTMLElement | undefined);
+    if (l && lbox) {
+      const lp = l.keep ? 1 : 1 - p;
+      lbox.style.height = `${mix(g.ch, l.h, lp) * F}px`;
+      lbox.style.setProperty('--p', String(lp));
     }
     const z = s > 1.02;
     if (z !== zoomedNow.current) setZoomed((zoomedNow.current = z));
@@ -128,6 +146,7 @@ export function CatechismScreen({
       cancelAnimationFrame(frame.current);
       cam.current = FULL;
       setDetail(null);
+      setLeaving(null);
       setOpen(null);
       setSize({ w: el.clientWidth, h: el.clientHeight });
     };
@@ -139,6 +158,9 @@ export function CatechismScreen({
     };
   }, []);
   useLayoutEffect(paint, [g]); // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    if (g && openAt) openQ(openAt);
+  }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetBox = (id: number) => {
     const box = gridRef.current?.children[id - 1] as HTMLElement | undefined;
@@ -146,12 +168,24 @@ export function CatechismScreen({
     if (box && g) box.style.height = `${g.ch * F}px`;
   };
 
-  /** Grows box `id` until it fills the page, the rows around it pushed outwards. */
+  /** Closes at once the box a move left behind, if the move was cut short. */
+  const dropLeaving = () => {
+    const l = leavingNow.current;
+    if (!l) return;
+    resetBox(l.id);
+    leavingNow.current = null;
+    setLeaving(null);
+  };
+
+  /** Grows box `id` until it fills the page, the rows around it pushed outwards. From another open question, that one closes as this one opens. */
   const openQ = (id: number) => {
     if (!size || !g) return;
+    dropLeaving();
     const old = detailNow.current;
     if (old && old.id !== id) {
-      resetBox(old.id);
+      const l = { ...old, keep: Math.floor((old.id - 1) / g.cols) === Math.floor((id - 1) / g.cols) };
+      leavingNow.current = l;
+      setLeaving(l);
       cam.current = { ...cam.current, p: 0 };
     }
     const s = F; // the box fills the page's width, less the usual margin
@@ -160,12 +194,13 @@ export function CatechismScreen({
     detailNow.current = d;
     setDetail(d);
     setOpen(id);
-    animate({ s, x: size.w / 2 - PAD_X - (left + g.cw / 2) * s, y: OPEN_TOP - PAD_TOP - top * s, p: 1 }, 650);
+    animate({ s, x: size.w / 2 - PAD_X - (left + g.cw / 2) * s, y: OPEN_TOP - PAD_TOP - top * s, p: 1 }, 650, easeOut, dropLeaving);
   };
 
   // One step back: open question → zoomed grid → whole grid → Home.
   const back = () => {
     if (!size || !g) return;
+    dropLeaving();
     const d = detailNow.current;
     if (open !== null && d) {
       setOpen(null);
@@ -184,6 +219,8 @@ export function CatechismScreen({
     } else if (zoomedNow.current) animate(FULL, 500);
     else onBack();
   };
+  // The phone's back closes an open question, as Back does. Opened from another page, back closes the whole page.
+  useBackLayer(open !== null && !openAt, back);
 
   // --- fingers -------------------------------------------------------------
 
@@ -232,8 +269,14 @@ export function CatechismScreen({
     };
   };
 
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+
   const onPointerDown = (e: PointerEvent) => {
-    if (open !== null) return; // an open question only scrolls
+    if (open !== null) {
+      // An open question scrolls up and down; a sideways swipe moves to the next or previous one.
+      swipe.current = e.isPrimary ? local(e) : null;
+      return;
+    }
     cancelAnimationFrame(frame.current); // catch the grid mid-glide
     if (e.isPrimary) {
       fingers.current.clear(); // the first finger down means no others are
@@ -262,6 +305,15 @@ export function CatechismScreen({
   };
 
   const onPointerUp = (e: PointerEvent) => {
+    const sw = swipe.current;
+    swipe.current = null;
+    if (open !== null && sw && e.type === 'pointerup') {
+      const { x, y } = local(e);
+      const dx = x - sw.x;
+      const to = open + (dx < 0 ? 1 : -1);
+      if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(y - sw.y) && to >= 1 && to <= questions.length) openQ(to);
+      return;
+    }
     if (!fingers.current.delete(e.pointerId)) return;
     if (fingers.current.size > 0) return begin();
     const gs = gesture.current;
@@ -340,6 +392,7 @@ export function CatechismScreen({
           >
             {questions.map((q) => {
               const refs = refsFor(q.id);
+              const shown = detail?.id === q.id || leaving?.id === q.id;
               return (
                 <div key={q.id} data-id={q.id} className="sq" style={{ height: g.ch * F }}>
                   <span className="n">
@@ -349,12 +402,36 @@ export function CatechismScreen({
                   <span className="t">
                     <span className="ghost">{q.id}.</span> {q.question}
                   </span>
-                  {detail?.id === q.id && (
+                  {shown && (
+                    <div className="nav">
+                      {q.id > 1 ? (
+                        <button onClick={() => openQ(q.id - 1)}>
+                          <ChevronLeft size={16} aria-hidden />
+                          Previous
+                        </button>
+                      ) : (
+                        <span />
+                      )}
+                      {q.id < questions.length && (
+                        <button onClick={() => openQ(q.id + 1)}>
+                          <ChevronRight size={16} aria-hidden />
+                          Next
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {shown && (
                     <div className="d text-ink">
                       <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3]">
                         <span className="text-accent">{q.id}.</span> {q.question}
                       </div>
                       <div className="leading-[1.55]">{q.answer}</div>
+                      <button
+                        onClick={() => onOpenDetails(q.id)}
+                        className="mt-[0.9em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px]"
+                      >
+                        See my answer history
+                      </button>
                       {refs.length > 0 && (
                         <div className="mt-[1.5em]">
                           {refs.map(([ref, verse]) => (
@@ -383,7 +460,7 @@ export function CatechismScreen({
 
       {/* The title sits over the grid, with a fade behind it. */}
       <div className="absolute inset-x-0 top-0 z-[15] flex items-center gap-2.5 bg-gradient-to-b from-page from-55% to-page/0 px-4 pb-[22px] pt-[18px]">
-        <button onClick={back} aria-label="Back" className="press-icon flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+        <button onClick={openAt ? onBack : back} aria-label="Back" className="press-icon flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
           <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
         <h1 className="flex-1 text-xl font-semibold text-ink">Catechism Reference</h1>

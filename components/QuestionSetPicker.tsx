@@ -1,15 +1,20 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
+import { loadProgress, type ProgressState } from '@/lib/progressStore';
+import { QuestionPopup } from './QuestionPopup';
 import { StartBar } from './StartBar';
+import { HOLD_MS } from './WindowScreens';
 
 const range = (s: QuestionSet) => (s.from === s.to ? `Q${s.from}` : `Q${s.from}–${s.to}`);
 const tree = (s: QuestionSet): QuestionSet[] => [s, ...childSets(s).flatMap(tree)];
 /** True when a sits inside b (a smaller area within a larger one). */
 const inside = (a: QuestionSet, b: QuestionSet) =>
   a.id !== b.id && a.level > b.level && a.from >= b.from && a.to <= b.to;
+
+const LINES = tree(questionSetById(ALL_SET_ID));
 
 const LINE = [
   'text-[17px] italic mb-1.5',
@@ -20,19 +25,47 @@ const LINE = [
 
 /**
  * Categories: the booklet's contents page (design/categories/categories-final.html).
- * Tap lines to choose areas, several at once; Start rises while anything is chosen.
+ * Tap a line to choose that area. Hold one to start choosing several: then each tap adds or
+ * removes an area, until none is chosen. Ctrl-click adds or removes one too.
+ * Shift-click adds every line from the last one clicked. Start rises
+ * while anything is chosen, with the chosen questions in a card above it.
  */
 export function QuestionSetPicker({
   onBack,
   onStart,
+  onOpenQuestion,
 }: {
   onBack: () => void;
   onStart: (ids: number[], title: string, from?: DOMRect) => void;
+  /** The Catechism page, opened at this question. */
+  onOpenQuestion: (id: number) => void;
 }) {
   const [chosenIds, setChosenIds] = useState<string[]>([]);
+  const [progress, setProgress] = useState<ProgressState | null>(null);
+  useEffect(() => setProgress(loadProgress()), []);
+  // After a hold, taps add or remove areas instead of choosing just one, until nothing is chosen.
+  const [picking, setPicking] = useState(false);
+  useEffect(() => {
+    if (!chosenIds.length) setPicking(false);
+  }, [chosenIds]);
+  const hold = useRef<{ timer?: ReturnType<typeof setTimeout>; held: boolean }>({ held: false });
   const chosen = chosenIds.map(questionSetById).sort((a, b) => a.from - b.from);
 
-  // Choosing an area drops any chosen area it contains or sits inside.
+  // A tap chooses just this area, or unchooses it if it was the only one.
+  const tap = (s: QuestionSet) => setChosenIds((ids) => (ids.length === 1 && ids[0] === s.id ? [] : [s.id]));
+  // The last line clicked without Shift: Shift-click adds every line from it to the one clicked.
+  const anchor = useRef<number | null>(null);
+  // Of the lines in between, the smallest areas: a larger one would take in more than was between them.
+  const shiftPick = (i: number) => {
+    const a = anchor.current ?? i;
+    const span = LINES.slice(Math.min(a, i), Math.max(a, i) + 1);
+    const add = span.filter((s) => !span.some((o) => inside(o, s)));
+    setChosenIds((ids) => [
+      ...ids.filter((id) => { const o = questionSetById(id); return !add.some((s) => s.id === id || inside(o, s) || inside(s, o)); }),
+      ...add.map((s) => s.id),
+    ]);
+  };
+  // A hold adds the area, dropping any chosen area it contains or sits inside, or removes it.
   const pick = (s: QuestionSet) =>
     setChosenIds((ids) =>
       ids.includes(s.id)
@@ -45,7 +78,7 @@ export function QuestionSetPicker({
   const title = chosen.map((s) => s.label).join(', ');
 
   return (
-    <div className="flex flex-col pb-32">
+    <div className={`flex flex-col ${chosen.length ? 'pb-[calc(38dvh+130px)]' : 'pb-32'}`}>
       <div className="-ml-2 flex h-11 items-center gap-1">
         <button
           onClick={onBack}
@@ -59,15 +92,40 @@ export function QuestionSetPicker({
 
       <p className="mb-[18px] mt-1.5 text-center text-[15px] text-muted">Choose a category to practise, then tap start</p>
 
-      {tree(questionSetById(ALL_SET_ID)).map((s) => {
+      {LINES.map((s, i) => {
         const sel = chosenIds.includes(s.id);
         const within = chosen.some((c) => inside(s, c));
         return (
           <button
             key={s.id}
-            onClick={() => pick(s)}
+            onPointerDown={() => {
+              clearTimeout(hold.current.timer);
+              hold.current = {
+                held: false,
+                timer: setTimeout(() => {
+                  hold.current.held = true;
+                  anchor.current = i;
+                  setPicking(true);
+                  navigator.vibrate?.(10);
+                  pick(s);
+                }, HOLD_MS),
+              };
+            }}
+            // Scrolling the page cancels the press.
+            onPointerCancel={() => clearTimeout(hold.current.timer)}
+            onPointerLeave={() => clearTimeout(hold.current.timer)}
+            onContextMenu={(e) => e.preventDefault()}
+            onClick={(e) => {
+              clearTimeout(hold.current.timer);
+              if (hold.current.held) hold.current.held = false;
+              else if (e.shiftKey) return shiftPick(i);
+              else if (e.ctrlKey || e.metaKey || picking) pick(s);
+              else tap(s);
+              anchor.current = i;
+            }}
             aria-pressed={sel}
-            className={`press-tint relative flex w-full cursor-pointer items-baseline gap-1.5 rounded-lg border-0 px-1.5 py-[5px] text-left text-ink ${LINE[s.level]} ${
+            style={picking && sel ? { animationDelay: `${-(i % 7) * 0.05}s` } : undefined}
+            className={`press-tint relative flex w-full cursor-pointer select-none items-baseline gap-1.5 rounded-lg [-webkit-touch-callout:none] ${picking && sel ? 'motion-safe:animate-wiggle-x' : ''} border-0 px-1.5 py-[5px] text-left text-ink ${LINE[s.level]} ${
               sel ? 'bg-accent/15' : within ? 'bg-accent-soft' : 'bg-transparent'
             }`}
           >
@@ -79,6 +137,7 @@ export function QuestionSetPicker({
         );
       })}
 
+      {progress && chosen.length > 0 && <QuestionPopup ids={ids} progress={progress} onOpen={onOpenQuestion} onClear={() => setChosenIds([])} />}
       <StartBar
         show={chosen.length > 0}
         label={chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}

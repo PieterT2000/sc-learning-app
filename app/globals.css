@@ -168,3 +168,13 @@ html[data-nav='back']::view-transition-new(root) {
 /* The full question, at its real size once the box is open. It scrolls, with no scroll bar. */
 .cat-grid .d { position: absolute; inset: 0; padding: 18px 20px; font-size: 18px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; opacity: var(--p); }
 .cat-grid .d::-webkit-scrollbar { display: none; }
+.cat-grid .d { padding-bottom: 80px; } /* room for Previous and Next */
+/* Previous and Next sit in the open box's bottom corners and stay put while the question scrolls. */
+.cat-grid .nav {
+  position: absolute; inset: auto 0 0; z-index: 1; display: flex; justify-content: space-between; padding: 40px 30px 16px;
+  background: linear-gradient(#e7e4dc00, #e7e4dc 50%); opacity: var(--p); /* the question fades out under it */
+}
+.cat-grid .nav button {
+  display: flex; flex-direction: column; align-items: center; padding: 4px; border: 0; background: none; cursor: pointer;
+  font-size: 11px; line-height: 1.1; color: #9a968c;
+}

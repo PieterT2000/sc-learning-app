@@ -7,8 +7,10 @@ import { QuestionSetPicker } from '@/components/QuestionSetPicker';
 import { CatechismScreen } from '@/components/CatechismScreen';
 import { WindowScreens } from '@/components/WindowScreens';
 import { SessionSummary } from '@/components/SessionSummary';
+import { QuestionDetails } from '@/components/QuestionDetails';
 import { primeVoices } from '@/lib/tts';
 import { goTo } from '@/lib/pageTransition';
+import { useBackLayer } from '@/lib/useBackLayer';
 import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { idsForQuestionSet, questionSetById } from '@/lib/questionSets';
@@ -31,6 +33,15 @@ export default function Home() {
   useEffect(() => {
     if (glint) setGlint(null);
   }, [glint]);
+  // A question's answer history, drawn over the Catechism page.
+  const [detailsId, setDetailsId] = useState<number | null>(null);
+  // The Catechism page opened at a question from the window's page, drawn over it so Back returns there.
+  const [catechismAt, setCatechismAt] = useState<number | null>(null);
+
+  // The phone's back gesture closes the top one of these, instead of leaving the app.
+  useBackLayer(view !== 'home', () => backHome());
+  useBackLayer(catechismAt !== null, () => closeCatechismAt());
+  useBackLayer(detailsId !== null, () => closeDetails());
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
   // Start buttons prime audio themselves in their tap, as they call this after their
@@ -53,6 +64,11 @@ export default function Home() {
     startIds(questionSetById(setId).label, idsForQuestionSet(setId), from);
 
   const backHome = () => goTo(() => setView('home'), 'back');
+  // A single question's Catechism page, and its answer history, slide in over the page below.
+  const openCatechismAt = (id: number) => goTo(() => setCatechismAt(id), 'forward');
+  const closeCatechismAt = () => goTo(() => setCatechismAt(null), 'back');
+  const openDetails = (id: number) => goTo(() => setDetailsId(id), 'forward');
+  const closeDetails = () => goTo(() => setDetailsId(null), 'back');
 
   // Every session ends on the review page, even with nothing answered.
   const endSession = (answers: SessionAnswer[]) => {
@@ -76,6 +92,7 @@ export default function Home() {
           onOpenCategories={() => goTo(() => setView('picker'), 'forward')}
           onOpenCatechism={() => goTo(() => setView('catechism'), 'forward')}
           onOpenSettings={() => goTo(() => setView('settings'), 'forward')}
+          onOpenQuestion={openCatechismAt}
         />
       )}
 
@@ -85,11 +102,16 @@ export default function Home() {
         <QuestionSetPicker
           onBack={backHome}
           onStart={(ids, title, from) => startIds(title, ids, from)}
+          onOpenQuestion={openCatechismAt}
         />
       )}
 
       {view === 'catechism' && (
-        <CatechismScreen onBack={backHome} onStart={(id, from) => startIds(`Question ${id}`, [id], from)} />
+        <CatechismScreen
+          onBack={backHome}
+          onStart={(id, from) => startIds(`Question ${id}`, [id], from)}
+          onOpenDetails={openDetails}
+        />
       )}
 
       {view === 'session' && (
@@ -109,6 +131,21 @@ export default function Home() {
           }}
         />
       )}
+      {catechismAt !== null && (
+        <div className="relative z-40">
+          <CatechismScreen
+            openAt={catechismAt}
+            onBack={closeCatechismAt}
+            onStart={(id, from) => {
+              setCatechismAt(null);
+              startIds(`Question ${id}`, [id], from);
+            }}
+            onOpenDetails={openDetails}
+          />
+        </div>
+      )}
+
+      {detailsId !== null && <QuestionDetails id={detailsId} onBack={closeDetails} />}
     </main>
   );
 }

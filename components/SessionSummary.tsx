@@ -16,7 +16,7 @@ const isUp = (a: SessionAnswer) => a.after !== 'none' && MARK_RANK[a.after] > MA
 
 const MEDAL_NAMES: Record<Mark, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: 'No grade', new: 'Not tried' };
 
-function Medal({ level, size, up }: { level: Mark; size: number; up?: boolean }) {
+export function Medal({ level, size, up }: { level: Mark; size: number; up?: boolean }) {
   return (
     <span role="img" aria-label={MEDAL_NAMES[level] + (up ? ', improved' : '')} className="relative inline-flex flex-none">
       <span
