@@ -12,6 +12,7 @@ import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
 import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
 import { replaceWord, suggestionsFor } from './mishearings';
+import { pauseAroundQuotes, commasAroundQuotes } from './speechPauses';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -95,9 +96,9 @@ console.log('feedback');
 {
   const q92 = (order: string, covenant: string) => `A Sacrament is a holy ordinance ${order} by Christ; wherein, by sensible signs, Christ and the benefits of the ${covenant} are represented, sealed, and applied to believers`;
   const swapped = grade(92, q92('instituted', 'covenant of life')).feedback;
-  check('a swapped key word is told in its phrase, with the idea', swapped.includes('The concept of Christ and the benefits of the new covenant was missing.') && swapped.includes('“benefits of the covenant of life” instead of “benefits of the new covenant”'), swapped);
+  check('a swapped key word is told in its phrase, with the idea', swapped.includes('Only one key idea was missing: the concept of Christ and the benefits of the new covenant.') && swapped.includes('“Christ and the benefits of the covenant of life are represented” instead of “Christ and the benefits of the new covenant are represented”'), swapped);
   const q20 = grade(20, seed[19].answer.replace('covenant of grace', 'covenant of life')).feedback;
-  check('"covenant of life" instead of "covenant of grace"', q20 === 'You’ve got most of it. The concept of a covenant of grace was missing. You said “covenant of life” instead of “covenant of grace”.', q20);
+  check('"covenant of life" instead of "covenant of grace"', q20 === 'You’ve got most of it. Only one key idea was missing: the concept of a covenant of grace. You said “did enter into a covenant of life” instead of “did enter into a covenant of grace”.', q20);
   const two = grade(4, 'God is a Spirit, infinite, and unchangeable, in his being, wisdom and power').feedback;
   check('several ideas are named together', two === 'You’ve got most of it. The concepts of God being eternal and of his holiness, justice, goodness and truth were missing.', two);
   check('under half met gets no "most of it"', !grade(4, 'God is a Spirit, infinite and eternal').feedback.includes('most of it'));
@@ -106,10 +107,10 @@ console.log('feedback');
   check('two of three ideas missing gives the answer', grade(1, 'glorify God').answerAsFeedback);
   check('one of three missing does not', !grade(1, 'glorify God and enjoy him').answerAsFeedback);
   const silver = grade(7, 'The decrees of God are his eternal purpose according to the counsel of the will whereby for his own glory he hath foreordained whatsoever comes to pass');
-  check('a small word is corrected in context', silver.level === 'silver' && silver.wordChanges === 'You said “counsel of the will” instead of “counsel of his will”.', silver.wordChanges);
+  check('a small word is corrected in context', silver.level === 'silver' && silver.wordChanges === 'You said “according to the counsel of the will” instead of “according to the counsel of his will”.', silver.wordChanges);
   const left = grade(2, seed[1].answer.replace('which is contained', 'which contained')).wordChanges;
-  check('a left-out word is told with both neighbours', left === 'You left out “is” in “which is contained”.', left);
-  const messy = grade(6, 'There is three persons in Godhead Father Son and Holy Ghost and three are one God same in substance equal in power and glory').wordChanges;
+  check('a left-out word is told with both neighbours', left === 'You left out “is” in “which is contained in the Scriptures of the Old and New Testaments”.', left);
+  const messy = grade(4, seed[3].answer.replace('Spirit', 'ghost').replace('eternal', 'everlasting').replace('being', 'nature').replace('power', 'strength').replace('justice', 'fairness')).wordChanges;
   check('many corrections are cut to three', (messy.match(/“[^”]*”\./g) ?? []).length === 3 && messy.endsWith('Plus a few other small words.'), messy);
   const q9 = seed[8].answer;
   const comma = grade(9, q9.replace(', by the word', ' of the word')).wordChanges;
@@ -117,9 +118,36 @@ console.log('feedback');
   const dropped = grade(9, q9.replace(', and all very good', '')).wordChanges;
   check('a whole clause left out is quoted on its own', dropped === 'You left out “and all very good”.', dropped);
   const tail = grade(9, q9.replace('very good', 'very good indeed')).wordChanges;
-  check('a word added at the very end says what it followed', tail === 'You added “indeed” after “good”.', tail);
+  check('a word added at the very end says what it followed', tail === 'You added “indeed” in “and all very good indeed”.', tail);
+  // Transcripts from testing on a phone.
+  const q87 = 'Repentance unto knife is a saving grace, whereby a sinner, out of a true sense of his sin, and apprehension of the mercy of God in Christ, Death with grief and hatred off his sin, turned from it unto God, with full purpose of, and endeavor after, new obedience.';
+  is('Q87 "knife", "Death", "off" and "turned" are mishearings', 87, q87, 'gold');
+  is('Q87 "Darth" for "doth"', 87, seed[86].answer.replace('doth', 'Darth'), 'gold');
+  is('Q88 "output" and "communicated"', 88, seed[87].answer.replace('outward', 'output').replace('communicateth', 'communicated'), 'gold');
+  is('Q85 "Roth" for "wrath"', 85, seed[84].answer.replace('wrath', 'Roth'), 'gold');
+  is('Q46 "require with" for "requireth"', 46, seed[45].answer.replace('requireth', 'require with'), 'gold');
+  is('Q47 "for biddeith for" for "forbiddeth the"', 47, seed[46].answer.replace('forbiddeth the', 'for biddeith for'), 'gold');
+  is('Q19 a real "death" is left alone', 19, seed[18].answer, 'gold');
+  is('Q37 "perfectly holy" is Bronze', 37, seed[36].answer.replace('perfect in holiness', 'perfectly holy'), 'bronze');
+  check('small words are not hinted to speech-to-text', !hardWordsFor(87).includes('of'), hardWordsFor(87));
+  const nearly = grade(47, seed[46].answer.replace('the true God as God, and our God', 'God as the only true God'));
+  check('a missing key word is quoted, not blamed on the order', nearly.level === 'bronze' && !nearly.feedback.includes('order') && nearly.feedback.startsWith('You '), [nearly.level, nearly.feedback]);
+  const swappedRound = grade(3, 'What duty God requires of man, and what man is to believe concerning God').feedback;
+  check('words said out of order are still told so', swappedRound.includes('order'), swappedRound);
+  const moved = grade(47, seed[46].answer.replace('the true God as God, and our God', 'God as the only true God')).wordChanges;
+  check('neighbouring short phrases are quoted whole, together', moved === 'You said “God as the only true God” instead of “the true God as God and our God”.', moved);
+  const long = grade(46, seed[45].answer.replace('to be the only', 'as the only')).wordChanges;
+  check('a phrase over twelve words keeps the short quote', long === 'You said “God as the only” instead of “God to be the only”.', long);
   check('no feedback uses the removed phrases', seed.every((q) => !/relearn|almost the entire|none of the key/i.test(grade(q.id, '').feedback)));
   check('every idea name fits "the concept of"', dictionary.questions.every((q) => q.ideas.every((i) => !/^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(i.idea))), dictionary.questions.flatMap((q) => q.ideas.map((i) => i.idea)).filter((n) => /^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(n)));
+}
+
+console.log('pauses around quotes');
+{
+  const line = 'You said “of the word” instead of “by the word”. Plus more.';
+  const timed = pauseAroundQuotes(line, '|');
+  check('a pause goes either side of what was said and what the answer says', timed === 'You said |“of the word”| instead of |“by the word”.| Plus more.', timed);
+  check('the browser voice gets commas around a quote', commasAroundQuotes(line) === 'You said, “of the word”, instead of, “by the word”. Plus more.', commasAroundQuotes(line));
 }
 
 console.log('grading dictionary');

@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react';
-import { Noto_Serif } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 
-const notoSerif = Noto_Serif({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+// Bundled rather than fetched from Google at build time, which has broken builds.
+const notoSerif = localFont({
+  src: './fonts/noto-serif-latin.woff2',
+  weight: '400 700',
   display: 'swap',
+  adjustFontFallback: 'Times New Roman',
   variable: '--font-noto-serif',
   fallback: ['Georgia', 'Times New Roman', 'serif'],
 });

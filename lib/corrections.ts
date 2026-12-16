@@ -2,7 +2,8 @@
  * Puts the differences between the answer and what was said into sentences that
  * make sense heard rather than seen. The neighbouring words come too: "You said
  * “covenant of life” instead of “covenant of grace”", not "life" for "grace".
- * A quote never reaches past the answer's punctuation, which separates ideas.
+ * A quote never reaches past the answer's punctuation, which separates ideas,
+ * except to tell neighbouring phrases together. A short phrase is quoted whole.
  */
 import { SKIPPED_IN_BRONZE } from './scoringConfig';
 
@@ -18,7 +19,12 @@ export interface Correction {
 
 /** Most matching words taken from either side of a difference. */
 const MAX_CONTEXT = 3;
-/** A phrase longer than this isn't quoted whole. */
+/**
+ * A phrase (punctuation to punctuation) of up to this many words is quoted whole
+ * when something in it differs.
+ */
+const MAX_WHOLE_PHRASE = 12;
+/** The longest quote built around a difference in a longer phrase. */
 const MAX_PHRASE = 8;
 /** More added or left-out words than this aren't quoted whole. */
 const MAX_QUOTED = 4;
@@ -80,21 +86,16 @@ export function findCorrections(diffs: Diff[]): Correction[] {
     return rest.slice(0, Math.min(first === -1 ? rest.length : first + 1, MAX_CONTEXT));
   };
 
-  return runs.map(([start, end]) => {
+  /** One correction: the differences from `start` to `end`, quoted with `before` and `after`. */
+  const tell = (start: number, end: number, before: Diff[], after: Diff[], limit: number) => {
     const inside = diffs.slice(start, end + 1);
     const removed = inside.filter((d) => d.op === -1);
     const added = inside.filter((d) => d.op === 1);
     const onlyRemoved = removed.length === inside.length;
     const onlyAdded = added.length === inside.length;
-
-    const before = wordsBefore(start);
-    // What follows is needed too when the words before don't pin the place down.
-    const needsAfter =
-      onlyRemoved || onlyAdded || before.length === 0 || ![...removed, ...added].some(carries);
-    const after = needsAfter ? wordsAfter(start, end) : [];
     // With a whole clause added or left out there is nothing beside it to quote.
     const alone = before.length === 0 && after.length === 0;
-    const follows = before.length ? join(before) : start > 0 ? join([diffs[start - 1]]) : '';
+    const follows = before.length ? join(before.slice(-MAX_CONTEXT)) : start > 0 ? join([diffs[start - 1]]) : '';
 
     const expected = [...before, ...inside.filter((d) => d.op !== 1), ...after];
     const said = [...before, ...inside.filter((d) => d.op !== -1), ...after];
@@ -116,7 +117,7 @@ export function findCorrections(diffs: Diff[]): Correction[] {
             : `You added “${join(added)}” in “${join(said)}”.`;
     } else {
       sentence =
-        expected.length > MAX_PHRASE || said.length > MAX_PHRASE || said.length === 0
+        expected.length > limit || said.length > limit || said.length === 0
           ? `The part beginning “${beginning(expected)}” came out differently.`
           : `You said “${join(said)}” instead of “${join(expected)}”.`;
     }
@@ -131,8 +132,74 @@ export function findCorrections(diffs: Diff[]): Correction[] {
         added.some(carries) &&
         removed.length <= MAX_QUOTED &&
         added.length <= MAX_QUOTED &&
-        expected.length <= MAX_PHRASE &&
-        said.length <= MAX_PHRASE,
+        expected.length <= limit &&
+        said.length <= limit,
     };
+  };
+
+  const phrases = shortPhrases(diffs).filter(([from, to]) =>
+    // A difference running over into a longer phrase is told the short way.
+    runs.every(([start, end]) => end < from || start > to || (start >= from && end <= to))
+  );
+  const whole = phrases.map(([from, to]) => {
+    const changed = diffs.map((d, i) => (i >= from && i <= to && d.op !== 0 ? i : -1)).filter((i) => i >= 0);
+    const [start, end] = [changed[0], changed[changed.length - 1]];
+    const told = tell(start, end, diffs.slice(from, start), diffs.slice(end + 1, to + 1), MAX_WHOLE_PHRASE);
+    // Each swap is judged on its own, so telling several together doesn't hide them.
+    const swapped = runs
+      .filter(([first, last]) => first >= from && last <= to)
+      .some(([first, last]) => tell(first, last, [], [], MAX_WHOLE_PHRASE).swapped);
+    return { at: start, ...told, swapped };
   });
+  const short = runs
+    .filter(([start]) => !phrases.some(([from, to]) => start >= from && start <= to))
+    .map(([start, end]) => {
+      const before = wordsBefore(start);
+      const changed = diffs.slice(start, end + 1);
+      // What follows is needed too when the words before don't pin the place down.
+      const needsAfter =
+        changed.every((d) => d.op === -1) ||
+        changed.every((d) => d.op === 1) ||
+        before.length === 0 ||
+        !changed.some((d) => d.op !== 0 && carries(d));
+      return { at: start, ...tell(start, end, before, needsAfter ? wordsAfter(start, end) : [], MAX_PHRASE) };
+    });
+
+  return [...whole, ...short].sort((a, b) => a.at - b.at).map(({ at, ...correction }) => correction);
+}
+
+/**
+ * The index ranges of phrases that have a difference and are short enough to
+ * quote whole. Neighbouring ones are taken together while they still fit.
+ */
+function shortPhrases(diffs: Diff[]): Array<[number, number]> {
+  const phrases: Array<[number, number]> = [];
+  let from = 0;
+  let waiting = false; // a clause ended on a left-out word, so what replaced it is still to come
+  diffs.forEach((d, i) => {
+    if (!endsClause(d) && !(waiting && d.op === 1)) return;
+    waiting = d.op !== 0 && diffs[i + 1]?.op === 1;
+    if (waiting) return;
+    phrases.push([from, i]);
+    from = i + 1;
+  });
+  if (from < diffs.length) {
+    // Words added after the answer's last full stop belong to its last phrase.
+    const extra = diffs.slice(from).every((d) => d.op === 1);
+    if (extra && phrases.length) phrases[phrases.length - 1][1] = diffs.length - 1;
+    else phrases.push([from, diffs.length - 1]);
+  }
+
+  const differs = ([a, b]: [number, number]) => diffs.slice(a, b + 1).some((d) => d.op !== 0);
+  const fits = ([a, b]: [number, number]) => {
+    const words = diffs.slice(a, b + 1);
+    return [1, -1].every((skip) => words.filter((d) => d.op !== skip).length <= MAX_WHOLE_PHRASE);
+  };
+  const found: Array<[number, number]> = [];
+  for (const phrase of phrases.filter(differs)) {
+    const last = found[found.length - 1];
+    if (last && last[1] + 1 === phrase[0] && fits([last[0], phrase[1]])) last[1] = phrase[1];
+    else if (fits(phrase)) found.push([...phrase]);
+  }
+  return found;
 }
