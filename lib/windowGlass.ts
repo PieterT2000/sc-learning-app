@@ -393,7 +393,7 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
         b[i * 4 + 1] = picked ? 255 : 0;
       };
       for (let id = 1; id <= TOTAL; id++) put(id - 1, questionMark(progress, id), !!selected?.has(id));
-      CATEGORIES.forEach((c, i) => put(110 + i, lowestMedal(progress, range(c.from, c.to)), selectedSet === c.id));
+      CATEGORIES.forEach((c, i) => put(110 + i, lowestMedal(progress, range(c.from, c.to)), selectedSet === c.id || selectedSet === 'all'));
       const centre = lowestMedal(progress, range(1, TOTAL));
       put(120, centre, selectedSet === 'all');
       gl.activeTexture(gl.TEXTURE0);

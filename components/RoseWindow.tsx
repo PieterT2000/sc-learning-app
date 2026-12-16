@@ -170,7 +170,7 @@ export function RoseWindow({
                 data-set={c.id}
                 d={sector(R.centre, R.petalsOut, (c.from - 1) * STEP, c.to * STEP)}
                 {...hit}
-                {...outline(selectedSet === c.id)}
+                {...outline(selectedSet === c.id || selectedSet === 'all')}
               />
             ))}
             {range(1, TOTAL).map((id) => (
