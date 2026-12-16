@@ -28,6 +28,9 @@ const QUESTIONS = getAllQuestions();
 const link = 'cursor-pointer border-0 bg-transparent p-0 text-lg text-muted';
 const range = (from: number, to: number) => `Q${from}–${to}`;
 
+// Said after the count on the picked medal in the medal panel: "3 gold", "100 unanswered".
+const MARK_WORDS: Record<Mark, string> = { gold: 'gold', silver: 'silver', bronze: 'bronze', none: 'ungraded', new: 'unanswered' };
+
 // ponytail: hold time to start picking several; tune if it feels slow or fast.
 export const HOLD_MS = 600;
 
@@ -100,6 +103,8 @@ export function WindowScreens({
   const fromRect = useRef<DOMRect | null>(null);
   const [switched, setSwitched] = useState(false);
   const [sharing, setSharing] = useState(false);
+  // The medal last tapped in the medal panel: only it says its word, so the panel stays narrow.
+  const [lastMark, setLastMark] = useState<Mark | null>(null);
   const closeShare = useCallback(() => setSharing(false), []);
 
   // localStorage is client-only; read after mount.
@@ -317,6 +322,7 @@ export function WindowScreens({
     qs.forEach((q) => (all && !set ? next.delete(q) : next.add(q)));
     setSet(null);
     setSel(next);
+    setLastMark(m);
   };
   const picked = set ? questionSetById(set) : null;
   const startLabel = picked
@@ -409,7 +415,7 @@ export function WindowScreens({
           <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted">
             {hist || 'Tap on the window to choose a question or category, or select below.'}
           </p>
-          <div role="group" aria-label="Pick by medal" className="mx-auto mt-2 flex w-fit gap-1 rounded-full border border-line bg-card p-1">
+          <div role="group" aria-label="Pick by medal" className="relative left-1/2 mt-2 flex w-max -translate-x-1/2 gap-0.5 rounded-full border border-line bg-card p-1">
             {MARK_ORDER.map((m) => {
               const qs = byMark(m);
               const on = !set && qs.length > 0 && qs.every((q) => sel.has(q));
@@ -420,12 +426,13 @@ export function WindowScreens({
                   disabled={!qs.length}
                   aria-pressed={on}
                   aria-label={`${MARK_LABELS[m]}: ${qs.length}`}
-                  className={`flex cursor-pointer items-center gap-1.5 rounded-full border-0 px-2.5 py-1.5 text-xs tabular-nums text-ink disabled:cursor-default disabled:opacity-35 ${
+                  className={`flex cursor-pointer items-center gap-1 rounded-full border-0 px-2 py-1.5 text-xs tabular-nums text-ink disabled:cursor-default disabled:opacity-35 ${
                     on ? 'bg-ink/10' : 'bg-transparent'
                   }`}
                 >
                   <span className={`h-4 w-4 rounded-full ${MARK_STYLE[m].fill}`} />
                   {qs.length}
+                  {on && m === lastMark && <span>{MARK_WORDS[m]}</span>}
                 </button>
               );
             })}
