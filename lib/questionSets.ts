@@ -3,14 +3,14 @@
  * on, picked on the Home screen. Each set is a contiguous inclusive id range
  * (the 107 WSC questions are ids 1..107).
  *
- * The sets nest in four levels, shown as boxes inside boxes in the picker:
+ * The sets nest in four levels, shown as the contents page on Categories:
  * the whole catechism, its two divisions, the larger categories, and the
  * sections from the contents page of the study booklet. A set's parent is the
  * set one level up whose range contains it.
  */
 export interface QuestionSet {
   id: string;
-  label: string; // shown in the picker and on Home
+  label: string; // shown on Categories and as the session title
   level: 0 | 1 | 2 | 3; // 0 whole catechism, 1 division, 2 category, 3 section
   from: number; // inclusive question id
   to: number; // inclusive question id

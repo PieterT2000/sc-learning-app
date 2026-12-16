@@ -55,7 +55,15 @@ export default function Home() {
 
       {view === 'settings' && <SettingsScreen onBack={() => setView('home')} />}
 
-      {view === 'picker' && <QuestionSetPicker onBack={() => setView('home')} onStart={startSet} />}
+      {view === 'picker' && (
+        <QuestionSetPicker
+          onBack={() => setView('home')}
+          onStart={(ids, title) => {
+            setSessionTitle(title);
+            startSession(getSessionQuestions(ids));
+          }}
+        />
+      )}
 
       {view === 'progress' && (
         <ProgressScreen
