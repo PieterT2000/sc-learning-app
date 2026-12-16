@@ -34,3 +34,34 @@
   background: transparent;
   box-shadow: inset 0 0 0 2px #a3a3a3;
 }
+
+/*
+ * Home window: shrinks on short screens so Jump in and Practise Category fit without scrolling.
+ * 416px is everything else on Home. dvh tracks mobile browser bars; vh is the fallback for older browsers.
+ */
+.home-window {
+  width: min(300px, calc(100vh - 416px));
+  width: min(300px, calc(100dvh - 416px));
+  aspect-ratio: 1;
+}
+
+/* Clouds drifting behind the window's glass (components/RoseWindow.tsx). */
+.window-cloud {
+  position: absolute;
+  left: -70%;
+  aspect-ratio: 2.4;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.85);
+  filter: blur(6px);
+  animation: window-drift linear infinite;
+}
+@keyframes window-drift {
+  to {
+    left: 110%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .window-cloud {
+    animation-play-state: paused;
+  }
+}

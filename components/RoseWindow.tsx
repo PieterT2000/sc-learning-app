@@ -52,7 +52,7 @@ export function RoseWindow({
   onOpen,
 }: {
   progress: ProgressState;
-  size: number;
+  size: number | string;
   /** Called after the window spins towards you. */
   onOpen?: () => void;
 }) {
@@ -74,9 +74,13 @@ export function RoseWindow({
       onClick={open}
       disabled={!onOpen}
       aria-label={`Your window: ${learned} of ${TOTAL} questions learned`}
-      className="relative z-10 cursor-pointer overflow-hidden rounded-full border-0 bg-gradient-to-b from-[#b4b9bf] to-[#e1e3e6] p-0 disabled:cursor-default"
+      className="relative z-10 cursor-pointer overflow-hidden rounded-full border-0 bg-gradient-to-b from-[#9fb6cc] to-[#e2e9f0] p-0 disabled:cursor-default"
       style={{ width: size, height: size }}
     >
+      {/* Weather behind the glass: clouds drift past, seen most through panes not yet coloured. */}
+      <span aria-hidden className="window-cloud" style={{ top: '18%', width: '45%', animationDuration: '48s', animationDelay: '-10s' }} />
+      <span aria-hidden className="window-cloud" style={{ top: '48%', width: '60%', animationDuration: '70s', animationDelay: '-45s' }} />
+      <span aria-hidden className="window-cloud" style={{ top: '72%', width: '38%', animationDuration: '56s', animationDelay: '-30s' }} />
       <svg viewBox="-100 -100 200 200" className="absolute inset-0 h-full w-full" aria-hidden>
         <g style={{ filter: 'brightness(.9) saturate(.85)' }}>
           {CATEGORIES.map((c) => {
