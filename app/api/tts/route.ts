@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { pauseAroundQuotes, stressMarked } from '@/lib/speechPauses';
+import { pauseAroundQuotes } from '@/lib/speechPauses';
 
 // Node runtime for parity with /api/transcribe and reliable fetch of a binary
 // response body. The logic doesn't depend on the runtime - swap to `edge`
@@ -16,9 +16,6 @@ const OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 const MAX_TEXT_LEN = 3000;
 // How long to stop before and after a quoted phrase, so it's clear where the quote is.
 const QUOTE_PAUSE = '<break time="250ms"/>';
-// The British voice has no <emphasis>, so a stressed word is slowed and raised.
-const STRESS_OPEN_TAG = '<prosody rate="-20%" pitch="+10%">';
-const STRESS_CLOSE_TAG = '</prosody>';
 
 function xmlEscape(s: string): string {
   return s
@@ -115,7 +112,7 @@ export async function POST(req: NextRequest) {
   const ssml =
     `<speak version="1.0" xml:lang="${lang}">` +
     `<voice xml:lang="${lang}" name="${voice}">` +
-    `<prosody rate="${ratePercent(rate)}">${stressMarked(pauseAroundQuotes(xmlEscape(text), QUOTE_PAUSE), STRESS_OPEN_TAG, STRESS_CLOSE_TAG)}</prosody>` +
+    `<prosody rate="${ratePercent(rate)}">${pauseAroundQuotes(xmlEscape(text), QUOTE_PAUSE)}</prosody>` +
     `</voice></speak>`;
 
   try {
