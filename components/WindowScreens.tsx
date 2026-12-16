@@ -5,8 +5,9 @@ import { ArrowRight, ChevronLeft, Pause, Play, Share } from 'lucide-react';
 import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, type ProgressState } from '@/lib/progressStore';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
 import { startFromButton } from '@/lib/startFromButton';
+import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
-import { RoseWindow } from './RoseWindow';
+import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
 import { StartBar } from './StartBar';
 import { QuestionPopup } from './QuestionPopup';
@@ -56,6 +57,9 @@ function rangeOf(d: Drag, q: number): Set<number> {
   for (let i = Math.min(d.from, q); i <= Math.max(d.from, q); i++) d.on ? next.add(i) : next.delete(i);
   return next;
 }
+
+// Whether Home has played its opening since the app opened.
+let introPlayed = false;
 
 export function WindowScreens({
   mode,
@@ -110,6 +114,31 @@ export function WindowScreens({
   // The medal last tapped in the medal panel: only it says its word, so the panel stays narrow.
   const [lastMark, setLastMark] = useState<Mark | null>(null);
   const closeShare = useCallback(() => setSharing(false), []);
+  // The first Home after the app opens: the title fades in, the window builds itself, then the rest fades in.
+  const [intro] = useState(() => home && !introPlayed && !glint);
+  useEffect(() => {
+    introPlayed = true;
+  }, []);
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!intro || !progress || !root) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const [title, , ...rest] = [...root.children];
+    const made = [
+      title.animate([{ opacity: 0 }, {}], { duration: 1000, easing: 'ease-out', fill: 'backwards' }),
+      ...rest.map((el, i) =>
+        el.animate([{ opacity: 0, transform: 'translateY(14px)' }, {}], {
+          duration: 600,
+          delay: BUILD_DELAY_MS + BUILD_MS + i * 150,
+          easing: 'cubic-bezier(.45,0,.2,1)',
+          fill: 'backwards',
+        })
+      ),
+    ];
+    return () => made.forEach((a) => a.cancel());
+    // Only on the first frame Home is drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress === null]);
 
   // localStorage is client-only; read after mount.
   useEffect(() => {
@@ -140,10 +169,11 @@ export function WindowScreens({
     panes.forEach((el, i) => {
       el.style.transformBox = 'fill-box'; // swell from the pane's own centre
       el.style.transformOrigin = 'center';
+      // The pane is a clear shape over the glass: it flashes white as it swells.
       run(el, [
-        { opacity: 0.15, transform: 'scale(1)' },
-        { opacity: 1, filter: 'brightness(1.9)', transform: 'scale(1.7)', offset: 0.4 },
-        { filter: 'brightness(1)', transform: 'scale(1)' },
+        { fillOpacity: 0, transform: 'scale(1)' },
+        { fillOpacity: 0.75, transform: 'scale(1.7)', offset: 0.4 },
+        { fillOpacity: 0, transform: 'scale(1)' },
       ], 700, 450 + i * step);
     });
     rest.forEach((el, i) => run(el, [{ opacity: 0, transform: 'translateY(14px)' }, {}], 380, 260 + i * 70));
@@ -172,6 +202,46 @@ export function WindowScreens({
       { duration: 550, easing: 'cubic-bezier(.45,0,.2,1)' }
     );
   }, [mode]);
+
+  // On Home, a finger dragged anywhere on the screen tilts the window. A drag is not a tap,
+  // so it doesn't press the window or a button. The page can't scroll or pull to refresh meanwhile.
+  useEffect(() => {
+    if (!home) return;
+    let dragged = false;
+    const move = (e: PointerEvent) => {
+      if (moveDrag(e.clientX, e.clientY)) dragged = true;
+    };
+    const up = () => {
+      endDrag();
+      window.removeEventListener('pointermove', move);
+      setTimeout(() => (dragged = false)); // after the click that follows, if any
+    };
+    const down = (e: PointerEvent) => {
+      dragged = false;
+      startDrag(e.clientX, e.clientY);
+      window.addEventListener('pointermove', move);
+    };
+    const click = (e: MouseEvent) => {
+      if (!dragged) return;
+      dragged = false;
+      e.stopPropagation();
+      e.preventDefault();
+    };
+    const html = document.documentElement;
+    html.style.touchAction = 'none';
+    window.addEventListener('pointerdown', down);
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    window.addEventListener('click', click, true);
+    return () => {
+      html.style.touchAction = '';
+      up();
+      window.removeEventListener('pointerdown', down);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+      window.removeEventListener('click', click, true);
+    };
+  }, [home]);
 
   // A tap picks just that question (or unpicks it). Holding, Ctrl, or dragging onto
   // another question, picks several: everything between where it started and
@@ -436,6 +506,7 @@ export function WindowScreens({
             selected={sel}
             selectedSet={set}
             rotation={rot}
+            intro={intro}
           />
         </div>
       </div>

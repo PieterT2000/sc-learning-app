@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The coins · how the artwork is used</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --accent: #3d5a80; --page: #f8f7f4; --ink: #2a2a2a; --muted: #888; --line: #d0cec8; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'Noto Serif', Georgia, serif; background: #ecebe7; color: var(--ink); padding: 28px 28px 80px; }
+  main { max-width: 1320px; margin: 0 auto; }
+  h1 { font-size: 26px; font-weight: 600; margin-bottom: 6px; }
+  .intro { color: #555; max-width: 860px; line-height: 1.5; font-size: 15px; margin-bottom: 18px; }
+  ol.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; list-style: none; padding: 0; margin-bottom: 30px; counter-reset: s; }
+  ol.steps li { background: #fff; border-radius: 12px; padding: 12px 14px; font-size: 13.5px; line-height: 1.45; color: #444; counter-increment: s; }
+  ol.steps li::before { content: counter(s); display: block; font-size: 20px; font-weight: 600; color: var(--accent); margin-bottom: 4px; }
+  ol.steps b { color: var(--ink); }
+  section { background: var(--page); border-radius: 22px; padding: 20px 22px 22px; margin-bottom: 24px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+  section h2 { font-size: 20px; font-weight: 600; margin-bottom: 2px; }
+  section .meta { font-size: 13.5px; color: #666; margin-bottom: 14px; }
+  section .meta a { color: var(--accent); }
+  .row { display: grid; grid-template-columns: 220px 220px 1fr 300px; gap: 18px; align-items: start; }
+  .panel { display: flex; flex-direction: column; gap: 8px; }
+  .panel > span { font-size: 12px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); }
+  .panel p { font-size: 13px; color: #555; line-height: 1.45; }
+  .box { width: 220px; height: 220px; border-radius: 12px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--line); }
+  .box img { width: 86%; height: 86%; object-fit: contain; }
+  .box canvas { width: 100%; height: 100%; }
+  .big { width: 100%; aspect-ratio: 1; max-width: 420px; display: block; border-radius: 50%; }
+  .small { width: 300px; height: 300px; display: block; filter: drop-shadow(0 8px 12px rgba(20,20,25,.25)); }
+  .todo { margin-top: 12px; font-size: 13.5px; color: #444; background: #fff; border-left: 3px solid var(--accent); padding: 8px 12px; border-radius: 0 8px 8px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>The coins · how the artwork is used</h1>
+  <p class="intro">Once every question has a medal, the clear glass in the middle of the window becomes a coin of the lowest medal: bronze, silver or gold. Each coin carries a Reformation symbol, taken from free-to-use drawings and struck into the metal in low relief. Each row below follows one coin from the drawing it starts as to how it looks on Home. All are drawn in style C, the approved look, with the approved medal colours; the close-ups are drawn at the phone's full resolution.</p>
+
+  <ol class="steps">
+    <li><b>Find a free drawing.</b> Public domain or CC0, as a vector file so it stays sharp at any size.</li>
+    <li><b>Redraw for a coin.</b> Simplify, thicken lines too thin to strike, and make it read as one shape when small.</li>
+    <li><b>Cut it out.</b> The dark parts become raised metal, at 1024 × 1024 so the close-up stays crisp.</li>
+    <li><b>Strike it.</b> The window lights the raised parts, shades the far side and catches the gleam on gold.</li>
+    <li><b>Approve one at a time.</b> Each coin is checked close up and at its real size on Home before the next.</li>
+  </ol>
+
+  <div id="rows"></div>
+</main>
+
+<script src="art/art.js"></script>
+<script src="render.js"></script>
+<script>const PALE = STYLES.find((S) => S.key === 'pale');</script>
+<script>
+const COINS = [
+  { g: 4, key: 'g', name: 'Gold · the burning bush', src: 'art/bush2.svg',
+    meta: 'Public domain. <a href="https://commons.wikimedia.org/wiki/File:Burning_bush_icon.svg">Burning bush icon.svg</a> on Wikimedia Commons, after the Presbyterian Church emblem.',
+    todo: 'Good as it is. The thinnest flames soften at Home size; thicken a few of them in the redraw.' },
+  { g: 3, key: 's', name: 'Silver · the dove', src: 'art/dove.png',
+    meta: 'Traced from Bernini\'s Holy Spirit window in St Peter\'s, Rome (1660s). Photo: <a href="https://commons.wikimedia.org/wiki/File:Holy_Spirit_stained-glass_window_(Cathedra_Petri).jpg">Holy Spirit stained-glass window (Cathedra Petri).jpg</a>, CC0, on Wikimedia Commons.',
+    todo: 'The painted feather lines are cut in. The tracing is a little rough at the edges; redraw it as clean shapes before it is final.' },
+  { g: 2, key: 'b', name: 'Bronze · the open Bible', src: 'art/bible.svg',
+    meta: 'CC0. <a href="https://commons.wikimedia.org/wiki/File:Open_bible_01_01.svg">Open bible 01 01.svg</a> on Wikimedia Commons, with lines of text added on the pages.',
+    todo: 'Lines of text follow the curve of each page, with a short line where a paragraph ends.' },
+];
+const DPR = Math.min(2, window.devicePixelRatio || 1);
+const sky = skyUniforms('day', 'cloud');
+const renderers = [];
+
+artReady.then(() => {
+  const rows = document.getElementById('rows');
+  for (const c of COINS) {
+    const sec = document.createElement('section');
+    sec.innerHTML = `<h2>${c.name}</h2><p class="meta">${c.meta}</p>
+      <div class="row">
+        <div class="panel"><span>1 · The drawing</span><div class="box"><img src="${c.src}" alt=""></div></div>
+        <div class="panel"><span>2 · Cut out</span><div class="box cut"></div><p>Dark parts become raised metal.</p></div>
+        <div class="panel"><span>3 · Struck, close up</span><canvas class="big"></canvas></div>
+        <div class="panel"><span>4 · On Home, real size</span><canvas class="small"></canvas></div>
+      </div>
+      <p class="todo">${c.todo}</p>`;
+    rows.appendChild(sec);
+
+    // the cut-out, shown as dark metal on white
+    const cut = emblemCanvas(c.g), view = document.createElement('canvas'); view.width = view.height = 440;
+    const vx = view.getContext('2d'); vx.fillStyle = '#fff'; vx.fillRect(0, 0, 440, 440); vx.drawImage(cut, 0, 0, 440, 440);
+    sec.querySelector('.cut').appendChild(view);
+
+    const state = { prog: Array(107).fill(c.key), sky };
+    const big = sec.querySelector('.big'), small = sec.querySelector('.small');
+    requestAnimationFrame(() => {
+      const bs = big.getBoundingClientRect().width;
+      big.width = big.height = Math.round(bs * DPR);
+      small.width = small.height = Math.round(300 * DPR);
+      const rb = makeRenderer(big, PALE, { zoom: 1 / (.175 * 1.12) }); rb.setState(state); renderers.push(rb);
+      const rs = makeRenderer(small, PALE); rs.setState(state); renderers.push(rs);
+    });
+  }
+  const frame = (now) => { for (const r of renderers) r.draw(now / 1000, RAIN.cv); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>
