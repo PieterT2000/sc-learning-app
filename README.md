@@ -54,6 +54,7 @@ CI runs these on every pull request; run them before opening one:
 npx tsc --noEmit
 npm run test:scoring
 npm run test:progress
+npm run test:camera
 npm run build
 ```
 
@@ -80,11 +81,11 @@ Gold ignores only punctuation, spelling (honour/honor), spacing (for ever/foreve
 
 Feedback is in fixed sentences. Silver quotes the words that differed, with their neighbours ("counsel of the will" instead of "counsel of his will"). With no grade it names the key ideas that were missing, and once 80% of them are missing (`ANSWER_AS_FEEDBACK_SHARE`) it gives the answer instead, at every feedback level. A Groq language model (`app/api/feedback`) can phrase the no-grade feedback instead; it is switched off (`AI_FEEDBACK_ENABLED` in `lib/scoringConfig.ts`).
 
-**The grading dictionary** (`lib/gradingDictionary.json`) holds the key ideas (each named so it reads after "the concept of"), required words and accepted substitutes for all 107 questions, plus shared lists of spellings, old word forms and hard-to-hear words. Edit it directly, then run `npm run test:scoring`, which checks that the catechism wording is in each answer, every substitute is accepted and no idea can be skipped. Each question has a `reviewed` flag while the dictionary is checked.
+**The grading dictionary** (`lib/gradingDictionary.json`) holds the key ideas (each named so it reads after "the concept of"), required words and accepted substitutes for all 107 questions, plus shared lists of spellings, old word forms and hard-to-hear words. The hard-to-hear list (`misheard`) also gives the suggestions on the edit screen. Edit it directly, then run `npm run test:scoring`, which checks that the catechism wording is in each answer, every substitute is accepted and no idea can be skipped. Each question has a `reviewed` flag while the dictionary is checked.
 
 ### Progress
 
-Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached.
+Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays.
 
 ## Project layout
 
@@ -94,11 +95,13 @@ app/api/      transcribe (Groq Whisper), feedback (Groq language model, switched
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets
 lib/seed.json all 107 questions and answers
-scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.jpg
+lib/scripture.json  scripture references with KJV verses, for the Catechism page
+scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.jpg;
+              build-scripture.py rebuilds lib/scripture.json
 design/       UI redesign mockups
 docs/         scope, roadmap, ideas, deployment, PR conventions
 ```
 
 ## Licence and content
 
-The Westminster Shorter Catechism (1647) is public domain. The 107 questions and answers in [`lib/seed.json`](lib/seed.json) were parsed from [thewestminsterstandard.org](https://thewestminsterstandard.org/westminster-shorter-catechism/) by script rather than typed by hand, to reduce the risk of a wrong word in the answer key.
+The Westminster Shorter Catechism (1647) is public domain. The 107 questions and answers in [`lib/seed.json`](lib/seed.json) were parsed from [thewestminsterstandard.org](https://thewestminsterstandard.org/westminster-shorter-catechism/) by script rather than typed by hand, to reduce the risk of a wrong word in the answer key. The scripture references in [`lib/scripture.json`](lib/scripture.json) come from the same site, with verses from the King James Version (public domain).
