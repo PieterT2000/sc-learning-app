@@ -37,11 +37,11 @@
 
 /*
  * Home window: shrinks on short screens so Jump in and Practise Category fit without scrolling.
- * 392px is everything else on Home. dvh tracks mobile browser bars; vh is the fallback for older browsers.
+ * 416px is everything else on Home. dvh tracks mobile browser bars; vh is the fallback for older browsers.
  */
 .home-window {
-  width: min(300px, calc(100vh - 392px));
-  width: min(300px, calc(100dvh - 392px));
+  width: min(300px, calc(100vh - 416px));
+  width: min(300px, calc(100dvh - 416px));
   aspect-ratio: 1;
 }
 

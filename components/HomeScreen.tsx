@@ -29,7 +29,8 @@ export function HomeScreen({
 
   return (
     <div className="flex flex-col items-center">
-      <h1 className="mb-[18px] text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
+      <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
+      <p className="mb-[18px] text-sm text-muted">Learn the Westminster Shorter Catechism</p>
 
       <div className="home-window">
         {progress && <RoseWindow progress={progress} size="100%" onOpen={onOpenWindow} />}
