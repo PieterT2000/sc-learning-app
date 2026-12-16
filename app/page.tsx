@@ -9,6 +9,7 @@ import { WindowScreens } from '@/components/WindowScreens';
 import { SessionSummary } from '@/components/SessionSummary';
 import { QuestionDetails } from '@/components/QuestionDetails';
 import { primeVoices } from '@/lib/tts';
+import { useBackLayer } from '@/lib/useBackLayer';
 import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { idsForQuestionSet, questionSetById } from '@/lib/questionSets';
@@ -25,6 +26,11 @@ export default function Home() {
   const [detailsId, setDetailsId] = useState<number | null>(null);
   // The Catechism page opened at a question from the window's page, drawn over it so Back returns there.
   const [catechismAt, setCatechismAt] = useState<number | null>(null);
+
+  // The phone's back gesture closes the top one of these, instead of leaving the app.
+  useBackLayer(view !== 'home', () => setView('home'));
+  useBackLayer(catechismAt !== null, () => setCatechismAt(null));
+  useBackLayer(detailsId !== null, () => setDetailsId(null));
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
   const startSession = (questions: CatechismQuestion[]) => {

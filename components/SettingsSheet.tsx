@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadSettings, saveSettings, type Settings } from '@/lib/progressStore';
 import { FEEDBACK_LEVELS } from '@/lib/feedbackLevels';
+import { useBackLayer } from '@/lib/useBackLayer';
 import { LISTEN_WAITS } from '@/lib/handsFreeConfig';
 import { X } from 'lucide-react';
 
@@ -83,6 +84,7 @@ export function Sheet({
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  useBackLayer(open, onClose);
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;

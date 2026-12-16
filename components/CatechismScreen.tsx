@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { getAllQuestions } from '@/lib/progressStore';
+import { useBackLayer } from '@/lib/useBackLayer';
 import scripture from '@/lib/scripture.json';
 import {
   GAP,
@@ -216,6 +217,8 @@ export function CatechismScreen({
     } else if (zoomedNow.current) animate(FULL, 500);
     else onBack();
   };
+  // The phone's back closes an open question, as Back does. Opened from another page, back closes the whole page.
+  useBackLayer(open !== null && !openAt, back);
 
   // --- fingers -------------------------------------------------------------
 

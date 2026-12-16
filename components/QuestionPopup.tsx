@@ -1,6 +1,7 @@
 'use client';
 
 import { getAllQuestions, questionMark, type ProgressState } from '@/lib/progressStore';
+import { useBackLayer } from '@/lib/useBackLayer';
 import { Medal } from './SessionSummary';
 
 const QUESTIONS = getAllQuestions();
@@ -22,6 +23,7 @@ export function QuestionPopup({
   onOpen: (id: number) => void;
   onClear: () => void;
 }) {
+  useBackLayer(true, onClear);
   return (
     <div className="fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5">
       <div
