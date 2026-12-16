@@ -12,7 +12,7 @@ import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
 import { containsTriggerPhrase, stripTriggerPhrase, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
 import { replaceWord, suggestionsFor } from './mishearings';
-import { pauseAfterQuotes, commaAfterQuotes } from './speechPauses';
+import { pauseAroundQuotes, commasAroundQuotes } from './speechPauses';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 
@@ -141,9 +141,9 @@ console.log('feedback');
 console.log('pauses around quotes');
 {
   const line = 'You said “of the word” instead of “by the word”. Plus more.';
-  const timed = pauseAfterQuotes(line, '|');
-  check('a pause follows what was said and what the answer says', timed === 'You said “of the word”| instead of “by the word”.| Plus more.', timed);
-  check('the browser voice gets a comma where a quote runs on', commaAfterQuotes(line) === 'You said “of the word”, instead of “by the word”. Plus more.', commaAfterQuotes(line));
+  const timed = pauseAroundQuotes(line, '|');
+  check('a pause goes either side of what was said and what the answer says', timed === 'You said |“of the word”| instead of |“by the word”.| Plus more.', timed);
+  check('the browser voice gets commas around a quote', commasAroundQuotes(line) === 'You said, “of the word”, instead of, “by the word”. Plus more.', commasAroundQuotes(line));
 }
 
 console.log('grading dictionary');

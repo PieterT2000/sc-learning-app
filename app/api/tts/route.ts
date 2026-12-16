@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { pauseAfterQuotes } from '@/lib/speechPauses';
+import { pauseAroundQuotes } from '@/lib/speechPauses';
 
 // Node runtime for parity with /api/transcribe and reliable fetch of a binary
 // response body. The logic doesn't depend on the runtime - swap to `edge`
@@ -14,8 +14,8 @@ const DEFAULT_VOICE = 'en-GB-SoniaNeural';
 const OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 // Azure rejects very long SSML; the app never sends anything near this.
 const MAX_TEXT_LEN = 3000;
-// How long to stop after a quoted phrase, so it's clear where the quote ends.
-const QUOTE_PAUSE = '<break time="250ms"/>';
+// How long to stop before and after a quoted phrase, so it's clear where the quote is.
+const QUOTE_PAUSE = '<break time="500ms"/>';
 
 function xmlEscape(s: string): string {
   return s
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
   const ssml =
     `<speak version="1.0" xml:lang="${lang}">` +
     `<voice xml:lang="${lang}" name="${voice}">` +
-    `<prosody rate="${ratePercent(rate)}">${pauseAfterQuotes(xmlEscape(text), QUOTE_PAUSE)}</prosody>` +
+    `<prosody rate="${ratePercent(rate)}">${pauseAroundQuotes(xmlEscape(text), QUOTE_PAUSE)}</prosody>` +
     `</voice></speak>`;
 
   try {
