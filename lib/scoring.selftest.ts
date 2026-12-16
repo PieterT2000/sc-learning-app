@@ -111,6 +111,13 @@ console.log('feedback');
   check('a left-out word is told with both neighbours', left === 'You left out “is” in “which is contained”.', left);
   const messy = grade(6, 'There is three persons in Godhead Father Son and Holy Ghost and three are one God same in substance equal in power and glory').wordChanges;
   check('many corrections are cut to three', (messy.match(/“[^”]*”\./g) ?? []).length === 3 && messy.endsWith('Plus a few other small words.'), messy);
+  const q9 = seed[8].answer;
+  const comma = grade(9, q9.replace(', by the word', ' of the word')).wordChanges;
+  check('a quote stops at a comma and takes in the rest of the clause', comma === 'You said “of the word of his power” instead of “by the word of his power”.', comma);
+  const dropped = grade(9, q9.replace(', and all very good', '')).wordChanges;
+  check('a whole clause left out is quoted on its own', dropped === 'You left out “and all very good”.', dropped);
+  const tail = grade(9, q9.replace('very good', 'very good indeed')).wordChanges;
+  check('a word added at the very end says what it followed', tail === 'You added “indeed” after “good”.', tail);
   check('no feedback uses the removed phrases', seed.every((q) => !/relearn|almost the entire|none of the key/i.test(grade(q.id, '').feedback)));
   check('every idea name fits "the concept of"', dictionary.questions.every((q) => q.ideas.every((i) => !/^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(i.idea))), dictionary.questions.flatMap((q) => q.ideas.map((i) => i.idea)).filter((n) => /^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(n)));
 }
