@@ -1,6 +1,7 @@
 'use client';
 
 import { startFromButton } from '@/lib/startFromButton';
+import { useTapGuard } from '@/lib/useTapGuard';
 
 /**
  * The Start button that rises from the bottom while something is chosen: on the
@@ -25,8 +26,10 @@ export function StartBar({
   /** Given where the button folded to (lib/startFromButton.ts); nothing under reduced motion. */
   onStart: (from?: DOMRect) => void;
 }) {
+  const guard = useTapGuard();
   return (
     <div
+      {...guard}
       className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[420px] px-5 pb-7 transition-transform duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] ${
         show ? '' : 'translate-y-[140%]'
       }`}

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
 import { loadProgress, type ProgressState } from '@/lib/progressStore';
-import { POPUP_ROOM, QuestionPopup } from './QuestionPopup';
+import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 import { StartBar } from './StartBar';
 import { HOLD_MS } from './WindowScreens';
 
@@ -98,7 +98,8 @@ export function QuestionSetPicker({
         return (
           <button
             key={s.id}
-            onPointerDown={() => {
+            onPointerDown={(e) => {
+              const line = e.currentTarget;
               clearTimeout(hold.current.timer);
               hold.current = {
                 held: false,
@@ -108,6 +109,7 @@ export function QuestionSetPicker({
                   setPicking(true);
                   navigator.vibrate?.(10);
                   pick(s);
+                  keepAbovePopup(line);
                 }, HOLD_MS),
               };
             }}
@@ -117,6 +119,7 @@ export function QuestionSetPicker({
             onContextMenu={(e) => e.preventDefault()}
             onClick={(e) => {
               clearTimeout(hold.current.timer);
+              keepAbovePopup(e.currentTarget);
               if (hold.current.held) hold.current.held = false;
               else if (e.shiftKey) return shiftPick(i);
               else if (e.ctrlKey || e.metaKey || picking) pick(s);
