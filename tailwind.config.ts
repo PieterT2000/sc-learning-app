@@ -37,14 +37,14 @@ const config: Config = {
           '0%, 100%': { transform: 'scale(1)', opacity: '1' },
           '50%': { transform: 'scale(1.08)', opacity: '0.7' },
         },
-        // While picking several: picked questions rock slightly, picked areas (Categories) shift side to side.
+        // While picking several: picked questions rock, picked areas (Categories) shift side to side.
         wiggle: {
-          '0%, 100%': { transform: 'rotate(-1.2deg)' },
-          '50%': { transform: 'rotate(1.2deg)' },
+          '0%, 100%': { transform: 'rotate(-3deg)' },
+          '50%': { transform: 'rotate(3deg)' },
         },
         'wiggle-x': {
-          '0%, 100%': { transform: 'translateX(-1px)' },
-          '50%': { transform: 'translateX(1px)' },
+          '0%, 100%': { transform: 'translateX(-2.5px)' },
+          '50%': { transform: 'translateX(2.5px)' },
         },
         rise: {
           from: { opacity: '0', transform: 'translateY(8px)' },
