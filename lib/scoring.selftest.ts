@@ -92,6 +92,19 @@ is('nothing said', 1, '', 'none');
   check('a big miss is answered with the answer', g.answerAsFeedback && g.feedback === `The answer is: ${seed[3].answer}`, g.feedback);
 }
 
+console.log('word chips');
+{
+  // Missed words as -word, extra words as +word.
+  const chips = (id: number, said: string) =>
+    grade(id, said).diffs.map((d) => (d.op === -1 ? '-' : d.op === 1 ? '+' : '') + d.word).join(' ');
+  const q4 = chips(4, 'God is a Spirit, infinite, eternal, and unchangeable, in his being, wisdom, power, holiness, justice, and goodness');
+  check('a meaningful word is matched before a small one', q4.endsWith('justice, +and goodness, -and -truth.'), q4);
+  const q13 = chips(13, seed[12].answer.replace('freedom of', 'of freedom'));
+  check('a small word moved is shown as moved, not the meaningful one', q13.includes('the +of freedom -of their'), q13);
+  const q3 = chips(3, 'The Scriptures principally teach what duty God requires of man, and what man is to believe concerning God.');
+  check('matched words are kept in unbroken runs', q3.includes('+and +what man is to believe concerning God,'), q3);
+}
+
 console.log('feedback');
 {
   const q92 = (order: string, covenant: string) => `A Sacrament is a holy ordinance ${order} by Christ; wherein, by sensible signs, Christ and the benefits of the ${covenant} are represented, sealed, and applied to believers`;

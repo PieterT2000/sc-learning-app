@@ -6,6 +6,7 @@
 /**
  * Small words Bronze looks past, so "word from God" can match "word of God".
  * Words that can carry an idea ("will", "may", "this", "all") stay.
+ * The word chips (lib/wordDiff.ts) also match these after meaningful words.
  */
 export const SKIPPED_IN_BRONZE: ReadonlySet<string> = new Set([
   'a', 'an', 'the', 'and', 'or', 'but', 'so', 'as',

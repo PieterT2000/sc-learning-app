@@ -12,10 +12,17 @@ import { QUESTION_SETS } from './questionSets';
 
 export const TOTAL = 107;
 export const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
-const SECTIONS = QUESTION_SETS.filter((s) => s.level === 3);
+export const SECTIONS = QUESTION_SETS.filter((s) => s.level === 3);
+
+/** Every question from `from` to `to` is picked: its petal piece (or the centre, for all 107) lights up and is outlined. */
+export function covers(selected: ReadonlySet<number> | undefined, { from, to }: { from: number; to: number }): boolean {
+  if (!selected?.size) return false;
+  for (let id = from; id <= to; id++) if (!selected.has(id)) return false;
+  return true;
+}
 
 /** Radii as a fraction of the window's radius: the centre, the ring between petals and panes, and the outer lead band. */
-export const RADII = { centre: 0.175, petalsOut: 0.585, panesIn: 0.612, panesOut: 0.94 };
+export const RADII = { centre: 0.175, petalsMid: 0.4, petalsOut: 0.585, panesIn: 0.612, panesOut: 0.94 };
 
 // hue 0-360, saturation and lightness 0-100, to red, green, blue 0-1
 function hsl(h: number, s: number, l: number) {
@@ -59,7 +66,7 @@ float corner(vec2 i){ return perm(perm(mod289(i.x)) + mod289(i.y))/289.; }
 float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f);
   return mix(mix(corner(i), corner(i+vec2(1,0)), f.x), mix(corner(i+vec2(0,1)), corner(i+vec2(1,1)), f.x), f.y); }
 float fbm(vec2 p){ float v = 0., a = .5; for (int i = 0; i < 5; i++){ v += a*noise(p); p = p*2.03 + 17.1; a *= .5; } return v; }
-vec4 cell(float i){ return texture2D(prog, vec2((i+.5)/128., .5)); }
+vec4 cell(float i){ return texture2D(prog, vec2((i+.5)/256., .5)); }
 float grade(float i){ return floor(cell(i).r*255./60. + .5); }
 
 vec3 medal(float g){ return g < 2.5 ? mB : g < 3.5 ? mS : mG; }
@@ -97,11 +104,12 @@ Hit geo(vec2 p){
     float dB = min(f-lo, hi-f)*s*r;
     h.id = 110. + ci; h.g = grade(110. + ci); h.sel = cell(110. + ci).g;
     // the outer half of each petal is cut into the category's sections; the inner half is whole
-    float mid = .4, dArc = abs(r - mid), dc = 1., si = 0.;
+    float mid = ${RADII.petalsMid}, dArc = abs(r - mid), dc = 1., si = 0.;
     if (r > mid) {
       float slo = 0., shi = 107.;
       for (int i = 0; i < ${SECTIONS.length}; i++) { if (f >= sb[i] && f < sb[i+1]) { si = float(i); slo = sb[i]; shi = sb[i+1]; } }
       dc = min(f-slo, shi-f)*s*r;
+      h.sel = max(h.sel, cell(128. + si).g);   // a section picked on its own
     }
     h.lead = min(min(min(dArc, dc), dB), min(r-BOSS, RI0-r)*1.6);
     h.blob = min(length(vec2(dc, dArc)), length(vec2(dc, RI0-r)));
@@ -234,8 +242,8 @@ void main(){
     float lum = dot(s, vec3(.299,.587,.114));
     float m = fbm(gp*9. + seed*13.);
     float streak = noise(vec2(dot(gp, vec2(.8,.6))*4. + seed*20., dot(gp, vec2(-.6,.8))*60.));
-    if (h.g < .5) {
-      // clear glass that has aged
+    if (h.g < 1.5) {
+      // clear glass that has aged: not answered, or answered with no grade
       col = s*clearC*(.9 + .08*seed);
       col = mix(col, vec3(lum)*1.02, .2*min(age, 1.2));   // old glass dulls the colour of the sky
       col *= .94 + .12*(streak - .5)*mottle + .1*(m - .5)*mottle;
@@ -342,8 +350,8 @@ const CODE: Record<Mark, number> = { new: 0, none: 1, bronze: 2, silver: 3, gold
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
 export interface Glass {
-  /** What to draw: the progress, and any questions or category ('all' for the centre) picked. */
-  set(progress: ProgressState, selected?: ReadonlySet<number>, selectedSet?: string | null): void;
+  /** What to draw: the progress, and any questions picked. */
+  set(progress: ProgressState, selected?: ReadonlySet<number>): void;
   /** Draws one frame. t in seconds; tilt each way from -1 to 1; build from 0 (nothing) to 1 (the whole window). */
   draw(t: number, tilt?: [number, number], build?: number): void;
 }
@@ -392,20 +400,21 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
   let coinShown: Mark | null | undefined;
 
   return {
-    set(progress, selected, selectedSet) {
-      const b = new Uint8Array(128 * 4);
+    set(progress, selected) {
+      const b = new Uint8Array(256 * 4);
       const put = (i: number, m: Mark | null, picked: boolean) => {
         b[i * 4] = CODE[m ?? 'new'] * 60;
         b[i * 4 + 1] = picked ? 255 : 0;
       };
       for (let id = 1; id <= TOTAL; id++) put(id - 1, questionMark(progress, id), !!selected?.has(id));
-      CATEGORIES.forEach((c, i) => put(110 + i, lowestMedal(progress, range(c.from, c.to)), selectedSet === c.id || selectedSet === 'all'));
+      CATEGORIES.forEach((c, i) => put(110 + i, lowestMedal(progress, range(c.from, c.to)), covers(selected, c)));
       const centre = lowestMedal(progress, range(1, TOTAL));
-      put(120, centre, selectedSet === 'all');
+      put(120, centre, covers(selected, { from: 1, to: TOTAL }));
+      SECTIONS.forEach((s, i) => put(128 + i, null, covers(selected, s)));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tProg);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 128, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, b);
-      gl.uniform1f(U('anySel'), selected?.size || selectedSet ? 1 : 0);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, b);
+      gl.uniform1f(U('anySel'), selected?.size ? 1 : 0);
       if (centre !== coinShown) {
         coinShown = centre;
         void loadArt(centre ?? 'new').then((im) => {

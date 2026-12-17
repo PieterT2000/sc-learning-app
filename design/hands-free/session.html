@@ -168,7 +168,7 @@
   .chips { font-size: 16px; line-height: 1.85; }
   .chips span { display: inline-block; border-radius: 5px; padding: 0 5px; margin: 0 2px 3px 0; line-height: 1.6; }
   .chips .ok { background: var(--ok-bg); color: var(--ok); }
-  .chips .miss { background: var(--bad-bg); color: var(--bad); opacity: .65; font-style: italic; }
+  .chips .miss { background: #ebeae6; color: #6b6965; font-style: italic; font-weight: 700; }
   .chips .extra { background: var(--bad-bg); color: var(--bad); text-decoration: line-through; }
 
   /* edit box (edit screen) */
@@ -654,7 +654,7 @@
     $('bigWord').textContent = $('rowWord').textContent = LABEL[r.level];
     $('bigBlurb').textContent = $('rowBlurb').textContent = BLURB[r.level];
     $('feedback').textContent = r.feedback;
-    $('chips').innerHTML = r.ops.map(([k, w]) => `<span class="${k}">${esc(k === 'miss' ? '[' + w + ']' : w)}</span>`).join('');
+    $('chips').innerHTML = r.ops.map(([k, w]) => `<span class="${k}">${esc(w)}</span>`).join('');
     layoutResult();
 
     const cls = ['result', 'mid'];
@@ -757,7 +757,7 @@
   const improved = () => answered().filter(x => RANK[x.g] > RANK[x.Q.prev]);
   const isUp = x => RANK[x.g] > RANK[x.Q.prev];
   const md = (lvl, size, up) => `<span class="su-mw"><span class="medal ${lvl}" style="width:${size}px;height:${size}px"></span>${up ? '<span class="su-up">↑</span>' : ''}</span>`;
-  const suDetail = x => `<div class="chips">${x.ops.map(([k, w]) => `<span class="${k}">${esc(k === 'miss' ? '[' + w + ']' : w)}</span>`).join('')}</div><div class="su-answer">${esc(x.Q.a)}</div>`;
+  const suDetail = x => `<div class="chips">${x.ops.map(([k, w]) => `<span class="${k}">${esc(w)}</span>`).join('')}</div><div class="su-answer">${esc(x.Q.a)}</div>`;
   const nOf = l => answered().filter(x => x.g === l).length;
 
   function suCenter() {

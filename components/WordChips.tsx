@@ -10,7 +10,7 @@ const CHIP_BASE = 'mr-1 inline-block rounded px-1 py-0.5';
 
 // op  0 -> matched                 (green chip)
 // op  1 -> extra word the user said (red chip, struck through)
-// op -1 -> word the user missed     (faded red chip, bracketed)
+// op -1 -> word the user missed     (grey chip)
 // The example shown in the i explanation: "Man's main end is to glorify" for
 // "Man's chief end is to glorify God".
 const EXAMPLE: Array<{ op: WordOp; word: string }> = [
@@ -53,8 +53,8 @@ export function WordChips({
           );
         }
         return (
-          <span key={i} className={`${CHIP_BASE} bg-diff-bad-bg italic text-diff-bad opacity-60`}>
-            [{d.word}]
+          <span key={i} className={`${CHIP_BASE} bg-diff-miss-bg font-bold italic text-diff-miss`}>
+            {d.word}
           </span>
         );
       })}
