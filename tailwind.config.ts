@@ -20,6 +20,8 @@ const config: Config = {
           'ok-bg': '#e6f5ed',
           bad: '#c0392b',
           'bad-bg': '#fde8e6',
+          miss: '#6b6965',
+          'miss-bg': '#ebeae6',
         },
         // How well a question has been answered (see lib/scoring.ts).
         level: { none: '#55524d', bronze: '#a45d2b', silver: '#a9bfd3', gold: '#e0ac10' },
