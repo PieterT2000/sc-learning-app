@@ -29,16 +29,24 @@ export const HANDS_FREE_CONFIG = {
 };
 
 /** How long a quiet pause lasts before hands-free checks the answer (Options sheet). */
-export type ListenWait = '1.5' | '10' | '30' | 'forever';
+/** Whole seconds from 1 to 30, or 'forever'. */
+export type ListenWait = `${number}` | 'forever';
 
 export const DEFAULT_LISTEN_WAIT: ListenWait = '10';
 
-export const LISTEN_WAITS: ReadonlyArray<{ id: ListenWait; label: string; blurb: string }> = [
-  { id: '1.5', label: '1.5s', blurb: 'Quick-fire, for answers you know well' },
-  { id: '10', label: '10s', blurb: 'Room to remember the next phrase' },
-  { id: '30', label: '30s', blurb: 'Plenty of thinking time' },
-  { id: 'forever', label: '∞', blurb: 'Only checks when you say “done” or tap Submit' },
-];
+/** The slider runs 1–30 seconds; one step past 30 is no limit. */
+export const FOREVER_STEP = 31;
+
+export const listenWaitStep = (w: ListenWait) => (w === 'forever' ? FOREVER_STEP : Number(w));
+export const listenWaitFromStep = (n: number): ListenWait => (n >= FOREVER_STEP ? 'forever' : `${n}`);
+export const listenWaitLabel = (w: ListenWait) => (w === 'forever' ? '∞' : `${w}s`);
+
+/** Any saved value as a valid wait: rounded and kept to 1–30 seconds, or the default if unreadable. */
+export function normaliseListenWait(v: unknown): ListenWait {
+  if (v === 'forever') return v;
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n > 0 ? `${Math.min(n, 30)}` : DEFAULT_LISTEN_WAIT;
+}
 
 export interface ListenTimings {
   /** Quiet after speaking that ends the answer. null = never. */

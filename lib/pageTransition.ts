@@ -1,4 +1,3 @@
-// @ts-expect-error -- the project has no @types/react-dom; flushSync is React 18's own export
 import { flushSync } from 'react-dom';
 
 /**
