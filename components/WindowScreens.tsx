@@ -6,6 +6,9 @@ import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, ty
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
+import { fadeWall, turnAway, turnIn } from '@/lib/windowTurn';
+import { StoneSurround } from './StoneSurround';
+import { InsideWall } from './InsideWall';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
@@ -160,9 +163,11 @@ export function WindowScreens({
   const [selecting, setSelecting] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const winRef = useRef<HTMLDivElement>(null);
-  // Where the window was just before switching screens; the fade only plays after a switch.
-  const fromRect = useRef<DOMRect | null>(null);
-  const [switched, setSwitched] = useState(false);
+  const wallRef = useRef<HTMLDivElement>(null);
+  // Through the wall (lib/windowTurn.ts): where the window was before the screen changed, which way
+  // it is turning, and the first half's animations, held until the new screen is drawn.
+  const turn = useRef<{ from: DOMRect; way: 1 | -1; held: Animation[] } | null>(null);
+  const [turning, setTurning] = useState(false);
   const [sharing, setSharing] = useState(false);
   // The medal last tapped in the medal panel: only it says its word, so the panel stays narrow.
   const [lastMark, setLastMark] = useState<Mark | null>(null);
@@ -235,31 +240,22 @@ export function WindowScreens({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress === null]);
 
-  // The window glides and grows (or shrinks) from where it was to where it now sits.
+  // The second half of the turn, before the new screen is first painted: its lines turn in and
+  // the window, still turning, glides and grows (or shrinks) to its new place.
   useLayoutEffect(() => {
-    const from = fromRect.current;
-    const el = winRef.current;
-    fromRect.current = null;
-    if (!from || !el) return;
+    const t = turn.current;
+    turn.current = null;
     window.scrollTo(0, 0);
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const to = el.getBoundingClientRect();
-    el.animate(
-      [
-        {
-          transformOrigin: 'top left',
-          transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`,
-        },
-        { transformOrigin: 'top left', transform: 'none' },
-      ],
-      { duration: 550, easing: 'cubic-bezier(.45,0,.2,1)' }
-    );
+    if (!t || !winRef.current) return;
+    t.held.forEach((a) => a.cancel());
+    turnIn(lines(), winRef.current, t.from, t.way);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
 
-  // On Home, a finger dragged anywhere on the screen tilts the window. A drag is not a tap,
-  // so it doesn't press the window or a button. The page can't scroll or pull to refresh meanwhile.
+  // A finger dragged on the screen tilts the window. A drag is not a tap, so it doesn't press the
+  // window or a button. On Home the page can't scroll or pull to refresh meanwhile. On the window's
+  // page a drag across questions picks them instead, and a finger off the window still scrolls the page.
   useEffect(() => {
-    if (!home) return;
     let dragged = false;
     const move = (e: PointerEvent) => {
       if (moveDrag(e.clientX, e.clientY)) dragged = true;
@@ -271,6 +267,8 @@ export function WindowScreens({
     };
     const down = (e: PointerEvent) => {
       dragged = false;
+      if (!home && (e.target as Element).closest('[data-q], button')) return;
+      if ((e.target as Element).closest('input')) return; // the temporary slider
       startDrag(e.clientX, e.clientY);
       window.addEventListener('pointermove', move);
     };
@@ -281,7 +279,7 @@ export function WindowScreens({
       e.preventDefault();
     };
     const html = document.documentElement;
-    html.style.touchAction = 'none';
+    if (home) html.style.touchAction = 'none';
     window.addEventListener('pointerdown', down);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
@@ -372,11 +370,26 @@ export function WindowScreens({
     setHist('');
   };
 
-  // Notes where the window is, then switches screen.
+  // What turns with the wall: every line on the screen but the window, top first.
+  const lines = () => {
+    const [head, , ...rest] = [...(rootRef.current?.children ?? [])];
+    // Home: the title, then each line under the window. The window's page: the header, then each part of the body.
+    return home ? [head, ...rest] : [head, ...(rest[0]?.children ?? [])];
+  };
+  // Turns the screen's lines away, changes screen while they are edge-on, then turns the new ones in.
   const switchTo = (go: () => void) => {
-    fromRect.current = winRef.current?.getBoundingClientRect() ?? null;
-    setSwitched(true);
-    go();
+    const win = winRef.current;
+    if (turning) return;
+    if (!win || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return go();
+    const way = home ? 1 : -1;
+    const from = win.getBoundingClientRect();
+    setTurning(true);
+    if (wallRef.current) fadeWall(wallRef.current, home);
+    void turnAway(lines(), win, way).then((held) => {
+      turn.current = { from, way, held };
+      setTurning(false);
+      go();
+    });
   };
   const back = () =>
     switchTo(() => {
@@ -520,13 +533,14 @@ export function WindowScreens({
     : ids.length === 1
       ? QUESTIONS.find((q) => q.id === ids[0])?.question
       : ids.map((q) => `Q${q}`).join(', ');
-  // Everything but the window fades in after a switch, while the window moves.
-  const fade = switched ? 'animate-rise' : '';
 
   return (
     <>
+    <InsideWall ref={wallRef} inside={!home} />
     <div
       ref={rootRef}
+      // The fade round titles, in the colour of the wall behind, so they read over the stones (.halo in globals.css).
+      style={{ '--halo': home ? '#f8f7f4' : 'hsl(36 20% 83%)' } as React.CSSProperties}
       onPointerDown={home ? undefined : pointerDown}
       onClick={home ? undefined : click}
       // A long press on a question picks several; no menu.
@@ -535,17 +549,17 @@ export function WindowScreens({
       className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? POPUP_ROOM : 'pb-32'}`}
     >
       {home ? (
-        <div key="home-title" className={`mb-[18px] text-center ${switched ? 'animate-drop' : ''}`}>
+        <div key="home-title" className="halo mb-[18px] text-center">
           <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
           <p className="text-sm text-muted">Learn the Westminster Shorter Catechism</p>
         </div>
       ) : (
-        <div key="window-head" className={`flex h-11 items-center justify-between ${fade}`}>
+        <div key="window-head" className="flex h-11 items-center justify-between">
           <div className="flex items-center gap-1">
             <button onClick={back} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
               <ChevronLeft size={26} />
             </button>
-            <h1 className="text-xl font-semibold text-ink">Your window</h1>
+            <h1 className="halo text-xl font-semibold text-ink">Your window</h1>
           </div>
           <div className="-mr-2 flex items-center">
             <button
@@ -572,7 +586,8 @@ export function WindowScreens({
         // screen; the window is the largest square that fits in it.
         className={home ? 'flex h-[300px] min-h-0 w-full justify-center [container-type:size]' : 'flex justify-center pt-2'}
       >
-        <div ref={winRef}>
+        <div ref={winRef} className="relative">
+          <StoneSurround outside={home} intro={intro} />
           <RoseWindow
             progress={shown}
             size={home ? 'min(100cqw, 100cqh)' : OPEN_SIZE}
@@ -580,6 +595,7 @@ export function WindowScreens({
             selected={sel}
             rotation={rot}
             intro={intro}
+            outside={home}
           />
         </div>
       </div>
@@ -587,18 +603,18 @@ export function WindowScreens({
       {home ? (
         <HomeLinks
           key="home-links"
-          fade={fade}
           onStart={onStart}
           onOpenCategories={onOpenCategories}
           onOpenCatechism={onOpenCatechism}
           onOpenSettings={onOpenSettings}
         />
       ) : (
-        <div key="window-body" className={fade}>
-          <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted">
+        <div key="window-body">
+          <p className="halo mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted">
             {hist || 'Tap on the window to choose a question or category, or select below.'}
           </p>
-          <div role="group" aria-label="Pick by medal" className="relative left-1/2 mt-2 flex w-max -translate-x-1/2 gap-0.5 rounded-full border border-line bg-card p-1">
+          {/* Centred with `translate`, not a transform, so the turn through the wall doesn't knock it sideways. */}
+          <div role="group" aria-label="Pick by medal" className="relative left-1/2 mt-2 flex w-max [translate:-50%_0] gap-0.5 rounded-full border border-line bg-card p-1">
             {MARK_ORDER.map((m) => {
               const qs = byMark(m);
               const on = !set && qs.length > 0 && qs.every((q) => sel.has(q));
@@ -700,13 +716,11 @@ const homeButton =
 
 /** Under the window on Home: Jump in, Practise Category, Catechism and Settings. */
 function HomeLinks({
-  fade,
   onStart,
   onOpenCategories,
   onOpenCatechism,
   onOpenSettings,
 }: {
-  fade: string;
   onStart: (from?: DOMRect) => void;
   onOpenCategories: () => void;
   onOpenCatechism: () => void;
@@ -718,8 +732,8 @@ function HomeLinks({
 
   return (
     <>
-      <p className={`mb-6 mt-3 text-sm text-muted ${fade}`}>Tap the window to view your progress</p>
-      <div className={`flex w-full flex-col gap-3 ${fade}`}>
+      <p className="halo mb-6 mt-3 text-sm text-muted">Tap the window to view your progress</p>
+      <div className="flex w-full flex-col gap-3">
         <button onClick={jump} className={homeButton}>
           Jump in <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
@@ -727,7 +741,7 @@ function HomeLinks({
           Practise Category <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
-      <nav className={`mt-6 flex flex-col items-center gap-[18px] ${fade}`}>
+      <nav className="mt-6 flex flex-col items-center gap-[18px]">
         <button onClick={onOpenCatechism} className={link}>
           Catechism Reference
         </button>

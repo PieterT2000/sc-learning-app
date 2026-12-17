@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The window from outside · a dark inside</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --accent: #3d5a80; --page: #f8f7f4; --ink: #2a2a2a; --muted: #888; --line: #d0cec8; }
+  * { box-sizing: border-box; margin: 0; }
+  body { font-family: 'Noto Serif', Georgia, serif; background: #ecebe7; color: var(--ink); padding: 28px 28px 80px; }
+  header { max-width: 1500px; margin: 0 auto 20px; }
+  header h1 { font-size: 26px; font-weight: 600; margin-bottom: 6px; }
+  header p { color: #555; max-width: 900px; line-height: 1.5; font-size: 15px; }
+  .layout { max-width: 1500px; margin: 0 auto; display: flex; gap: 36px; align-items: flex-start; flex-wrap: wrap; }
+  .phones { display: flex; gap: 28px; flex-wrap: wrap; }
+  .card { display: flex; flex-direction: column; gap: 10px; width: 375px; }
+  .card h2 { font-size: 18px; font-weight: 600; }
+  .card .why { font-size: 14px; color: #555; line-height: 1.45; min-height: 62px; }
+
+  /* the phone: Home as built in the app */
+  .phone { width: 375px; height: 790px; border-radius: 34px; background: var(--page); box-shadow: 0 1px 0 #fff inset, 0 18px 40px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.08); display: flex; flex-direction: column; align-items: center; overflow: hidden; padding: 40px 24px; }
+  .phone h1 { font-size: 38px; font-weight: 500; letter-spacing: .5px; margin-bottom: 4px; }
+  .phone .sub { font-size: 14px; color: var(--muted); margin-bottom: 18px; }
+  .phone canvas { display: block; width: 300px; height: 300px; cursor: zoom-in; filter: drop-shadow(0 8px 12px rgba(20,20,25,.25)) drop-shadow(0 2px 3px rgba(20,20,25,.25)); }
+  .phone .hint { font-size: 14px; color: var(--muted); margin: 12px 0 24px; }
+  .phone .btn { display: flex; width: 100%; height: 56px; align-items: center; justify-content: center; border-radius: 999px; background: var(--accent); color: #fff; font-size: 18px; font-weight: 500; }
+  .phone .btn + .btn { margin-top: 12px; }
+  .phone nav { margin-top: 24px; display: flex; flex-direction: column; align-items: center; gap: 18px; font-size: 18px; color: var(--muted); }
+
+  /* The controls stay pinned to the right, always in view; the phones use the rest of the width. */
+  body { padding-right: 420px; }
+  .panel { position: fixed; top: 0; right: 0; bottom: 0; width: 392px; overflow-y: auto; padding: 20px 20px 40px; background: #e4e3de; border-left: 1px solid var(--line); display: flex; flex-direction: column; gap: 16px; z-index: 20; }
+  .box { background: #fff; border-radius: 14px; padding: 14px 18px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+  .box h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; }
+  .box small { display: block; font-size: 12.5px; color: #777; margin-bottom: 6px; line-height: 1.4; }
+  .box label { display: grid; grid-template-columns: 120px 1fr 40px; align-items: center; gap: 10px; font-size: 13px; color: #555; margin: 7px 0; }
+  .box input { width: 100%; accent-color: var(--accent); }
+  .box output { text-align: right; font-variant-numeric: tabular-nums; }
+  .grp { display: flex; flex-wrap: wrap; gap: 6px; }
+  .grp button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; padding: 5px 11px; border-radius: 999px; cursor: pointer; }
+  .grp button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  pre { font-size: 12px; white-space: pre-wrap; color: #444; }
+
+  .zoom { position: fixed; inset: 0 392px 0 0; /* leaves the controls showing beside the close-up */ background: rgba(20,20,24,.82); display: none; align-items: center; justify-content: center; z-index: 50; flex-direction: column; gap: 14px; color: #eee; }
+  .zoom.on { display: flex; }
+  .zoom p { font-size: 14px; opacity: .8; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The window from outside · a dark inside</h1>
+  <p>Home is outside the cathedral, so through the window's clear glass you see its inside instead of the sky: here a plain, faded dark grey as when you look into a building by day, or the inside of St Albans Cathedral out of focus. Only what is behind the glass changes; the glass, lead and medal colours are drawn exactly as in the app, so they look different here only because of what is behind them. The last phone is today's sky, for comparison. Tap a window to see it close up.</p>
+</header>
+
+<div class="layout">
+  <div class="phones" id="phones"></div>
+  <div class="panel">
+    <div class="box"><h3>Progress</h3>
+      <div class="grp" id="prog"><button data-v="new">New</button><button data-v="some">Some</button><button data-v="lots" class="on">Lots</button><button data-v="silver">All medals</button><button data-v="gold">All gold</button></div></div>
+    <div class="box" id="photo"><h3>Blurred inside</h3><div class="grp" id="which" style="margin-bottom:8px"><button data-v="photo/chapel-chandelier.webp" class="on">Lady Chapel, chandelier</button><button data-v="photo/nave.webp">Nave, bright</button><button data-v="photo/interior.png">Lady Chapel, dark</button></div><small>Three pictures of St Albans, or <label style="display:inline;color:var(--accent);cursor:pointer;text-decoration:underline">choose another<input type="file" id="pick" accept="image/*" hidden></label>.</small></div>
+    <div class="box" id="grey"><h3>The dark inside</h3><small>Its lightness, a hint of colour, and how much lighter it is at the top than the bottom.</small></div>
+    <div class="box"><h3>Settings</h3><small>Copy this once it looks right.</small><pre id="cfg"></pre></div>
+  </div>
+</div>
+<div class="zoom" id="zoom"><canvas></canvas><p>Tap anywhere to close</p></div>
+
+<script src="art/art.js"></script>
+<script>
+/* What is behind the glass, added to the shared drawing (render.js) without changing it: the sky becomes
+   skyOut(), and sky() picks the sky (0) or the dark inside (1). */
+const INTERIOR = `
+uniform float inside, pBright, pSat, pZoom, pAspect, pY;
+uniform vec3 gTop, gBot;
+uniform sampler2D photo;
+vec3 blurred(vec2 q){
+  // the photo, already blurred, centred and cropped to the window; the window shows its middle
+  vec2 uv = vec2(.5 + q.x*.5*pZoom/pAspect, .5 + pY + q.y*.5*pZoom);
+  vec3 c = texture2D(photo, clamp(uv, .002, .998)).rgb;
+  float l = dot(c, vec3(.299, .587, .114));
+  return mix(vec3(l), c, pSat)*pBright;
+}
+vec3 interior(vec2 q){
+  if (inside > 1.5) return blurred(q);
+  vec3 c = mix(gBot, gTop, smoothstep(-1., 1., q.y));
+  return c*(1. + (fbm(q*1.4) - .5)*.1);   // a little unevenness, so it reads as a room rather than a flat fill
+}
+vec3 sky(vec2 q){ return inside < .5 ? skyOut(q) : interior(q); }
+`;
+// Opened straight from disk a page can't fetch render.js, so its shader is changed as it is handed to WebGL instead.
+const shaderSource = WebGLRenderingContext.prototype.shaderSource;
+WebGLRenderingContext.prototype.shaderSource = function (sh, src) {
+  if (src.includes('vec3 sky(vec2 q){') && !src.includes('skyOut'))
+    src = src.replace('vec3 sky(vec2 q){', 'vec3 skyOut(vec2 q){').replace('// What a point is:', INTERIOR + '\n// What a point is:');
+  return shaderSource.call(this, sh, src);
+};
+// render.js keeps its WebGL context to itself; the canvas hands back the same one.
+function withGl(r) {
+  const gl = r.canvas.getContext('webgl'), pr = gl.getParameter(gl.CURRENT_PROGRAM);
+  return Object.assign(r, { gl, U: (n) => gl.getUniformLocation(pr, n) });
+}
+
+const VARIANTS = [ // the picture being tuned first, so it sits beside the controls
+  { inside: 2, name: 'Blurred inside · St Albans', why: 'The inside of St Albans Cathedral, out of focus behind the glass. The pictures belong to others, so they are for this mockup only.' },
+  { inside: 1, name: 'Faded dark grey', why: 'A plain, faded dark grey behind the glass, a touch lighter towards the top.' },
+  { inside: 0, name: 'Today · sky', why: 'What Home shows now, for comparison.' },
+];
+const SL = {
+  photo: [['blur', 'Out of focus', 0, 30, 1, 2], ['pBright', 'Brightness', .2, 1.5, .02, .8], ['pSat', 'Colour', 0, 1.5, .02, 1.5], ['pZoom', 'Zoom out', .3, 1, .02, 1], ['pY', 'Look up or down', -.3, .3, .01, -.02]],
+  grey: [['light', 'Lightness', 5, 60, 1, 30], ['hue', 'Hint of colour', 0, 360, 1, 35], ['sat', 'How much colour', 0, 30, 1, 5], ['lift', 'Lighter at the top', 0, 25, 1, 8]],
+};
+const V = {};
+for (const [box, list] of Object.entries(SL)) {
+  const el = document.getElementById(box);
+  list.forEach(([k, label, min, max, step, val]) => {
+    V[k] = val;
+    el.insertAdjacentHTML('beforeend', `<label>${label}<input type="range" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${val}"><output id="o-${k}">${val}</output></label>`);
+  });
+  el.addEventListener('input', (e) => { const k = e.target.dataset.k; if (!k) return; V[k] = +e.target.value; document.getElementById('o-' + k).textContent = e.target.value; if (k === 'blur') blurPhoto(); push(); });
+}
+let PROG = 'lots';
+document.getElementById('prog').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#prog button').forEach((x) => x.classList.toggle('on', x === b));
+  PROG = b.dataset.v; state();
+});
+
+const hslRgb = (h, s, l) => { s /= 100; l /= 100; const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l); return [0, 8, 4].map((n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1))); };
+function colours() {
+  return { top: [V.hue, V.sat, V.light + V.lift / 2], bot: [V.hue, V.sat, V.light - V.lift / 2] };
+}
+let rs = [], zr = null;
+function uniforms(r) {
+  const { gl, U } = r, c = colours();
+  gl.uniform1f(U('inside'), r.inside);
+  gl.uniform3fv(U('gTop'), hslRgb(...c.top)); gl.uniform3fv(U('gBot'), hslRgb(...c.bot));
+  for (const k of ['pBright', 'pSat', 'pZoom', 'pY']) gl.uniform1f(U(k), V[k]);
+  gl.uniform1f(U('pAspect'), PHOTO.width / PHOTO.height || 1);
+  if (r.blurDone !== blurred) {
+    // the blurred photo goes in texture unit 3, which render.js leaves free
+    r.blurDone = blurred;
+    gl.activeTexture(gl.TEXTURE3);
+    if (!r.tPhoto) {
+      r.tPhoto = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, r.tPhoto);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    }
+    gl.bindTexture(gl.TEXTURE_2D, r.tPhoto);
+    // Opened from disk, the browser won't hand a photo from disk to WebGL; "choose another" still works.
+    try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, PHOTO); } catch (e) { console.warn(e); }
+    gl.uniform1i(U('photo'), 3);
+  }
+}
+// The photo, blurred once on a canvas whenever "Out of focus" changes. Edges are drawn stretched past the
+// canvas first, so the blur doesn't pull in a dark border.
+const PHOTO = document.createElement('canvas');
+const img = new Image();
+let blurred = 0;
+function blurPhoto() {
+  if (!img.naturalWidth) return;
+  const w = 640, h = Math.round((w * img.naturalHeight) / img.naturalWidth), b = V.blur, x = PHOTO.getContext('2d');
+  PHOTO.width = w; PHOTO.height = h;
+  x.filter = `blur(${b}px)`;
+  x.drawImage(img, -b * 2, -b * 2, w + b * 4, h + b * 4);
+  blurred++;
+}
+img.onload = () => { blurPhoto(); push(); };
+img.src = 'photo/chapel-chandelier.webp';
+document.getElementById('which').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#which button').forEach((x) => x.classList.toggle('on', x === b));
+  img.src = b.dataset.v;
+});
+// Any other photo can be tried too.
+document.getElementById('pick').addEventListener('change', (e) => { const f = e.target.files[0]; if (f) img.src = URL.createObjectURL(f); });
+function push() {
+  [...rs, zr].filter(Boolean).forEach(uniforms);
+  const c = colours(), f = (x) => `hsl(${x[0]} ${x[1]}% ${Math.round(x[2])}%)`;
+  document.getElementById('cfg').textContent = `grey: top ${f(c.top)}, bottom ${f(c.bot)}\nphoto: out of focus ${V.blur}px, brightness ${V.pBright}, colour ${V.pSat}, zoom out ${V.pZoom}, look up or down ${V.pY}`;
+}
+function state() { [...rs, zr].filter(Boolean).forEach((r) => r.setState({ prog: progress(PROG), sky: skyUniforms('day', 'cloud') })); }
+
+function start() {
+  const pale = STYLES.find((S) => S.key === 'pale');
+  const DPR = Math.min(2, devicePixelRatio || 1);
+  const phones = document.getElementById('phones');
+  rs = VARIANTS.map((v) => {
+    const card = document.createElement('div'); card.className = 'card';
+    card.innerHTML = `<h2>${v.name}</h2><p class="why">${v.why}</p><div class="phone"><h1>Catechesis</h1><p class="sub">Learn the Westminster Shorter Catechism</p><canvas></canvas><p class="hint">Tap the window to view your progress</p><div class="btn">Jump in →</div><div class="btn">Practise Category →</div><nav><span>Catechism Reference</span><span>Settings</span></nav></div>`;
+    phones.appendChild(card);
+    const cv = card.querySelector('canvas'); cv.width = cv.height = Math.round(300 * DPR);
+    const r = withGl(makeRenderer(cv, pale)); r.inside = v.inside;
+    cv.addEventListener('click', () => {
+      const size = Math.min(640, innerHeight - 80, innerWidth - 392 - 40), old = zoom.querySelector('canvas'), fresh = document.createElement('canvas');
+      old.replaceWith(fresh); fresh.style.width = fresh.style.height = size + 'px'; fresh.width = fresh.height = Math.round(size * DPR);
+      zr = withGl(makeRenderer(fresh, pale)); zr.inside = v.inside; state(); push(); zoom.classList.add('on');
+    });
+    return r;
+  });
+  zoom.addEventListener('click', () => { zoom.classList.remove('on'); zr = null; });
+  artReady.then(() => { state(); push(); });
+  const frame = (now) => { [...rs, zr].filter(Boolean).forEach((r) => r.draw(now / 1000, RAIN.cv)); requestAnimationFrame(frame); };
+  requestAnimationFrame(frame);
+}
+</script>
+<script src="render.js"></script>
+<script>start();</script>
+</body>
+</html>

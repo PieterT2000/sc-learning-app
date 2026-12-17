@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tapping the window · through the wall</title>
+<style>
+  :root {
+    --accent: #3d5a80; --page: #f8f7f4; --card: #faf9f6; --ink: #2a2a2a; --muted: #888; --line: #d0cec8;
+    --gold: #e0ac10; --silver: #a9bfd3; --bronze: #a45d2b; --nograde: #55524d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Noto Serif", Georgia, "Times New Roman", serif; background: #e9e9e7; color: var(--ink); padding: 32px 24px 64px; }
+  header { max-width: 1000px; margin: 0 auto 24px; }
+  header h1 { font-size: 22px; font-weight: 600; }
+  header p { font-size: 14px; color: #555; margin-top: 6px; line-height: 1.55; }
+  .board { display: flex; gap: 48px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+
+  /* ---------- toggles ---------- */
+  .opts { width: 380px; display: flex; flex-direction: column; gap: 22px; }
+  .opt b { display: block; font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #666; margin-bottom: 8px; }
+  .opt small { display: block; font-size: 13px; color: #666; line-height: 1.45; margin-top: 7px; }
+  .seg { display: flex; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 4px; }
+  .seg button { flex: 1; border: 0; background: none; font: inherit; font-size: 15px; padding: 12px 10px; border-radius: 10px; cursor: pointer; color: #666; }
+  .seg button.on { background: var(--ink); color: #fff; }
+  .opt input[type=range] { width: 100%; }
+  .go { display: flex; gap: 10px; }
+  .go button { flex: 1; font: inherit; font-size: 16px; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 12px; cursor: pointer; }
+
+  .notes { max-width: 1000px; margin: 44px auto 0; font-size: 14px; color: #444; line-height: 1.6; }
+  .notes h3 { font-size: 16px; color: var(--ink); margin: 20px 0 6px; }
+  .notes ul { padding-left: 20px; } .notes li { margin-bottom: 6px; }
+
+  /* ---------- phone and wall ---------- */
+  .phone { width: 375px; height: 760px; border-radius: 40px; border: 1px solid #cfcfcb; box-shadow: 0 18px 50px rgba(0,0,0,.12); position: relative; overflow: hidden; user-select: none;
+    background: var(--page); /* the background never turns; only what is on it does */
+    perspective: 1100px; perspective-origin: 187.5px 287px; }
+  .wall { position: absolute; inset: 0; transform-style: preserve-3d; transform-origin: 187.5px 287px; }
+  .face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .at-home .page, .at-page .home { pointer-events: none; }
+  /* One after another: the wall stays put and each item turns on its own. */
+  .items .face { transform-style: preserve-3d; }
+  .items .face > * { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+
+  /* outside: Home */
+  .home { display: flex; flex-direction: column; align-items: center; padding: 56px 24px 0; }
+  .brand { font-size: 38px; font-weight: 500; letter-spacing: .5px; }
+  .sub { font-size: 14px; color: var(--muted); margin: 4px 0 0; }
+  .winspace { height: 300px; flex: none; margin: 18px 0 0; }
+  .hint { font-size: 14px; color: var(--muted); margin: 12px 0 24px; }
+  .btn { height: 56px; width: 100%; border-radius: 999px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 12px; flex: none; }
+  .links { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 12px; font-size: 18px; color: var(--muted); }
+
+  /* inside: the window's page */
+  .page { padding: 20px 24px 0; }
+  .head { height: 44px; display: flex; align-items: center; justify-content: space-between; }
+  .head .l { display: flex; align-items: center; gap: 4px; font-size: 20px; font-weight: 600; }
+  .head .back { width: 32px; height: 32px; margin-left: -8px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 30px; line-height: 1; color: var(--ink); }
+  .head .r { color: var(--ink); opacity: .7; font-size: 18px; }
+  .pagewin { height: 238px; }
+  .hintp { text-align: center; font-size: 13px; color: var(--muted); margin: 6px auto 8px; max-width: 290px; line-height: 1.35; }
+  .medals { margin: 0 auto 4px; width: max-content; display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; background: var(--card); font-size: 12px; }
+  .medals span { display: inline-flex; align-items: center; gap: 4px; }
+  .medals i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .div { margin: 14px 0 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .div::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .cat { margin-top: 10px; }
+  .cat b { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; padding-bottom: 6px; }
+  .cat b small { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .sq { display: flex; flex-wrap: wrap; gap: 3px; }
+  .sq span { width: 30px; height: 30px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; }
+  .sq span.new { background: #fff; color: var(--muted); border: 1px solid var(--line); }
+
+  /* the window, set in the wall: warm cathedral light behind the glass from outside, sky from inside */
+  .fw { position: absolute; left: 37.5px; top: 137px; width: 300px; height: 300px; transform-style: preserve-3d; cursor: pointer; }
+  .fw .side { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .fw svg { width: 100%; height: 100%; display: block; }
+  .fw .outside svg { background: radial-gradient(circle at 50% 55%, #fff3d6 0%, #f7d18a 45%, #e3a24f 80%, #c57f35 100%); } /* placeholder: cathedral lights */
+  .fw .inside svg { background: linear-gradient(#6ea6d6, #d3e5f3); }
+  .fw path { stroke: #2f2f2f; stroke-width: .55; }
+  .fw .rim { fill: none; stroke: #f4f4f2; stroke-width: 4; }
+  .fw .edge { fill: none; stroke: #2f2f2f; stroke-width: .7; }
+
+  /* inside: a darker cream wall with faint bricks in the corners. It fades in during the turn; it never turns. */
+  .insidebg { position: absolute; inset: 0; opacity: 0; }
+  .at-page .insidebg { opacity: 1; }
+  .insidebg .bricks { position: absolute; inset: 0; }
+  .sliders { display: flex; flex-direction: column; gap: 12px; }
+  .sl { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 13px; color: #555; }
+  .sl input { grid-column: 1 / -1; width: 100%; }
+  .sl output { font-variant-numeric: tabular-nums; color: var(--ink); }
+  .group { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: #666; margin: 8px 0 -4px; border-top: 1px solid var(--line); padding-top: 18px; }
+  pre#cfg { font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; white-space: pre-wrap; color: #444; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tapping the window · through the wall</h1>
+  <p>Home is outside the cathedral: through the window's clear glass you see its lights (a placeholder warm tint until the interior has its own mockups). Tapping the window takes you inside: Home's title and buttons turn away as if on the wall and the window's page items turn in on the inside; the background itself stays still, with sky behind the glass as now. Home keeps the off-white background; inside, a darker cream wall with faint bricks in the corners fades in during the turn (it never turns itself). Each line turns on its own, top first, about an upright line with the right side swinging forward. Tap the window, ‹ to come back, or use the buttons beside the phone.</p>
+</header>
+
+<div class="board">
+  <div class="phone" id="phone">
+    <div class="insidebg" id="ibg"><div class="bricks" id="bricks"></div></div>
+    <div class="wall" id="wall">
+      <div class="face home" id="home">
+        <div class="brand">Catechesis</div>
+        <div class="sub">Learn the Westminster Shorter Catechism</div>
+        <div class="winspace"></div>
+        <div class="hint">Tap the window to view your progress</div>
+        <div class="btn">Jump in →</div>
+        <div class="btn">Practise Category →</div>
+        <div class="links"><span>Catechism Reference</span><span>Settings</span></div>
+      </div>
+      <div class="face page" id="page"></div>
+      <div class="fw" id="fw"><div class="side outside" id="wOut"></div><div class="side inside" id="wIn"></div></div>
+    </div>
+  </div>
+
+  <div class="opts">
+    <div class="opt"><b>Length · <span id="msOut">900</span> ms</b><input type="range" id="ms" min="500" max="2000" step="50" value="900"></div>
+    <div class="go"><button id="play">▶ There and back</button><button id="slowplay">▶ Slow (×3)</button></div>
+    <div class="group">Inside background</div>
+    <div class="opt"><b>Bricks in</b>
+      <div class="seg" data-k="corners" data-bg><button data-v="all">All four corners</button><button data-v="top" class="on">Top two</button><button data-v="bottom">Bottom two</button></div></div>
+    <div class="sliders" id="sliders"></div>
+    <pre id="cfg"></pre>
+  </div>
+</div>
+
+<div class="notes">
+  <h3>Still to decide</h3>
+  <ul>
+    <li>How the cathedral's lights look through the glass from outside: here a plain warm glow as a stand-in.</li>
+    <li>Other pages from Home (Categories, Catechism, Settings) still slide sideways, outside.</li>
+  </ul>
+</div>
+
+<script>
+/* ---------- data and window art ---------- */
+const COL = { g: 'var(--gold)', s: 'var(--silver)', b: 'var(--bronze)', n: 'var(--nograde)' };
+const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+const r = rng(7);
+const PROG = Array.from({ length: 107 }, (_, i) => { if (i >= 58) return null; const x = r(); return x < .45 ? 'g' : x < .7 ? 's' : x < .88 ? 'b' : 'n'; });
+const CATS = [['God', 1, 12], ['Fall', 13, 19], ['Salvation', 20, 38]];
+const pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
+const sector = (r0, r1, a0, a1) => { const L = a1 - a0 > Math.PI ? 1 : 0; return `M${pt(r1, a0)}A${r1} ${r1} 0 ${L} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 ${L} 0 ${pt(r0, a0)}Z`; };
+const THEMES = [[1, 12], [13, 19], [20, 38], [39, 42], [43, 62], [63, 81], [82, 87], [88, 97], [98, 107]];
+function svg() {
+  const s = 2 * Math.PI / 107; let out = '';
+  THEMES.forEach(([a, b]) => { out += `<path d="${sector(21, 60, (a - 1) * s, b * s)}" fill="#fff" fill-opacity=".07" stroke-width=".9"/>`; });
+  PROG.forEach((g, i) => { out += `<path d="${sector(64, 96, i * s, (i + 1) * s)}" fill="${g ? COL[g] : '#fff'}" fill-opacity="${g ? .85 : .07}"/>`; });
+  return `<svg viewBox="-100 -100 200 200">${out}<circle r="20" fill="#fff" fill-opacity=".07" stroke="#2f2f2f" stroke-width=".8"/><circle r="62" class="rim"/><circle r="60" class="edge"/><circle r="64" class="edge"/><circle r="97.5" class="rim"/><circle r="95.5" class="edge"/><circle r="99.4" class="edge"/></svg>`;
+}
+wIn.innerHTML = wOut.innerHTML = svg();
+const tile = (q) => { const g = PROG[q - 1]; return g ? `<span style="background:${COL[g]}">${q}</span>` : `<span class="new">${q}</span>`; };
+const nums = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+page.innerHTML = `<div class="head"><div class="l"><button class="back" id="back" aria-label="Back">‹</button>Your window</div><div class="r">▶ ↗</div></div>
+  <div class="pagewin"></div>
+  <p class="hintp">Tap on the window to choose a question or category, or select below.</p>
+  <div class="medals">${[['gold', 25], ['silver', 15], ['bronze', 10], ['nograde', 8]].map(([c, n]) => `<span><i style="background:var(--${c})"></i>${n}</span>`).join('')}<span><i style="border:1px solid var(--line)"></i>49</span></div>
+  <div class="div">Part 1 · What man is to believe</div>
+  ${CATS.map(([n, a, b]) => `<div class="cat"><b>${n}<small>Q${a}–${b}</small></b><div class="sq">${nums(a, b).map(tile).join('')}</div></div>`).join('')}`;
+
+/* ---------- options ---------- */
+// Decided: each line turns on its own, about an upright line, right side forward.
+const O = { mode: 'items', axis: 'y', dir: 1, depth: 0, corners: 'top' };
+document.querySelectorAll('.seg').forEach((seg) => seg.addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+  const v = b.dataset.v; O[seg.dataset.k] = isNaN(v) ? v : +v;
+  // Mid-turn, the new choice is picked up when the turn ends; otherwise play it straight away to show the change.
+  // Background choices just show the inside; turn choices replay the turn.
+  if (seg.dataset.bg !== undefined) { if (!busy) setRest('page'); return; }
+  if (!busy) { setRest('home'); thereAndBack(1); }
+}));
+ms.oninput = () => (msOut.textContent = ms.value);
+
+/* ---------- geometry ----------
+ * Together: the wall turns about the window's centre on Home (187.5, 287), and the page is its other side, so where
+ * the page's window sits is worked out in the wall's own, unturned, coordinates (a level turn flips top and bottom).
+ * One after another: the wall never turns; the window turns and moves on its own. */
+const AXY = 287, PAGE_CY = 68 + 115;
+const rot = (a) => (O.axis === 'y' ? `rotateY(${a}deg)` : `rotateX(${a}deg)`);
+const wallT = (a, z = 0) => `translateZ(${z}px) ${rot(a)}`;
+const winDy = () => (O.mode === 'wall' && O.axis === 'x' ? 2 * AXY - PAGE_CY : PAGE_CY) - AXY;
+const winT = (t, own) => `translate(0px, ${winDy() * t}px) scale(${1 + (230 / 300 - 1) * t}) ${rot(own)}`;
+const homeItems = () => [...home.children].filter((x) => !x.classList.contains('winspace'));
+const pageItems = () => [...page.children].filter((x) => !x.classList.contains('pagewin'));
+
+let state = 'home', busy = false;
+function setRest(where) {
+  const atPage = where === 'page', A = 180 * O.dir;
+  phone.classList.toggle('items', O.mode === 'items');
+  phone.classList.toggle('at-page', atPage);
+  phone.classList.toggle('at-home', !atPage);
+  // Lifted 1px off the wall on each side, so the glass is never level with the page behind it.
+  wOut.style.transform = 'translateZ(1px)';
+  wIn.style.transform = `${rot(180)} translateZ(1px)`;
+  homeItems().forEach((x) => (x.style.transform = O.mode === 'items' && atPage ? rot(90 * O.dir) : ''));
+  pageItems().forEach((x) => (x.style.transform = O.mode === 'items' && !atPage ? rot(-90 * O.dir) : ''));
+  if (O.mode === 'wall') {
+    page.style.transform = rot(180);
+    wall.style.transform = wallT(atPage ? A : 0);
+    fw.style.transform = winT(atPage ? 1 : 0, 0);
+  } else {
+    page.style.transform = wall.style.transform = '';
+    fw.style.transform = winT(atPage ? 1 : 0, atPage ? A : 0);
+  }
+  state = where;
+}
+
+/* ---------- the turn ---------- */
+const EASE = 'cubic-bezier(.55,0,.25,1)';
+async function turn(toPage, slow = 1) {
+  if (busy || (state === 'page') === toPage) return;
+  busy = true;
+  phone.classList.remove('at-home', 'at-page');
+  const D = +ms.value * slow, A = 180 * O.dir;
+  const a0 = toPage ? 0 : A, a1 = toPage ? A : 0, t0 = toPage ? 0 : 1, t1 = toPage ? 1 : 0;
+  const opt = (duration, delay = 0, easing = EASE) => ({ duration, delay, easing, fill: 'both' });
+  const anims = [];
+  if (O.mode === 'wall') {
+    const z = O.depth ? -700 : 0;
+    anims.push(
+      wall.animate([{ transform: wallT(a0) }, { transform: wallT(A / 2, z), offset: .5 }, { transform: wallT(a1) }], opt(D)),
+      fw.animate([{ transform: winT(t0, 0) }, { transform: winT(t1, 0) }], opt(D)),
+    );
+  } else {
+    // The side being left turns away line by line, top first; then the other side's lines turn in.
+    const leave = toPage ? homeItems() : pageItems(), arrive = toPage ? pageItems() : homeItems();
+    // Each line takes a quarter of the time; the lines start spread across the first (or second) half.
+    const away = (toPage ? 90 : -90) * O.dir, each = D * .25, gap = (D * .25) / (Math.max(leave.length, arrive.length) - 1);
+    leave.forEach((x, i) => anims.push(x.animate([{ transform: rot(0) }, { transform: rot(away) }], opt(each, i * gap, 'cubic-bezier(.5,0,1,.7)'))));
+    arrive.forEach((x, i) => anims.push(x.animate([{ transform: rot(-away) }, { transform: rot(0) }], opt(each, D * .5 + i * gap, 'cubic-bezier(0,.3,.5,1)'))));
+    anims.push(fw.animate([{ transform: winT(t0, a0) }, { transform: winT(t1, a1) }], opt(D)));
+  }
+  // The inside wall fades in (or out) over its own stretch of the turn.
+  const st = V.bgStart / 100, en = Math.min(1, st + V.bgLen / 100), o0 = toPage ? 0 : 1, o1 = 1 - o0;
+  anims.push(ibg.animate([{ opacity: o0, offset: 0 }, { opacity: o0, offset: st }, { opacity: o1, offset: en }, { opacity: o1, offset: 1 }], { duration: D, fill: 'both' }));
+  await Promise.all(anims.map((x) => x.finished));
+  setRest(toPage ? 'page' : 'home');
+  anims.forEach((x) => x.cancel());
+  busy = false;
+}
+const wait = (m) => new Promise((ok) => setTimeout(ok, m));
+async function thereAndBack(slow) {
+  if (busy) return;
+  if (state === 'page') { await turn(false, slow); await wait(400); }
+  await turn(true, slow); await wait(1200 * slow); await turn(false, slow);
+}
+fw.onclick = () => turn(state === 'home');
+back.onclick = () => turn(false);
+play.onclick = () => thereAndBack(1);
+slowplay.onclick = () => thereAndBack(3);
+
+/* ---------- inside background ---------- */
+const SLIDERS = [
+  ['Inside wall', null],
+  ['hue', 'Colour (hue)', 15, 50, 1, 36, '°'],
+  ['sat', 'Colour strength', 0, 60, 1, 20, '%'],
+  ['light', 'Lightness', 65, 95, 1, 83, '%'],
+  ['Bricks', null],
+  ['brickW', 'Brick length', 20, 90, 1, 51, 'px'],
+  ['brickH', 'Brick height', 8, 34, 1, 23, 'px'],
+  ['mortar', 'Line thickness', .5, 4, .25, 2.5, 'px'],
+  ['lineDark', 'Line darkness', 2, 40, 1, 13, ''],
+  ['brickOp', 'Brick strength', 0, 1, .05, .45, ''],
+  ['reach', 'Reach from corner', 60, 420, 5, 195, 'px'],
+  ['solid', 'Full strength before fading', 0, 90, 1, 49, '%'],
+  ['During the turn', null],
+  ['bgStart', 'Background starts changing at', 0, 95, 1, 23, '% of the turn'],
+  ['bgLen', 'Background change takes', 5, 100, 1, 70, '% of the turn'],
+];
+const V = {};
+sliders.innerHTML = SLIDERS.map(([k, label, min, max, step, val, unit]) => {
+  if (!label) return `<div class="group">${k}</div>`;
+  V[k] = val;
+  return `<label class="sl">${label}<output id="o-${k}">${val}${unit}</output><input type="range" data-s="${k}" data-u="${unit}" min="${min}" max="${max}" step="${step}" value="${val}"></label>`;
+}).join('');
+sliders.addEventListener('input', (e) => {
+  const k = e.target.dataset.s; if (!k) return;
+  V[k] = +e.target.value;
+  document.getElementById('o-' + k).textContent = e.target.value + e.target.dataset.u;
+  paintBg();
+  if (!busy && state === 'home') setRest('page'); // show the inside while tuning it
+});
+document.querySelector('[data-bg]').addEventListener('click', () => setTimeout(paintBg));
+
+function paintBg() {
+  const base = `hsl(${V.hue} ${V.sat}% ${V.light}%)`, line = `hsl(${V.hue} ${V.sat}% ${V.light - V.lineDark}%)`;
+  ibg.style.background = base;
+  // Running bond: each row is offset by half a brick from the one above.
+  const w = V.brickW, h = V.brickH, m = V.mortar;
+  const tile = `<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h * 2}'><g stroke='${line}' stroke-width='${m}' fill='none'><path d='M0 ${m / 2}H${w}M0 ${h + m / 2}H${w}M${m / 2} 0V${h}M${w / 2} ${h}V${h * 2}'/></g></svg>`;
+  bricks.style.backgroundImage = `url("data:image/svg+xml,${encodeURIComponent(tile)}")`;
+  bricks.style.opacity = V.brickOp;
+  const at = { all: ['0 0', '100% 0', '0 100%', '100% 100%'], top: ['0 0', '100% 0'], bottom: ['0 100%', '100% 100%'] }[O.corners];
+  const mask = at.map((p) => `radial-gradient(circle at ${p}, #000 ${(V.reach * V.solid) / 100}px, transparent ${V.reach}px)`).join(', ');
+  bricks.style.webkitMaskImage = bricks.style.maskImage = mask;
+  cfg.textContent = `background ${base}\nlines ${line}\nbricks ${w}×${h}px, lines ${m}px, strength ${V.brickOp}\ncorners ${O.corners}, reach ${V.reach}px, full strength for ${V.solid}%\nbackground changes from ${V.bgStart}% for ${V.bgLen}% of the turn`;
+}
+paintBg();
+setRest('home');
+</script>
+</body>
+</html>

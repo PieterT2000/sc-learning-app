@@ -60,6 +60,18 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         </section>
       ))}
 
+      <p className="mt-8 text-[12px] leading-relaxed text-muted">
+        Inside the window:{' '}
+        <a className="underline" href="https://commons.wikimedia.org/wiki/File:Interior,_St_Albans_Cathedral_17.jpg" target="_blank" rel="noreferrer">
+          Interior, St Albans Cathedral
+        </a>{' '}
+        by HJ Mitchell,{' '}
+        <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
+          CC BY 4.0
+        </a>
+        , blurred and recoloured.
+      </p>
+
       {/* The sheets are placed against the screen, not the page, which may be scrolled. */}
       <div className={`fixed inset-0 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
         <SettingsSheet open={open === 'options'} onClose={close} title="Learning options" />

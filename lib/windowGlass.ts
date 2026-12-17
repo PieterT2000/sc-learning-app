@@ -40,7 +40,8 @@ const FS = `
 precision highp float;
 varying vec2 vUv;
 uniform vec2 res, tilt; uniform float t, anySel, build;
-uniform sampler2D prog, emblem;
+uniform sampler2D prog, emblem, inside;
+uniform float outside, pan;
 uniform float cb[${CATEGORIES.length + 1}], sb[${SECTIONS.length + 1}];
 uniform vec3 mB, mS, mG;
 
@@ -52,7 +53,9 @@ const float lw = .007, age = 1.25, mottle = .6, paint = .25, wavy = .55;
 // a day with light cloud
 const vec3 skyTop = vec3(.247, .525, .839), skyBot = vec3(.749, .878, .969), sunCol = vec3(1., .965, .863);
 const vec3 cloudL = vec3(1.), cloudD = vec3(.718, .769, .824);
-const vec2 sunPos = vec2(.45, .6); const float sunAmt = .7, cover = .5;
+const vec2 sunPos = vec2(.34, .45); const float sunAmt = .7, cover = .5;
+// ponytail: tuned by eye; lower SKY_ZOOM to zoom in further, raise SKY_SHIFT for more depth
+const float SKY_ZOOM = .75, SKY_SHIFT = .3;
 vec2 LD2;   // where the light comes from; it moves as the window tilts
 
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
@@ -71,8 +74,7 @@ float grade(float i){ return floor(cell(i).r*255./60. + .5); }
 
 vec3 medal(float g){ return g < 2.5 ? mB : g < 3.5 ? mS : mG; }
 
-vec3 sky(vec2 q){
-  q -= tilt*.1;   // the sky shifts a little behind the glass as the window tilts
+vec3 skyOut(vec2 q){
   vec3 c = mix(skyBot, skyTop, smoothstep(-1., 1.1, q.y));
   float sd = length(q - sunPos);
   c += sunCol*sunAmt*(exp(-sd*sd*3.)*.45 + exp(-sd*sd*60.)*.9);
@@ -81,6 +83,19 @@ vec3 sky(vec2 q){
   float cv = smoothstep(.62 - cover*.42, .80 - cover*.42, cl);
   float shade = smoothstep(.35, .85, fbm(cq*1.7 + vec2(.0, .22)));
   return mix(c, mix(cloudL, cloudD, shade), cv*min(1., .55 + cover));
+}
+// From outside (Home), the clear glass shows the cathedral inside: a photo already blurred and recoloured
+// (public/window/st-albans-lady-chapel.jpg, 4:3), a little below its middle, dark beyond its edges.
+// From inside, the sky. Either is zoomed in a little and slides behind the glass as the window tilts,
+// and slides sideways (pan) as the window turns through the wall, as if walking past it.
+vec3 sky(vec2 q){
+  // Zoomed in a little, so the view can slide well behind the glass without showing its edge.
+  q = q*SKY_ZOOM - tilt*SKY_SHIFT + vec2(pan, 0.);
+  if (outside < .5) return skyOut(q);
+  vec2 uv = vec2(.5 + q.x*.375, .48 + q.y*.5);
+  vec2 off = max(-uv, uv - 1.);   // how far past the photo's edge
+  float dark = smoothstep(0., .08, max(off.x, off.y));
+  return mix(texture2D(inside, clamp(uv, .002, .998)).rgb, vec3(.06, .055, .05), dark);
 }
 
 // What a point is: broad lead (metal = 1) or glass with its nearest thin lead, solder joint, piece id and whether it is picked.
@@ -354,6 +369,8 @@ export interface Glass {
   set(progress: ProgressState, selected?: ReadonlySet<number>): void;
   /** Draws one frame. t in seconds; tilt each way from -1 to 1; build from 0 (nothing) to 1 (the whole window). */
   draw(t: number, tilt?: [number, number], build?: number): void;
+  /** From outside (Home) the clear glass shows the cathedral inside; from inside, the sky. */
+  setOutside(on: boolean): void;
 }
 
 /** A WebGL window on this canvas, or null where WebGL isn't available. */
@@ -392,6 +409,20 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
   const tProg = tex(0, gl.NEAREST), tEm = tex(1, gl.LINEAR);
   gl.uniform1i(U('prog'), 0);
   gl.uniform1i(U('emblem'), 1);
+  // The inside of the cathedral: dark grey until the photo has loaded.
+  const tIn = tex(2, gl.LINEAR);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, 1, 1, 0, gl.RGB, gl.UNSIGNED_BYTE, new Uint8Array([80, 77, 73]));
+  gl.uniform1i(U('inside'), 2);
+  const photo = new Image();
+  photo.onload = () => {
+    if (gl.isContextLost()) return;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, tIn);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, photo);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  };
+  photo.src = '/window/st-albans-lady-chapel.jpg';
   gl.uniform1fv(U('cb'), [0, ...CATEGORIES.map((c) => c.to)]);
   gl.uniform1fv(U('sb'), [0, ...SECTIONS.map((c) => c.to)]);
   gl.uniform3fv(U('mB'), MEDALS.bronze);
@@ -435,9 +466,13 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
       gl.uniform1f(U('t'), t);
       gl.uniform2f(U('tilt'), tilt[0], tilt[1]);
       gl.uniform1f(U('build'), build);
+      gl.uniform1f(U('pan'), panNow);
       gl.clearColor(0, 0, 0, 0);
       gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    },
+    setOutside(on) {
+      gl.uniform1f(U('outside'), on ? 1 : 0);
     },
   };
 }
@@ -458,6 +493,12 @@ export async function windowImage(progress: ProgressState, size: number): Promis
   out.getContext('2d')!.drawImage(c, 0, 0);
   c.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
   return out;
+}
+
+/** How far the view behind the glass is slid sideways, in window radii; set while the window turns. */
+let panNow = 0;
+export function setPan(x: number) {
+  panNow = x;
 }
 
 /* ---------------- tilt: the phone's orientation, shared by every window ---------------- */
@@ -490,7 +531,7 @@ export function askForTilt() {
     .then((r) => r === 'granted' && window.addEventListener('deviceorientation', onOrient))
     .catch(() => {});
 }
-/** A finger dragging on Home tilts the window instead, while it is down. */
+/** A finger dragging on the screen tilts the window instead, while it is down. */
 const drag = { on: false, x: 0, y: 0, dx: 0, dy: 0 };
 export function startDrag(x: number, y: number) {
   Object.assign(drag, { on: true, x, y, dx: 0, dy: 0 });
@@ -503,9 +544,6 @@ export function moveDrag(x: number, y: number) {
 }
 export function endDrag() {
   drag.on = false;
-}
-export function dragging() {
-  return drag.on;
 }
 /** Each way from -1 to 1: the drag while there is one, else the phone. */
 export function currentTilt(): [number, number] {

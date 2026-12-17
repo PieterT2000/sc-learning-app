@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tapping the window · ways into its page</title>
+<style>
+  :root {
+    --accent: #3d5a80; --page: #f8f7f4; --card: #faf9f6; --ink: #2a2a2a; --muted: #888; --line: #d0cec8;
+    --gold: #e0ac10; --silver: #a9bfd3; --bronze: #a45d2b; --nograde: #55524d;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "Noto Serif", Georgia, "Times New Roman", serif; background: #e9e9e7; color: var(--ink); padding: 32px 24px 64px; }
+  header { max-width: 1240px; margin: 0 auto 18px; }
+  header h1 { font-size: 22px; font-weight: 600; }
+  header p { font-size: 14px; color: #555; margin-top: 6px; line-height: 1.55; max-width: 900px; }
+  .controls { position: sticky; top: 0; z-index: 50; background: #e9e9e7ee; backdrop-filter: blur(6px); padding: 12px 0; margin: 0 auto 22px; max-width: 1240px; display: flex; flex-wrap: wrap; gap: 12px 22px; align-items: center; font-size: 14px; color: #555; border-bottom: 1px solid #d4d4d0; }
+  .controls button, .play { font: inherit; font-size: 14px; border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 8px 16px; cursor: pointer; }
+  .controls label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+  .row { display: flex; gap: 44px 34px; justify-content: center; flex-wrap: wrap; align-items: flex-start; }
+  .cell { width: 375px; }
+  .cell .tag { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+  .cell h2 { font-size: 17px; font-weight: 600; }
+  .cell p.why { font-size: 13px; color: #555; line-height: 1.55; margin: 6px 0 10px; min-height: 104px; }
+  .cell .bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; font-size: 12px; color: var(--muted); }
+  .cell ul { font-size: 12.5px; color: #555; line-height: 1.55; margin: 14px 0 0 18px; }
+
+  .notes { max-width: 1000px; margin: 48px auto 0; font-size: 14px; color: #444; line-height: 1.6; }
+  .notes h3 { font-size: 16px; color: var(--ink); margin: 22px 0 6px; }
+  .notes ul { padding-left: 20px; } .notes li { margin-bottom: 6px; }
+
+  /* ---------- phone ---------- */
+  .phone { width: 375px; height: 760px; border-radius: 40px; background: var(--page); border: 1px solid #cfcfcb; box-shadow: 0 18px 50px rgba(0,0,0,.12); position: relative; overflow: hidden; user-select: none; perspective: 900px; }
+  .layer { position: absolute; inset: 0; background: var(--page); }
+  .home { display: flex; flex-direction: column; align-items: center; padding: 56px 24px 0; }
+  .brand { font-size: 38px; font-weight: 500; letter-spacing: .5px; }
+  .sub { font-size: 14px; color: var(--muted); margin: 4px 0 0; }
+  .winspace { height: 300px; flex: none; margin: 18px 0 0; }
+  .hint { font-size: 14px; color: var(--muted); margin: 12px 0 24px; }
+  .btn { height: 56px; width: 100%; border-radius: 999px; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 18px; margin-bottom: 12px; }
+  .links { display: flex; flex-direction: column; align-items: center; gap: 18px; margin-top: 12px; font-size: 18px; color: var(--muted); }
+
+  .page { padding: 20px 24px 0; opacity: 0; pointer-events: none; }
+  .in-page .page { opacity: 1; pointer-events: auto; }
+  .in-page .home { pointer-events: none; }
+  .head { height: 44px; display: flex; align-items: center; justify-content: space-between; }
+  .head .l { display: flex; align-items: center; gap: 4px; font-size: 20px; font-weight: 600; }
+  .head .back { width: 32px; height: 32px; margin-left: -8px; border: 0; background: none; cursor: pointer; font: inherit; font-size: 30px; line-height: 1; color: var(--ink); }
+  .head .r { display: flex; gap: 14px; color: var(--ink); opacity: .7; font-size: 18px; }
+  .pagewin { height: 238px; }
+  .body .hintp { text-align: center; font-size: 13px; color: var(--muted); margin: 6px auto 8px; max-width: 290px; line-height: 1.35; }
+  .medals { margin: 0 auto 4px; width: max-content; display: flex; gap: 10px; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; background: var(--card); font-size: 12px; }
+  .medals span { display: inline-flex; align-items: center; gap: 4px; }
+  .medals i { width: 14px; height: 14px; border-radius: 50%; display: inline-block; }
+  .div { margin: 14px 0 0 2px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.1px; color: var(--muted); display: flex; gap: 10px; align-items: center; }
+  .div::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+  .cat { margin-top: 10px; }
+  .cat b { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; padding-bottom: 6px; }
+  .cat b small { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .sq { display: flex; flex-wrap: wrap; gap: 3px; }
+  .sq span { width: 30px; height: 30px; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: #fff; }
+  .sq span.new { background: #fff; color: var(--muted); border: 1px solid var(--line); }
+
+  /* the window, floating above both screens */
+  .fw { position: absolute; border-radius: 50%; z-index: 5; cursor: pointer; transform-origin: center; will-change: transform; }
+  .fw svg { width: 100%; height: 100%; display: block; border-radius: 50%; background: linear-gradient(#6ea6d6, #d3e5f3); }
+  .fw path { stroke: #2f2f2f; stroke-width: .55; }
+  .fw .rim { fill: none; stroke: #f4f4f2; stroke-width: 4; }
+  .fw .edge { fill: none; stroke: #2f2f2f; stroke-width: .7; }
+  .press .fw { transform: scale(.97); filter: brightness(1.08); }
+  .shade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; z-index: 1; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tapping the window · ways into its page</h1>
+  <p>Seven ways for a tap on Home's window to open the window's page. <b>A</b> is what the app does now. Tap a window to open, ‹ to come back, or use ▶ under each phone to play there and back. The grid is shortened to fit the phone.</p>
+</header>
+<div class="controls">
+  <button id="all">▶ Play all</button>
+  <label><input type="checkbox" id="slow"> Slow motion (×3)</label>
+  <label><input type="checkbox" id="back" checked> Play the way back too</label>
+</div>
+<div class="row" id="row"></div>
+
+<div class="notes">
+  <h3>Why A feels wrong</h3>
+  <ul>
+    <li>The window gets <b>smaller</b> when you tap it (300px to 230px). A tap on a thing usually means "show me more of this", and the eye reads shrinking as going back or away.</li>
+    <li>Home disappears in a single frame, so for about half a second there is a window floating on a blank page before the header and grid fade in. Nothing tells you where you are going.</li>
+    <li>The grid has no visible link to the window: it simply fades in. The approved page mockup had the squares flying out of their panes, but that part isn't built.</li>
+    <li>The README says the window "spins towards you"; the build only glides it.</li>
+  </ul>
+  <h3>Things that help whichever movement is picked</h3>
+  <ul>
+    <li><b>Clear Home first:</b> let Home's title and buttons leave (sink and fade, about 200ms) before or while the window moves, so the window is the one thing the eye follows.</li>
+    <li><b>Show where it lands:</b> bring the header in from the top and the grid up from the bottom, so the page arrives around the window rather than appearing at once.</li>
+    <li><b>Grow before shrinking:</b> a short lift (scale up a little, with a shadow) on the tap, then the move. The tap gets an answer straight away, before the window heads for its smaller spot.</li>
+    <li><b>The way back mirrors the way in:</b> ‹ should run the same movement in reverse, so the two screens feel like one place.</li>
+    <li><b>Show it can be tapped:</b> the line "Tap the window to view your progress" does the job now; a slow glint across the glass every so often, or panes lighting up on press, would say the same without words.</li>
+  </ul>
+</div>
+
+<script>
+/* ---------- data ---------- */
+const COL = { g: 'var(--gold)', s: 'var(--silver)', b: 'var(--bronze)', n: 'var(--nograde)' };
+const rng = (s) => () => ((s = (s * 16807) % 2147483647) / 2147483647);
+const r = rng(7);
+const PROG = Array.from({ length: 107 }, (_, i) => { if (i >= 58) return null; const x = r(); return x < .45 ? 'g' : x < .7 ? 's' : x < .88 ? 'b' : 'n'; });
+// Shortened for the phone: the first division only.
+const CATS = [['God', 1, 12], ['Fall', 13, 19], ['Salvation', 20, 38]];
+
+/* ---------- window ---------- */
+const pt = (r, a) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
+const sector = (r0, r1, a0, a1) => { const L = a1 - a0 > Math.PI ? 1 : 0; return `M${pt(r1, a0)}A${r1} ${r1} 0 ${L} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 ${L} 0 ${pt(r0, a0)}Z`; };
+const THEMES = [[1, 12], [13, 19], [20, 38], [39, 42], [43, 62], [63, 81], [82, 87], [88, 97], [98, 107]];
+function svg() {
+  const s = 2 * Math.PI / 107; let out = '';
+  THEMES.forEach(([a, b]) => { out += `<path d="${sector(21, 60, (a - 1) * s, b * s)}" fill="#fff" fill-opacity=".07" stroke-width=".9"/>`; });
+  PROG.forEach((g, i) => { out += `<path d="${sector(64, 96, i * s, (i + 1) * s)}" fill="${g ? COL[g] : '#fff'}" fill-opacity="${g ? .85 : .07}"/>`; });
+  return `<svg viewBox="-100 -100 200 200">${out}<circle r="20" fill="#fff" fill-opacity=".07" stroke="#2f2f2f" stroke-width=".8"/><circle r="62" class="rim"/><circle r="60" class="edge"/><circle r="64" class="edge"/><circle r="97.5" class="rim"/><circle r="95.5" class="edge"/><circle r="99.4" class="edge"/></svg>`;
+}
+const WIN_SVG = svg();
+
+/* where the window sits on each screen, in the phone's pixels */
+const SPOT = { home: { x: 37.5, y: 137, s: 300 }, page: { x: 72.5, y: 68, s: 230 } };
+
+/* ---------- variants ---------- */
+const EASE = 'cubic-bezier(.45,0,.2,1)';
+const OUT = 'cubic-bezier(.2,.8,.2,1)';
+const VARIANTS = [
+  { key: 'A', tag: 'Now', name: 'Shrink into place',
+    why: 'What the app does today. Home vanishes at once, the window glides up and shrinks into its spot, and the header and grid fade in once it has nearly arrived.',
+    pros: ['Already built', 'Fast'], cons: ['The window shrinks on a tap', 'Blank page for half a second', 'Grid has no link to the window'],
+    run: now },
+  { key: 'B', tag: 'Zoom in', name: 'Through the glass',
+    why: 'The window grows towards you until you pass through the glass, and the page is waiting on the other side with the small window settling at its top. Tapping means "go in", so the window grows rather than shrinks.',
+    pros: ['Matches what a tap means', 'Feels like entering the window'], cons: ['The window you tapped seems to vanish and come back', 'Busiest of the seven'],
+    run: zoom },
+  { key: 'C', tag: 'Clear and dock', name: 'Home clears, then the window docks',
+    why: 'Home\'s title and buttons sink away first, the window lifts a little on the tap, then glides to the top. The header drops in from above and the grid rises from below, so the page arrives around it.',
+    pros: ['The window is the only thing to follow', 'Smallest change from today'], cons: ['Still shrinks, though after a lift'],
+    run: dock },
+  { key: 'D', tag: 'Panes pour out', name: 'The window becomes the grid',
+    why: 'As in C, but every pane flies out of the window into its square in the grid. Shows that the grid is the window laid out flat. This is what the approved page mockup described.',
+    pros: ['Explains the page without words', 'Feels rewarding as progress grows'], cons: ['Long; would need to be quick after the first time', 'Squares below the screen fly off-screen'],
+    run: pour },
+  { key: 'E', tag: 'Sheet', name: 'Page slides up as a sheet',
+    why: 'The page slides up from the bottom as a sheet and carries the window up with it, while Home dims and steps back behind. A familiar phone pattern; swiping down would close it.',
+    pros: ['Familiar from other apps', 'Home stays behind, so "back" is obvious'], cons: ['Less special', 'The page is a full screen, not a sheet'],
+    run: sheet },
+  { key: 'F', tag: 'Spin', name: 'Spins towards you',
+    why: 'The window turns on its upright like a coin, its back face becomes the page, and the window settles at the top. What the README describes now ("spins towards you and fades into the window\'s own page").',
+    pros: ['Memorable', 'Fits a window that turns'], cons: ['A flat window turning reads as flipping a card', 'Hard to make the back face look like a page'],
+    run: spin },
+  { key: 'G', tag: 'Opens out', name: 'The window opens into the page',
+    why: 'The page opens outwards from the window\'s circle, like light coming through the glass to fill the screen, while the window glides to the top. The page grows out of the window you tapped.',
+    pros: ['Clear cause and effect: the page comes from the window', 'Short and calm'], cons: ['The window still shrinks, though the growing circle carries the eye'],
+    run: reveal },
+];
+
+/* ---------- helpers ---------- */
+const slow = () => (document.getElementById('slow').checked ? 3 : 1);
+const anim = (el, frames, dur, delay = 0, easing = EASE) =>
+  el.animate(frames, { duration: dur * slow(), delay: delay * slow(), easing, fill: 'both' });
+const wait = (ms) => new Promise((ok) => setTimeout(ok, ms * slow()));
+const done = (as) => Promise.all(as.map((a) => a.finished)).then(() => as.forEach((a) => a.cancel()));
+function place(ph, where) {
+  const p = SPOT[where];
+  Object.assign(ph.fw.style, { left: p.x + 'px', top: p.y + 'px', width: p.s + 'px', height: p.s + 'px' });
+  ph.el.classList.toggle('in-page', where === 'page');
+  ph.where = where;
+}
+// The transform that puts the window, sitting at `to`, where it was at `from` (centre-based).
+function fromTo(from, to) {
+  const a = SPOT[from], b = SPOT[to], k = a.s / b.s;
+  return `translate(${a.x + a.s / 2 - (b.x + b.s / 2)}px, ${a.y + a.s / 2 - (b.y + b.s / 2)}px) scale(${k})`;
+}
+const homeBits = (ph) => [...ph.home.children].filter((x) => !x.classList.contains('winspace'));
+const pageBits = (ph) => [ph.page.querySelector('.head'), ph.page.querySelector('.body')];
+
+/* A · now */
+async function now(ph, go) {
+  const to = go ? 'page' : 'home', from = go ? 'home' : 'page';
+  place(ph, to);
+  const as = [anim(ph.fw, [{ transform: fromTo(from, to) }, { transform: 'none' }], 550)];
+  const layer = go ? ph.page : ph.home;
+  (go ? pageBits(ph) : homeBits(ph)).forEach((x) => as.push(anim(x, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 350, 450)));
+  as.push(anim(layer, [{ opacity: 1 }, { opacity: 1 }], 1));
+  await done(as);
+}
+
+/* B · zoom through the glass */
+async function zoom(ph, go) {
+  if (go) {
+    const as = homeBits(ph).map((x) => anim(x, [{ opacity: 1 }, { opacity: 0, transform: 'scale(1.08)' }], 260));
+    as.push(anim(ph.fw, [{ transform: 'none', opacity: 1 }, { transform: 'scale(3.2)', opacity: 0 }], 460, 0, 'cubic-bezier(.5,0,.9,.6)'));
+    await done(as);
+    place(ph, 'page');
+    await done([
+      anim(ph.page, [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], 380, 0, OUT),
+      anim(ph.fw, [{ opacity: 0, transform: 'scale(1.6)' }, { opacity: 1, transform: 'none' }], 420, 60, OUT),
+    ]);
+  } else {
+    await done([
+      anim(ph.page, [{ opacity: 1 }, { opacity: 0, transform: 'scale(1.06)' }], 280),
+      anim(ph.fw, [{ opacity: 1 }, { opacity: 0, transform: 'scale(.6)' }], 280),
+    ]);
+    place(ph, 'home');
+    const as = homeBits(ph).map((x) => anim(x, [{ opacity: 0, transform: 'scale(1.08)' }, { opacity: 1, transform: 'none' }], 380, 80, OUT));
+    as.push(anim(ph.fw, [{ opacity: 0, transform: 'scale(2.4)' }, { opacity: 1, transform: 'none' }], 460, 0, OUT));
+    await done(as);
+  }
+}
+
+/* C · clear and dock (D builds on it) */
+async function dock(ph, go, extra) {
+  const lift = 'scale(1.05)', shadow = 'drop-shadow(0 14px 22px rgba(0,0,0,.25))';
+  if (go) {
+    const as = homeBits(ph).map((x, i) => anim(x, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(16px)' }], 220, i * 30));
+    as.push(anim(ph.fw, [{ transform: 'none' }, { transform: lift, filter: shadow }], 160, 0, OUT));
+    await done(as);
+    place(ph, 'page');
+    const k = fromTo('home', 'page');
+    const bs = [
+      anim(ph.fw, [{ transform: `${k} ${lift}`, filter: shadow }, { transform: 'none', filter: 'none' }], 520),
+      anim(ph.page.querySelector('.head'), [{ opacity: 0, transform: 'translateY(-18px)' }, { opacity: 1, transform: 'none' }], 320, 300, OUT),
+    ];
+    if (extra) bs.push(...extra(ph));
+    else bs.push(anim(ph.page.querySelector('.body'), [{ opacity: 0, transform: 'translateY(60px)' }, { opacity: 1, transform: 'none' }], 420, 300, OUT));
+    await done(bs);
+  } else {
+    const as = [
+      anim(ph.page.querySelector('.head'), [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-18px)' }], 220),
+      anim(ph.page.querySelector('.body'), [{ opacity: 1 }, { opacity: 0, transform: 'translateY(60px)' }], 260),
+    ];
+    await done(as);
+    place(ph, 'home');
+    const bs = [anim(ph.fw, [{ transform: fromTo('page', 'home') }, { transform: 'none' }], 480)];
+    homeBits(ph).forEach((x, i) => bs.push(anim(x, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 300, 280 + i * 40, OUT)));
+    await done(bs);
+  }
+}
+
+/* D · panes pour out into the grid */
+function pour(ph, go) {
+  return dock(ph, go, (ph) => {
+    const body = ph.page.querySelector('.body'), phone = ph.el.getBoundingClientRect(), p = SPOT.page;
+    const as = [...body.querySelectorAll('.sq span, .hintp, .medals, .div, .cat b')].filter((x) => !x.dataset.q)
+      .map((x) => anim(x, [{ opacity: 0 }, { opacity: 1 }], 300, 500));
+    body.querySelectorAll('.sq span').forEach((c) => {
+      const q = +c.dataset.q, a = (q - .5) * 2 * Math.PI / 107, rad = p.s / 2 * .8;
+      const cx = p.x + p.s / 2 + rad * Math.sin(a), cy = p.y + p.s / 2 - rad * Math.cos(a);
+      const b = c.getBoundingClientRect();
+      const dx = cx - (b.left - phone.left + b.width / 2), dy = cy - (b.top - phone.top + b.height / 2);
+      as.push(anim(c, [{ transform: `translate(${dx}px, ${dy}px) rotate(${a}rad) scale(.28, .9)`, opacity: .9 }, { transform: 'none', opacity: 1 }], 700, 420 + q * 8, 'cubic-bezier(.55,0,.2,1)'));
+    });
+    return as;
+  });
+}
+
+/* E · sheet */
+async function sheet(ph, go) {
+  const k = fromTo(go ? 'home' : 'page', go ? 'page' : 'home');
+  place(ph, go ? 'page' : 'home');
+  ph.el.classList.add('in-page'); // keep the page drawn while it slides
+  const down = { transform: 'translateY(100%)', borderRadius: '24px 24px 0 0' }, up = { transform: 'none', borderRadius: '24px 24px 0 0' };
+  const as = [
+    anim(ph.page, go ? [down, up] : [up, down], 520, 0, go ? OUT : EASE),
+    anim(ph.home, go ? [{}, { transform: 'scale(.93)', opacity: .5 }] : [{ transform: 'scale(.93)', opacity: .5 }, {}], 520),
+    anim(ph.fw, [{ transform: k }, { transform: 'none' }], 520, 0, go ? OUT : EASE),
+  ];
+  await done(as);
+  ph.el.classList.toggle('in-page', go);
+}
+
+/* F · spin towards you */
+async function spin(ph, go) {
+  if (go) {
+    const as = homeBits(ph).map((x) => anim(x, [{ opacity: 1 }, { opacity: 0 }], 300));
+    as.push(anim(ph.fw, [{ transform: 'none' }, { transform: 'rotateY(90deg) scale(1.25)' }], 340, 0, 'cubic-bezier(.5,0,1,.6)'));
+    await done(as);
+    place(ph, 'page');
+    await done([
+      anim(ph.page, [{ opacity: 0, transform: 'rotateY(-25deg) scale(.96)' }, { opacity: 1, transform: 'none' }], 420, 0, OUT),
+      anim(ph.fw, [{ transform: 'rotateY(-90deg)' }, { transform: 'none' }], 420, 120, OUT),
+    ]);
+  } else {
+    await done([
+      anim(ph.page, [{ opacity: 1 }, { opacity: 0, transform: 'rotateY(-25deg) scale(.96)' }], 300),
+      anim(ph.fw, [{ transform: 'none' }, { transform: 'rotateY(-90deg)' }], 300, 0, 'cubic-bezier(.5,0,1,.6)'),
+    ]);
+    place(ph, 'home');
+    const as = homeBits(ph).map((x) => anim(x, [{ opacity: 0 }, { opacity: 1 }], 380, 100));
+    as.push(anim(ph.fw, [{ transform: 'rotateY(90deg) scale(1.25)' }, { transform: 'none' }], 420, 0, OUT));
+    await done(as);
+  }
+}
+
+/* G · the window opens into the page */
+async function reveal(ph, go) {
+  const h = SPOT.home, c = `${h.x + h.s / 2}px ${h.y + h.s / 2}px`;
+  const small = `circle(${h.s / 2}px at ${c})`, big = `circle(520px at ${c})`; // just reaches the farthest corner
+  place(ph, go ? 'page' : 'home');
+  ph.el.classList.add('in-page');
+  const as = [
+    // Tinted like light through the glass while it spreads, so the growing circle can be seen.
+    anim(ph.page, go ? [{ clipPath: small, backgroundColor: '#d6e4f1' }, { clipPath: big, backgroundColor: '#f8f7f4' }] : [{ clipPath: big, backgroundColor: '#f8f7f4' }, { clipPath: small, backgroundColor: '#d6e4f1' }], 600, 0, go ? 'cubic-bezier(.4,0,.2,1)' : 'cubic-bezier(.6,0,.8,.4)'),
+    anim(ph.fw, [{ transform: fromTo(go ? 'home' : 'page', go ? 'page' : 'home') }, { transform: 'none' }], 560),
+    ...homeBits(ph).map((x) => anim(x, go ? [{}, { opacity: 0 }] : [{ opacity: 0 }, {}], 260, go ? 0 : 300)),
+    ...pageBits(ph).map((x) => anim(x, go ? [{ opacity: 0 }, {}] : [{}, { opacity: 0 }], 300, go ? 250 : 0)),
+  ];
+  await done(as);
+  ph.el.classList.toggle('in-page', go);
+}
+
+/* ---------- build ---------- */
+const tile = (q) => { const g = PROG[q - 1]; return g ? `<span data-q="${q}" style="background:${COL[g]}">${q}</span>` : `<span data-q="${q}" class="new">${q}</span>`; };
+const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const PHONE = `
+  <div class="layer home">
+    <div class="brand">Catechesis</div>
+    <div class="sub">Learn the Westminster Shorter Catechism</div>
+    <div class="winspace"></div>
+    <div class="hint">Tap the window to view your progress</div>
+    <div class="btn">Jump in →</div>
+    <div class="btn">Practise Category →</div>
+    <div class="links"><span>Catechism Reference</span><span>Settings</span></div>
+  </div>
+  <div class="layer page">
+    <div class="head"><div class="l"><button class="back" aria-label="Back">‹</button>Your window</div><div class="r">▶ ↗</div></div>
+    <div class="pagewin"></div>
+    <div class="body">
+      <p class="hintp">Tap on the window to choose a question or category, or select below.</p>
+      <div class="medals">${[['gold', 25], ['silver', 15], ['bronze', 10], ['nograde', 8]].map(([c, n]) => `<span><i style="background:var(--${c})"></i>${n}</span>`).join('')}<span><i style="border:1px solid var(--line)"></i>49</span></div>
+      <div class="div">Part 1 · What man is to believe</div>
+      ${CATS.map(([n, a, b]) => `<div class="cat"><b>${n}<small>Q${a}–${b}</small></b><div class="sq">${range(a, b).map(tile).join('')}</div></div>`).join('')}
+    </div>
+  </div>
+  <div class="fw">${WIN_SVG}</div>`;
+
+const phones = VARIANTS.map((v) => {
+  const cell = document.createElement('div');
+  cell.className = 'cell';
+  cell.innerHTML = `<div class="tag">${v.key} · ${v.tag}</div><h2>${v.name}</h2><p class="why">${v.why}</p>
+    <div class="bar"><button class="play">▶ Play</button><span>tap the window · ‹ to go back</span></div>
+    <div class="phone">${PHONE}</div>
+    <ul>${v.pros.map((x) => `<li>+ ${x}</li>`).join('')}${v.cons.map((x) => `<li>− ${x}</li>`).join('')}</ul>`;
+  document.getElementById('row').append(cell);
+  const el = cell.querySelector('.phone');
+  const ph = { v, el, fw: el.querySelector('.fw'), home: el.querySelector('.home'), page: el.querySelector('.page'), busy: false };
+  place(ph, 'home');
+  const go = async (toPage) => {
+    if (ph.busy || (ph.where === 'page') === toPage) return;
+    ph.busy = true;
+    await v.run(ph, toPage);
+    ph.busy = false;
+  };
+  ph.fw.addEventListener('pointerdown', () => ph.where === 'home' && el.classList.add('press'));
+  addEventListener('pointerup', () => el.classList.remove('press'));
+  ph.fw.addEventListener('click', () => go(true));
+  el.querySelector('.back').addEventListener('click', () => go(false));
+  ph.play = async () => {
+    if (ph.busy) return;
+    if (ph.where === 'page') { await go(false); await wait(400); }
+    await go(true);
+    if (document.getElementById('back').checked) { await wait(1100); await go(false); }
+  };
+  cell.querySelector('.play').addEventListener('click', ph.play);
+  return ph;
+});
+document.getElementById('all').addEventListener('click', () => phones.forEach((p) => p.play()));
+</script>
+</body>
+</html>
