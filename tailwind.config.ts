@@ -48,10 +48,15 @@ const config: Config = {
           from: { opacity: '0', transform: 'translateY(8px)' },
           to: { opacity: '1', transform: 'none' },
         },
+        drop: {
+          from: { opacity: '0', transform: 'translateY(-24px)' },
+          to: { opacity: '1', transform: 'none' },
+        },
       },
       animation: {
         micpulse: 'micpulse 2s infinite',
         rise: 'rise .35s .45s both',
+        drop: 'drop .35s .45s both',
         wiggle: 'wiggle .3s ease-in-out infinite',
         'wiggle-x': 'wiggle-x .3s ease-in-out infinite',
       },
