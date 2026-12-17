@@ -2,18 +2,19 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { questionMark, type ProgressState } from '@/lib/progressStore';
-import { CATEGORIES, createGlass, currentTilt, dragging, listenForTilt, RADII, TOTAL, type Glass } from '@/lib/windowGlass';
+import { CATEGORIES, covers, createGlass, currentTilt, dragging, listenForTilt, RADII, SECTIONS, TOTAL, type Glass } from '@/lib/windowGlass';
 
 /**
  * The user's progress as a round stained-glass window, drawn live by lib/windowGlass.ts.
- * Over the glass sits an invisible copy of its panes, petals and centre, for tapping and
+ * Over the glass sits an invisible copy of its panes, petals (the inner half for the category, each outer piece
+ * for a section) and centre, for tapping and
  * picking (data-q, data-set) and for the outline round what is picked.
  *
  * The window tilts with the phone, or with a finger dragged anywhere on Home, and its light moves with it.
  */
 
 const STEP = (2 * Math.PI) / TOTAL;
-const R = { centre: RADII.centre * 100, petalsOut: RADII.petalsOut * 100, panesIn: RADII.panesIn * 100, panesOut: RADII.panesOut * 100 };
+const R = { centre: RADII.centre * 100, petalsMid: RADII.petalsMid * 100, petalsOut: RADII.petalsOut * 100, panesIn: RADII.panesIn * 100, panesOut: RADII.panesOut * 100 };
 const pt = (r: number, a: number) => `${(r * Math.sin(a)).toFixed(2)} ${(-r * Math.cos(a)).toFixed(2)}`;
 function sector(r0: number, r1: number, a0: number, a1: number) {
   const large = a1 - a0 > Math.PI ? 1 : 0;
@@ -31,7 +32,6 @@ export function RoseWindow({
   size,
   onOpen,
   selected,
-  selectedSet,
   rotation = 0,
   intro = false,
 }: {
@@ -40,10 +40,8 @@ export function RoseWindow({
   size: number | string;
   /** Called when the window is tapped. Without it the window is for picking questions. */
   onOpen?: () => void;
-  /** Questions to pick out; the rest of the glass fades back while any are picked. */
+  /** Questions to pick out; the rest of the glass fades back while any are picked. A petal piece, or the centre, all of whose questions are picked is picked out too. */
   selected?: ReadonlySet<number>;
-  /** A category id or 'all' (the centre) picked as a whole. */
-  selectedSet?: string | null;
   /** Degrees, animated. */
   rotation?: number;
   /** Build the window piece by piece as it appears, then wobble it to show it can be tilted. */
@@ -126,8 +124,8 @@ export function RoseWindow({
   }, []);
 
   useEffect(() => {
-    glass.current?.set(progress, selected, selectedSet);
-  }, [progress, selected, selectedSet, noGlass]);
+    glass.current?.set(progress, selected);
+  }, [progress, selected, noGlass]);
 
   const learned = range(1, TOTAL).filter((id) => questionMark(progress, id) !== 'new').length;
   const label = `Your window: ${learned} of ${TOTAL} questions learned`;
@@ -168,9 +166,18 @@ export function RoseWindow({
               <path
                 key={c.id}
                 data-set={c.id}
-                d={sector(R.centre, R.petalsOut, (c.from - 1) * STEP, c.to * STEP)}
+                d={sector(R.centre, R.petalsMid, (c.from - 1) * STEP, c.to * STEP)}
                 {...hit}
-                {...outline(selectedSet === c.id || selectedSet === 'all')}
+                {...outline(covers(selected, c))}
+              />
+            ))}
+            {SECTIONS.map((s) => (
+              <path
+                key={s.id}
+                data-set={s.id}
+                d={sector(R.petalsMid, R.petalsOut, (s.from - 1) * STEP, s.to * STEP)}
+                {...hit}
+                {...outline(covers(selected, s))}
               />
             ))}
             {range(1, TOTAL).map((id) => (
@@ -182,7 +189,7 @@ export function RoseWindow({
                 {...outline(!!selected?.has(id))}
               />
             ))}
-            <circle r={R.centre} data-set="all" {...hit} {...outline(selectedSet === 'all')} />
+            <circle r={R.centre} data-set="all" {...hit} {...outline(covers(selected, { from: 1, to: TOTAL }))} />
           </svg>
         </div>
       </div>
