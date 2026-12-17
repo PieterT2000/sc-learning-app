@@ -14,7 +14,7 @@ import {
   migrateFeedbackLevel,
   type FeedbackLevel,
 } from './feedbackLevels';
-import { DEFAULT_LISTEN_WAIT, LISTEN_WAITS, type ListenWait } from './handsFreeConfig';
+import { DEFAULT_LISTEN_WAIT, normaliseListenWait, type ListenWait } from './handsFreeConfig';
 import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './scoring';
 
 const STORAGE_KEY = 'catechism-voice-progress-v4';
@@ -259,9 +259,7 @@ export function normaliseSettings(s: Settings): Settings {
     out.feedbackLevel = level;
     out.readAnswer = out.readAnswer || readAnswer;
   }
-  if (!LISTEN_WAITS.some((w) => w.id === out.listenWait)) {
-    out.listenWait = (out.listenWait as string) === '3' ? '1.5' : DEFAULT_LISTEN_WAIT;
-  }
+  out.listenWait = normaliseListenWait(out.listenWait);
   return out;
 }
 

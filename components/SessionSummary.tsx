@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { LEVEL_RANK, type Level } from '@/lib/scoring';
-import { MARK_RANK, type CatechismQuestion, type Mark } from '@/lib/progressStore';
+import { MARK_RANK, loadSettings, type CatechismQuestion, type Mark } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { WordChips } from './WordChips';
 import { DockButton, GradeBar } from './HandsFreeMode';
@@ -60,6 +60,7 @@ export function SessionSummary({
   onDone: () => void;
 }) {
   const [small, setSmall] = useState(false);
+  const [showDetail] = useState(() => loadSettings().feedbackLevel !== 'none');
   const [filter, setFilter] = useState<Filter>(null);
   const [secs] = useState(() => Math.round((Date.now() - startedAt) / 1000));
   // A second tap on Next for the last question lands here: ignore the bottom buttons briefly.
@@ -345,7 +346,7 @@ export function SessionSummary({
                     )}
                   </div>
                   <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{a.question.question}</p>
-                  <Detail a={a} />
+                  {showDetail && <Detail a={a} />}
                 </div>
               ))}
               {filter === null && !list.length && (

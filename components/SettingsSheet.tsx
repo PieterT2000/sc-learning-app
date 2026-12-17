@@ -4,7 +4,7 @@ import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadSettings, saveSettings, type Settings } from '@/lib/progressStore';
 import { FEEDBACK_LEVELS } from '@/lib/feedbackLevels';
 import { useBackLayer } from '@/lib/useBackLayer';
-import { LISTEN_WAITS } from '@/lib/handsFreeConfig';
+import { FOREVER_STEP, listenWaitFromStep, listenWaitLabel, listenWaitStep } from '@/lib/handsFreeConfig';
 import { X } from 'lucide-react';
 
 const group = 'mt-3.5 text-[11px] uppercase tracking-[1.2px] text-muted';
@@ -167,7 +167,11 @@ export const SettingsSheet = memo(function SettingsSheet({
         options={FEEDBACK_LEVELS}
         value={s.feedbackLevel}
         onChange={(feedbackLevel) => set({ feedbackLevel })}
+        last
       />
+      <p className="border-b border-[#ececec] pb-2.5 text-sm text-muted">
+        {FEEDBACK_LEVELS.find((f) => f.id === s.feedbackLevel)?.blurb}
+      </p>
       <Toggle label="Read answer back" on={s.readAnswer} onChange={(readAnswer) => set({ readAnswer })} last />
 
       <div className={group}>Answering</div>
@@ -179,14 +183,20 @@ export const SettingsSheet = memo(function SettingsSheet({
       />
       <Toggle label="Voice commands" on={s.sayDone} onChange={(sayDone) => set({ sayDone })} last />
 
-      <div id="opt-listen" className={group}>Listening time</div>
-      <Radios
-        name="listen-wait"
-        labelledBy="opt-listen"
-        options={LISTEN_WAITS}
-        value={s.listenWait}
-        onChange={(listenWait) => set({ listenWait })}
-        last
+      <div className="flex items-center justify-between">
+        <label htmlFor="opt-listen" className={group}>Listening time</label>
+        <span className="mt-3.5 text-[15px] text-ink">{listenWaitLabel(s.listenWait)}</span>
+      </div>
+      <input
+        id="opt-listen"
+        type="range"
+        min={1}
+        max={FOREVER_STEP}
+        step={1}
+        value={listenWaitStep(s.listenWait)}
+        aria-valuetext={s.listenWait === 'forever' ? 'No limit' : `${s.listenWait} seconds`}
+        onChange={(e) => set({ listenWait: listenWaitFromStep(Number(e.target.value)) })}
+        className="my-2.5 w-full cursor-pointer accent-accent"
       />
 
       <p className="mt-3 text-center text-[13px] text-muted">

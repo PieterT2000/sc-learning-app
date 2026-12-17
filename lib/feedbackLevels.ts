@@ -17,9 +17,9 @@ export const FEEDBACK_LEVELS: ReadonlyArray<{
   label: string;
   blurb: string;
 }> = [
-  { id: 'full', label: 'Full', blurb: 'Grade, feedback sentence and word chips' },
-  { id: 'limited', label: 'Limited', blurb: 'Grade and word chips' },
-  { id: 'none', label: 'None', blurb: 'Grade only' },
+  { id: 'full', label: 'Full', blurb: 'Grade, your graded answer, and a customised feedback message' },
+  { id: 'limited', label: 'Limited', blurb: 'Grade and your graded answer' },
+  { id: 'none', label: 'None', blurb: 'Only see your grade' },
 ];
 
 /**
