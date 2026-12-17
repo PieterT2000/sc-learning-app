@@ -234,8 +234,8 @@ void main(){
     float lum = dot(s, vec3(.299,.587,.114));
     float m = fbm(gp*9. + seed*13.);
     float streak = noise(vec2(dot(gp, vec2(.8,.6))*4. + seed*20., dot(gp, vec2(-.6,.8))*60.));
-    if (h.g < .5) {
-      // clear glass that has aged
+    if (h.g < 1.5) {
+      // clear glass that has aged: not answered, or answered with no grade
       col = s*clearC*(.9 + .08*seed);
       col = mix(col, vec3(lum)*1.02, .2*min(age, 1.2));   // old glass dulls the colour of the sky
       col *= .94 + .12*(streak - .5)*mottle + .1*(m - .5)*mottle;
