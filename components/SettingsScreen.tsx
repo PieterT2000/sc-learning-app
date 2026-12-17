@@ -1,15 +1,48 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, MoreHorizontal, RotateCcw, type LucideIcon } from 'lucide-react';
-import { resetProgress } from '@/lib/progressStore';
+import { ChevronLeft, ChevronRight, Medal, MoreHorizontal, RotateCcw, type LucideIcon } from 'lucide-react';
+import { MARK_LABELS, MARK_BLURBS, resetProgress } from '@/lib/progressStore';
+import { gradeAnswer } from '@/lib/scoring';
+import { MARK_STYLE } from './markStyles';
 import { Sheet, SettingsSheet } from './SettingsSheet';
+import { WordChips } from './WordChips';
 
-type Open = 'options' | 'reset' | null;
+type Open = 'options' | 'grading' | 'reset' | null;
+
+// The grading guide's examples, Gold to no grade, all answers to Q1 ("Man's chief end is to glorify God, and to enjoy
+// him for ever."). Graded by the real grader, so the chips and feedback always match the app's.
+const GRADING_EXAMPLES = [
+  {
+    takes: 'Every word of the answer, in order. Spelling, spacing ("forever"), punctuation and hesitations ("um") are forgiven.',
+    said: 'Mans chief end is um to glorify God and to enjoy him forever',
+  },
+  {
+    takes: "The catechism's own key words, in its order. Small words around them can slip.",
+    said: 'The chief end of man is to glorify God and to enjoy him for ever',
+  },
+  {
+    takes: 'Every key idea, in any order, in your own words. "Praise" counts for "glorify", "the Bible" for "the Word of God".',
+    said: 'We are made to praise God and delight in him always',
+  },
+  {
+    takes: 'A key idea is missing, or a "not" or "never" was added that turns the meaning round.',
+    said: "Man's chief end is to glorify God and to enjoy him",
+  },
+].map((e) => {
+  const g = gradeAnswer({ id: 1 }, e.said);
+  return { ...e, level: g.level, diffs: g.diffs, feedback: g.feedback };
+});
 
 // Groups of rows, as in design/home/home-v2.html.
 const GROUPS: [string, { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean }[]][] = [
-  ['Learning', [{ id: 'options', label: 'Learning options', icon: MoreHorizontal }]],
+  [
+    'Learning',
+    [
+      { id: 'options', label: 'Learning options', icon: MoreHorizontal },
+      { id: 'grading', label: 'How grading works', icon: Medal },
+    ],
+  ],
   ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
 ];
 
@@ -63,6 +96,30 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
       {/* The sheets are placed against the screen, not the page, which may be scrolled. */}
       <div className={`fixed inset-0 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
         <SettingsSheet open={open === 'options'} onClose={close} title="Learning options" />
+
+        <Sheet open={open === 'grading'} onClose={close} title="How grading works">
+          <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">
+            <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
+              Your answer is graded on its meaning, not just its words. Fixed rules, not an AI, do the grading, so the same answer always gets the
+              same medal. Each answer gets the highest medal it reaches. These examples answer Q1, &ldquo;What is the chief end of man?&rdquo;
+            </p>
+            {GRADING_EXAMPLES.map((e) => (
+              <section key={e.level} className="mt-4 border-t border-line pt-3">
+                <div className="flex items-center gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${MARK_STYLE[e.level].tile}`}>{MARK_LABELS[e.level]}</span>
+                  <span className={`text-sm font-medium ${MARK_STYLE[e.level].text}`}>{MARK_BLURBS[e.level]}</span>
+                </div>
+                <p className="mt-1.5 text-[15px] leading-relaxed text-ink">{e.takes}</p>
+                <p className="mt-2 text-[13px] text-muted">You say: &ldquo;{e.said}&rdquo;</p>
+                <WordChips diffs={e.diffs} info={false} className="mt-1.5 rounded-xl bg-card p-3 text-[14px] leading-[1.8]" />
+                {e.level !== 'gold' && <p className="mt-1.5 text-[13px] italic text-muted">{e.feedback}</p>}
+              </section>
+            ))}
+            <p className="mt-4 border-t border-line pt-3 text-[13px] text-muted">
+              Chips: green is correct, red is incorrect, grey is missing. Your window keeps the best medal each question has reached.
+            </p>
+          </div>
+        </Sheet>
 
         <Sheet open={open === 'reset'} onClose={close} title="Reset progress">
           <p className="mt-3 text-[15px] text-ink">Clears every pane of your window.</p>
