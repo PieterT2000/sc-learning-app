@@ -4,12 +4,26 @@ import { useEffect, useRef } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { getAllQuestions, questionMark, type ProgressState } from '@/lib/progressStore';
 import { useBackLayer } from '@/lib/useBackLayer';
+import { useTapGuard } from '@/lib/useTapGuard';
 import { Medal } from './SessionSummary';
 
 const QUESTIONS = getAllQuestions();
 
 /** Bottom padding for a page under the card: enough to scroll its last row clear of it. */
 export const POPUP_ROOM = 'pb-[calc(var(--popup-h,0px)+80px)]';
+
+/** Scrolls the page so the line or tile just picked isn't hidden behind the card. */
+export function keepAbovePopup(el: Element | null | undefined) {
+  // Two frames: the card is drawn and measured, and the page given its room, first.
+  requestAnimationFrame(() =>
+    requestAnimationFrame(() => {
+      const card = document.querySelector('[data-popup]');
+      if (!el || !card) return;
+      const over = el.getBoundingClientRect().bottom + 12 - card.getBoundingClientRect().top;
+      if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' });
+    }),
+  );
+}
 
 /**
  * The card above Start on the window's page and Categories: each picked
@@ -38,6 +52,7 @@ export function QuestionPopup({
 }) {
   useBackLayer(true, onClear);
   const boxRef = useRef<HTMLDivElement>(null);
+  const guard = useTapGuard();
   useEffect(() => {
     const box = boxRef.current!;
     const root = document.documentElement;
@@ -49,7 +64,7 @@ export function QuestionPopup({
     };
   }, []);
   return (
-    <div ref={boxRef} className={`fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5 ${hidden ? 'invisible' : ''}`}>
+    <div ref={boxRef} data-popup {...guard} className={`fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5 ${hidden ? 'invisible' : ''}`}>
       <div
         key={ids.join()}
         style={{ maxHeight }}
@@ -79,8 +94,8 @@ export function QuestionPopup({
             </div>
           );
         })}
-        <div className="sticky bottom-0 -mx-[18px] border-t border-line bg-white py-2.5 text-center">
-          <button onClick={onClear} className="cursor-pointer border-0 bg-transparent p-0 text-sm text-muted">
+        <div className="sticky bottom-0 -mx-[18px] border-t border-line bg-white">
+          <button onClick={onClear} className="press-tint block w-full cursor-pointer border-0 bg-transparent py-2.5 text-center text-sm text-muted">
             Clear selection
           </button>
         </div>

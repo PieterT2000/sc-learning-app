@@ -10,7 +10,7 @@ import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
 import { StartBar } from './StartBar';
-import { POPUP_ROOM, QuestionPopup } from './QuestionPopup';
+import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
 /**
  * Home (design/home/home-v2.html) and the window's page
@@ -42,6 +42,8 @@ export const HOLD_MS = 600;
 
 interface Drag {
   from: number;
+  /** The question pressed: a tile, or a pane of the window. */
+  el: Element;
   /** Picking several: after a hold, or once the finger reaches another question. */
   multi: boolean;
   /** This question was the only one picked: a tap unpicks it. */
@@ -291,6 +293,10 @@ export function WindowScreens({
       clearTimeout(d.hold);
       drag.current = null;
       setSelecting(false);
+      // The question under the finger at the end, or else the one it started on.
+      keepAbovePopup(
+        document.elementFromPoint(d.x, d.y)?.closest('[data-q]') ?? d.el,
+      );
       if (!tapped || d.multi) return;
       setSet(null);
       if (pickingRef.current) setSel(rangeOf(d, d.from));
@@ -351,6 +357,7 @@ export function WindowScreens({
     const base = set ? new Set<number>() : new Set(sel);
     const d: Drag = {
       from: q,
+      el,
       multi: false,
       only: !set && sel.size === 1 && sel.has(q),
       on: !base.has(q),
@@ -401,7 +408,10 @@ export function WindowScreens({
     }
     const t = e.target as Element;
     const s = t.closest<HTMLElement | SVGElement>('[data-set]');
-    if (s) return pickSet(s.dataset.set!);
+    if (s) {
+      keepAbovePopup(s);
+      return pickSet(s.dataset.set!);
+    }
     if (t.closest('button')) return;
     clear();
   };
@@ -575,15 +585,18 @@ export function WindowScreens({
               </div>
               {CATEGORIES.filter((c) => c.from >= d.from && c.to <= d.to).map((c, j) => (
                 <div key={c.id} className={j === 0 ? 'mt-3' : 'mt-5'}>
-                  <button
-                    data-set={c.id}
-                    className="press-tint flex w-full cursor-pointer items-baseline justify-between gap-2.5 rounded-md border-0 bg-transparent pb-1.5 pt-0 text-left text-ink"
-                  >
-                    <span className={`text-sm font-semibold ${set === c.id ? 'underline underline-offset-[3px]' : ''}`}>
+                  {/* Only the title picks the category; the space beside it clears, like any gap. */}
+                  <div className="flex items-baseline justify-between gap-2.5 pb-1.5">
+                    <button
+                      data-set={c.id}
+                      className={`press-tint cursor-pointer rounded-md border-0 bg-transparent p-0 text-left text-sm font-semibold text-ink ${
+                        set === c.id ? 'underline underline-offset-[3px]' : ''
+                      }`}
+                    >
                       {c.label}
-                    </span>
+                    </button>
                     <small className="shrink-0 text-xs text-muted">{range(c.from, c.to)}</small>
-                  </button>
+                  </div>
                   <div className="flex flex-wrap gap-[3px]">
                     {idsForQuestionSet(c.id).map((q) => {
                       const on = sel.has(q);
