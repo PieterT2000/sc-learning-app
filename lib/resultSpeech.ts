@@ -12,8 +12,8 @@ export interface Utterance {
  * What to say out loud about a graded answer. The grade comes first; Full adds
  * the feedback sentence (word chips can't be spoken, so Limited says the same
  * as None), and `readAnswer` adds the catechism answer. When most of an answer
- * is missing, the answer itself is the feedback, so it is read out at every
- * level. With AI feedback switched on, full feedback on an ungraded answer waits
+ * is missing, the answer itself is the feedback, so it is read out at Full and
+ * Limited, but not at None. With AI feedback switched on, full feedback on an ungraded answer waits
  * for the model's phrasing (which falls back to the fixed sentences) and hands
  * it to `onFeedback` so the screen matches.
  */
@@ -39,7 +39,7 @@ export async function resultUtterances(
     utterances.push({ text: feedback });
   }
 
-  if (readAnswer || grade.answerAsFeedback) {
+  if (readAnswer || (grade.answerAsFeedback && level !== 'none')) {
     utterances.push({ text: `The answer is. ${correctAnswer}`, rate: 0.9 });
   }
 
