@@ -176,7 +176,7 @@ export function WindowScreens({
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const [title, , ...rest] = [...root.children];
     const made = [
-      title.animate([{ opacity: 0 }, {}], { duration: 1000, easing: 'ease-out', fill: 'backwards' }),
+      title.animate([{ opacity: 0, transform: 'translateY(-24px)' }, {}], { duration: 1000, easing: 'ease-out', fill: 'backwards' }),
       ...rest.map((el, i) =>
         el.animate([{ opacity: 0, transform: 'translateY(14px)' }, {}], {
           duration: 600,
@@ -525,7 +525,7 @@ export function WindowScreens({
       className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? POPUP_ROOM : 'pb-32'}`}
     >
       {home ? (
-        <div key="home-title" className={`mb-[18px] text-center ${fade}`}>
+        <div key="home-title" className={`mb-[18px] text-center ${switched ? 'animate-drop' : ''}`}>
           <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
           <p className="text-sm text-muted">Learn the Westminster Shorter Catechism</p>
         </div>
