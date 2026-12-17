@@ -62,6 +62,7 @@ export function SessionSummary({
   const [small, setSmall] = useState(false);
   const [showDetail] = useState(() => loadSettings().feedbackLevel !== 'none');
   const [filter, setFilter] = useState<Filter>(null);
+  const [revealed, setRevealed] = useState<Set<number>>(() => new Set());
   const [secs] = useState(() => Math.round((Date.now() - startedAt) / 1000));
   // A second tap on Next for the last question lands here: ignore the bottom buttons briefly.
   const [ready, setReady] = useState(false);
@@ -334,21 +335,44 @@ export function SessionSummary({
               {...swipe}
               className="min-h-0 flex-1 animate-rise overflow-y-auto motion-reduce:animate-none px-[22px] pb-5 pt-1 [scrollbar-width:none]"
             >
-              {list.map((a) => (
-                <div key={a.question.id} className="border-b border-line pb-[18px] pt-4">
-                  <div className="mb-2 flex items-center gap-2.5 text-[13px] text-muted">
-                    <Medal level={a.result.level} size={22} up={isUp(a)} />
-                    Question {a.question.id}
-                    {filter === 'up' && (
-                      <span className="ml-auto flex items-center gap-[5px]">
-                        <Medal level={a.before} size={16} /> → <Medal level={a.after} size={20} />
-                      </span>
+              {!showDetail && list.length > 0 && (
+                <p className="pt-3 text-center text-xs text-muted">Tap a question to see its answer</p>
+              )}
+              {list.map((a) => {
+                const id = a.question.id;
+                const head = (
+                  <>
+                    <div className="mb-2 flex items-center gap-2.5 text-[13px] text-muted">
+                      <Medal level={a.result.level} size={22} up={isUp(a)} />
+                      Question {id}
+                      {filter === 'up' && (
+                        <span className="ml-auto flex items-center gap-[5px]">
+                          <Medal level={a.before} size={16} /> → <Medal level={a.after} size={20} />
+                        </span>
+                      )}
+                    </div>
+                    <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{a.question.question}</p>
+                  </>
+                );
+                return (
+                  <div key={id} className="border-b border-line pb-[18px] pt-4">
+                    {showDetail ? (
+                      head
+                    ) : (
+                      // With feedback off the answer stays hidden until its question is tapped.
+                      <button
+                        type="button"
+                        aria-expanded={revealed.has(id)}
+                        onClick={() => setRevealed((s) => (s.has(id) ? new Set([...s].filter((x) => x !== id)) : new Set(s).add(id)))}
+                        className="block w-full cursor-pointer border-0 bg-transparent p-0 text-left"
+                      >
+                        {head}
+                      </button>
                     )}
+                    {(showDetail || revealed.has(id)) && <Detail a={a} />}
                   </div>
-                  <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{a.question.question}</p>
-                  {showDetail && <Detail a={a} />}
-                </div>
-              ))}
+                );
+              })}
               {filter === null && !list.length && (
                 <p className="pt-6 text-center text-[15px] text-muted">
                   {answers.length ? 'Every answer was gold.' : 'No questions were answered.'}
