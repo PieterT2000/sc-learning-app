@@ -109,3 +109,28 @@ export function childSets(parent: QuestionSet): QuestionSet[] {
     (s) => s.level === parent.level + 1 && s.from >= parent.from && s.to <= parent.to,
   );
 }
+
+const LAST_ID = QUESTION_SETS[0].to;
+
+/**
+ * What the review page's Next runs after a session. A session titled after a
+ * set (a category, section, division) goes on to the next set at the same
+ * level. Any other session goes on to as many questions as it had, starting
+ * after the last one: one question leads to the next question. Null at the end
+ * of the catechism.
+ */
+export function nextSession(title: string, ids: number[]): { title: string; ids: number[] } | null {
+  const max = Math.max(...ids);
+  // Labels can repeat ("Salvation"), so the set must also hold the session's questions:
+  // all of them first, else (after a retry) just these.
+  const named = QUESTION_SETS.filter((s) => s.label === title && ids.every((id) => id >= s.from && id <= s.to));
+  const set = named.find((s) => s.to - s.from + 1 === ids.length) ?? named[0];
+  if (set) {
+    const next = QUESTION_SETS.find((s) => s.level === set.level && s.from === set.to + 1);
+    return next ? { title: next.label, ids: idsForQuestionSet(next.id) } : null;
+  }
+  if (max >= LAST_ID) return null;
+  const to = Math.min(LAST_ID, max + ids.length);
+  const next = Array.from({ length: to - max }, (_, i) => max + 1 + i);
+  return { title: next.length === 1 ? `Question ${next[0]}` : `Questions ${next[0]}–${to}`, ids: next };
+}

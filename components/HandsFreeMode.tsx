@@ -56,7 +56,7 @@ export function DockButton({
   disabled,
   wide,
 }: {
-  label: string;
+  label: React.ReactNode;
   onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
   children: React.ReactNode;
   primary?: boolean;
