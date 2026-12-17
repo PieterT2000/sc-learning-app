@@ -17,8 +17,9 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
  * (design/window/page-final.html) share one window: tapping it on Home grows
  * it into place at the top of its page, a little larger so its panes are easier
  * to pick, and ‹ takes it back. On Home the window only opens the page. On its page, tap or drag across questions, tap
- * a petal or category title for a category, the centre for the whole
- * catechism, a gap to clear; Start rises while anything is picked. ▶ replays
+ * the inner half of a petal or a category title for a category, a piece of a petal's outer half for a section, the centre for the whole
+ * catechism, a gap to clear; dragging from a pane or a piece of a petal round the window picks everything it
+ * passes. Start rises while anything is picked. ▶ replays
  * the order the questions were first answered. A medal in the small panel
  * picks (or unpicks) every question with that medal.
  */
@@ -40,9 +41,21 @@ const MARK_WORDS: Record<Mark, string> = { gold: 'gold', silver: 'silver', bronz
 // ponytail: hold time to start picking several; tune if it feels slow or fast.
 export const HOLD_MS = 600;
 
-interface Drag {
+/** A run of questions: one question, or the questions of a petal's category or section. */
+interface Span {
   from: number;
-  /** The question pressed: a tile, or a pane of the window. */
+  to: number;
+}
+const mid = (s: Span) => (s.from + s.to) / 2;
+const sameSpan = (a: Span, b: Span) => a.from === b.from && a.to === b.to;
+
+interface Drag {
+  /** Where the press started, and where the finger is now. */
+  a: Span;
+  b: Span;
+  /** The press started on a petal: a tap there picks the category or section, not a question. */
+  petal: boolean;
+  /** What was pressed: a tile, a pane of the window, or a piece of a petal. */
   el: Element;
   /** Picking several: after a hold, or once the finger reaches another question. */
   multi: boolean;
@@ -50,6 +63,10 @@ interface Drag {
   only: boolean;
   on: boolean;
   base: Set<number>;
+  /** How far the finger has gone from the middle of `a` to the middle of `b`, in questions, signed. Round the window it counts on past Q107 to Q1. */
+  turn: number;
+  /** The middle of what the finger was last over. */
+  last: number;
   x: number;
   y: number;
   /** Where the press started. */
@@ -60,11 +77,36 @@ interface Drag {
   hold?: ReturnType<typeof setTimeout>;
 }
 
-/** Everything between where the press started and `q`, in question order, picked or unpicked. */
-function rangeOf(d: Drag, q: number): Set<number> {
+/** Everything from the near end of where the press started to the far end of where the finger is, the way the
+ * finger went, picked or unpicked; it wraps round past Q107. */
+function rangeOf(d: Pick<Drag, 'a' | 'b' | 'turn' | 'on' | 'base'>): Set<number> {
+  const { a, b, turn } = d;
+  const [start, n] =
+    turn >= 0 ? [a.from, turn + (b.to - mid(b)) + (mid(a) - a.from)] : [a.to, turn - (mid(b) - b.from) - (a.to - mid(a))];
   const next = new Set(d.base);
-  for (let i = Math.min(d.from, q); i <= Math.max(d.from, q); i++) d.on ? next.add(i) : next.delete(i);
+  const step = Math.sign(n);
+  for (let k = 0; k <= Math.min(Math.abs(n), TOTAL - 1); k++) {
+    const i = ((((start - 1 + step * k) % TOTAL) + TOTAL) % TOTAL) + 1;
+    d.on ? next.add(i) : next.delete(i);
+  }
   return next;
+}
+
+/** Moves the finger onto `b`. In the list, `turn` is just the distance from the start; round the window,
+ * it adds the shorter way round from the last piece, so dragging past Q107 carries on to Q1. */
+function stepTo(d: Pick<Drag, 'a' | 'b' | 'turn' | 'last'>, b: Span, ring: boolean) {
+  const q = mid(b);
+  d.turn = ring ? d.turn + ((((q - d.last) % TOTAL) + TOTAL + (TOTAL >> 1)) % TOTAL) - (TOTAL >> 1) : q - mid(d.a);
+  d.last = q;
+  d.b = b;
+}
+
+/** The question, or the petal's category or section, an element stands for; not the centre or a category title. */
+function spanOf(el: Element | null | undefined): Span | null {
+  const q = el?.closest<HTMLElement | SVGElement>('[data-q]')?.dataset.q;
+  if (q) return { from: Number(q), to: Number(q) };
+  const id = el?.closest<SVGElement>('svg [data-set]')?.dataset.set;
+  return id && id !== 'all' ? questionSetById(id) : null;
 }
 
 // Whether Home has played its opening since the app opened.
@@ -136,7 +178,7 @@ export function WindowScreens({
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const [title, , ...rest] = [...root.children];
     const made = [
-      title.animate([{ opacity: 0 }, {}], { duration: 1000, easing: 'ease-out', fill: 'backwards' }),
+      title.animate([{ opacity: 0, transform: 'translateY(-24px)' }, {}], { duration: 1000, easing: 'ease-out', fill: 'backwards' }),
       ...rest.map((el, i) =>
         el.animate([{ opacity: 0, transform: 'translateY(14px)' }, {}], {
           duration: 600,
@@ -255,19 +297,19 @@ export function WindowScreens({
   }, [home]);
 
   // A tap picks just that question (or unpicks it). Holding, Ctrl, or dragging onto
-  // another question, picks several: everything between where it started and
-  // the finger, in question order. Holding near the top or bottom edge scrolls.
+  // another question or petal, picks several: everything between where it started and
+  // the finger, in question order (round the window, the way the finger went). Holding near the top or bottom edge scrolls.
   useEffect(() => {
-    const dragTo = (q: number) => {
-      const d = drag.current!;
-      if (!d.multi && q === d.from) return;
-      d.multi = true;
-      setSet(null);
-      setSel(rangeOf(d, q));
-    };
     const at = (x: number, y: number) => {
-      const el = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-q]');
-      if (el && rootRef.current?.contains(el)) dragTo(Number(el.dataset.q));
+      const d = drag.current!;
+      const el = document.elementFromPoint(x, y);
+      const b = rootRef.current?.contains(el) ? spanOf(el) : null;
+      if (!b || (!d.multi && sameSpan(b, d.a))) return;
+      d.multi = true;
+      pressed.current = true; // the click that follows is the end of a drag, not a tap on a petal
+      stepTo(d, b, el instanceof SVGElement);
+      setSet(null);
+      setSel(rangeOf(d));
     };
     const move = (e: PointerEvent) => {
       const d = drag.current;
@@ -293,14 +335,14 @@ export function WindowScreens({
       clearTimeout(d.hold);
       drag.current = null;
       setSelecting(false);
-      // The question under the finger at the end, or else the one it started on.
+      // The question under the finger at the end, or else what it started on.
       keepAbovePopup(
         document.elementFromPoint(d.x, d.y)?.closest('[data-q]') ?? d.el,
       );
-      if (!tapped || d.multi) return;
+      if (!tapped || d.multi || d.petal) return;
       setSet(null);
-      if (pickingRef.current) setSel(rangeOf(d, d.from));
-      else setSel(d.only ? new Set() : new Set([d.from]));
+      if (pickingRef.current) setSel(rangeOf(d));
+      else setSel(d.only ? new Set() : new Set([d.a.from]));
     };
     const up = () => end(true);
     const cancel = () => end(false);
@@ -348,35 +390,43 @@ export function WindowScreens({
   const shown = replay ?? progress;
 
   const pointerDown = (e: React.PointerEvent) => {
-    const el = (e.target as Element).closest<HTMLElement>('[data-q]');
-    pressed.current = !!el;
-    if (!el) return;
+    const a = spanOf(e.target as Element);
+    const petal = !(e.target as Element).closest('[data-q]');
+    pressed.current = !!a && !petal;
+    if (!a) return;
     e.preventDefault();
-    const q = Number(el.dataset.q);
+    const q = a.from;
     // Picking several adds to what's picked, or unpicks if it starts on a picked question; it drops a picked category.
     const base = set ? new Set<number>() : new Set(sel);
     const d: Drag = {
-      from: q,
-      el,
+      a,
+      b: a,
+      petal,
+      el: e.target as Element,
       multi: false,
       only: !set && sel.size === 1 && sel.has(q),
       on: !base.has(q),
       base,
+      turn: 0,
+      last: mid(a),
       x: e.clientX,
       y: e.clientY,
       x0: e.clientX,
       y0: e.clientY,
       speed: 0,
     };
+    drag.current = d;
+    if (petal) return;
     // Shift adds everything from the last question pressed; Ctrl (or Cmd) adds or removes this one.
     if (e.shiftKey && anchor.current !== null) {
-      d.from = anchor.current;
+      d.a = { from: anchor.current, to: anchor.current };
+      d.turn = q - anchor.current;
       d.on = true;
     } else anchor.current = q;
     if (e.ctrlKey || e.shiftKey || e.metaKey) {
       d.multi = true;
       setSet(null);
-      setSel(rangeOf(d, q));
+      setSel(rangeOf(d));
     }
     d.hold = setTimeout(() => {
       if (drag.current !== d || d.multi) return;
@@ -385,9 +435,8 @@ export function WindowScreens({
       setSelecting(true);
       navigator.vibrate?.(10);
       setSet(null);
-      setSel(rangeOf(d, q));
+      setSel(rangeOf(d));
     }, HOLD_MS);
-    drag.current = d;
   };
 
   // Spins the window, the shortest way round, to put the set at the top.
@@ -486,7 +535,7 @@ export function WindowScreens({
       className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? POPUP_ROOM : 'pb-32'}`}
     >
       {home ? (
-        <div key="home-title" className={`mb-[18px] text-center ${fade}`}>
+        <div key="home-title" className={`mb-[18px] text-center ${switched ? 'animate-drop' : ''}`}>
           <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
           <p className="text-sm text-muted">Learn the Westminster Shorter Catechism</p>
         </div>
@@ -529,7 +578,6 @@ export function WindowScreens({
             size={home ? 'min(100cqw, 100cqh)' : OPEN_SIZE}
             onOpen={home ? () => switchTo(onOpenWindow) : undefined}
             selected={sel}
-            selectedSet={set}
             rotation={rot}
             intro={intro}
           />
