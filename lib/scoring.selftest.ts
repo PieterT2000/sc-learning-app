@@ -83,8 +83,11 @@ is('Q14 "not obeying" is an accepted phrase, not a reversal', 14, "Sin is not ob
 }
 
 console.log('no grade');
-is('Q3 missing one idea (our duty)', 3, 'The Scriptures teach what man is to believe concerning God', 'none');
-is('Q4 missing one attribute', 4, 'God is a Spirit, infinite, eternal, and unchangeable, in his being, wisdom, power, holiness, justice, and goodness', 'none');
+is('Q4 missing two attributes', 4, 'God is a Spirit, infinite, and unchangeable, in his being, wisdom, power, holiness, justice, and goodness', 'none');
+is('Q5 missing its only idea', 5, 'There is but one', 'none');
+console.log('bronze: one key idea may be missing');
+is('Q3 missing one idea (our duty)', 3, 'The Scriptures teach what man is to believe concerning God', 'bronze');
+is('Q4 missing one attribute', 4, 'God is a Spirit, infinite, eternal, and unchangeable, in his being, wisdom, power, holiness, justice, and goodness', 'bronze');
 is('an added "not" turns the meaning round', 1, 'Man’s chief end is not to glorify God and enjoy him for ever', 'none');
 is('nothing said', 1, '', 'none');
 {
@@ -187,14 +190,17 @@ console.log('grading dictionary');
         at++;
       }
     }
-    // Leaving any one idea out must lose the grade.
-    e.ideas.forEach((_, skip) => {
-      const said = e.ideas.filter((__, i) => i !== skip).flatMap((i) => i.words.map((w) => w[0])).join(', ');
-      if (e.ideas.length > 1 && grade(e.id, said).level !== 'none') free.push(`Q${e.id} "${e.ideas[skip].idea}"`);
-    });
+    // Leaving one idea out drops to Bronze; leaving two out loses the grade.
+    const without = (...skip: number[]) => e.ideas.filter((_, i) => !skip.includes(i)).flatMap((i) => i.words.map((w) => w[0])).join(', ');
+    if (e.ideas.length > 1) {
+      e.ideas.forEach((_, skip) => {
+        if (grade(e.id, without(skip)).level !== 'bronze') free.push(`Q${e.id} without "${e.ideas[skip].idea}"`);
+      });
+      if (grade(e.id, without(0, 1)).level !== 'none') free.push(`Q${e.id} without its first two ideas`);
+    }
   }
   check('every substitute in the dictionary is accepted', unreachable.length === 0, unreachable);
-  check('no idea can be left out and still pass', free.length === 0, free);
+  check('one idea left out is Bronze, two is no grade', free.length === 0, free);
   check('hard words are picked out per question', hardWordsFor(33).includes('imputed') && !hardWordsFor(1).includes('imputed'));
 }
 

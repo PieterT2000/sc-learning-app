@@ -18,7 +18,7 @@ The app reads a question aloud, you answer from memory, and it shows which words
 
 - **Gold:** word for word.
 - **Silver:** the key words, in order.
-- **Bronze:** every key idea, in any order, with accepted substitutes.
+- **Bronze:** every key idea but one (or the only one, if there is just one), in any order, with accepted substitutes.
 
 Each question keeps the best grade it has reached.
 
