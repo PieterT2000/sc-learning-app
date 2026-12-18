@@ -101,17 +101,30 @@ function cacheKey(text: string, rate: number): string {
   return `${rate.toFixed(2)}|${text}`;
 }
 
-async function fetchServerAudioUrl(text: string, rate: number): Promise<string | null> {
-  if (serverTtsDisabled || typeof window === 'undefined') return null;
+// Clips still being fetched, so a speak() that arrives during a prefetch waits for it
+// instead of fetching the same clip again.
+const inflight = new Map<string, Promise<string | null>>();
+
+function fetchServerAudioUrl(text: string, rate: number): Promise<string | null> {
+  if (serverTtsDisabled || typeof window === 'undefined') return Promise.resolve(null);
 
   const key = cacheKey(text, rate);
   const cached = audioCache.get(key);
   if (cached) {
     audioCache.delete(key);
     audioCache.set(key, cached); // bump to most-recently-used
-    return cached;
+    return Promise.resolve(cached);
   }
 
+  let pending = inflight.get(key);
+  if (!pending) {
+    pending = renderClip(text, rate, key).finally(() => inflight.delete(key));
+    inflight.set(key, pending);
+  }
+  return pending;
+}
+
+async function renderClip(text: string, rate: number, key: string): Promise<string | null> {
   try {
     const res = await fetch('/api/tts', {
       method: 'POST',
@@ -260,6 +273,15 @@ export function abortSpeech(): void {
       /* ignore */
     }
   }
+}
+
+/**
+ * Fetches a clip ahead of time so a later `speak()` of the same text and rate
+ * starts at once. Does nothing on the browser voice path.
+ */
+export function prefetchSpeech(text: string | undefined, opts: { rate?: number } = {}): void {
+  const trimmed = text?.trim();
+  if (trimmed) void fetchServerAudioUrl(trimmed, opts.rate ?? 0.95);
 }
 
 /**

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -14,7 +15,6 @@ import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
 import { getAllQuestions } from '@/lib/progressStore';
 import { startFromButton } from '@/lib/startFromButton';
 import { useBackLayer } from '@/lib/useBackLayer';
-import scripture from '@/lib/scripture.json';
 import {
   GAP,
   PAD_TOP,
@@ -32,7 +32,6 @@ import {
 } from '@/lib/gridCamera';
 
 const questions = getAllQuestions();
-const refsFor = (id: number) => (scripture as Record<string, string[][]>)[id] ?? [];
 
 const TAP_ZOOM = 3.6;
 const OPEN_TOP = 70; // the open question's box starts under the title
@@ -75,6 +74,11 @@ export function CatechismScreen({
   const [open, setOpen] = useState<number | null>(null); // the question Start is for
   const [detail, setDetail] = useState<{ id: number; h: number } | null>(null); // the box drawn open
   const [search, setSearch] = useState<string | null>(null);
+  // The proof texts load with this page, not with the app, as they are a third of its download.
+  const [scripture, setScripture] = useState<Record<string, string[][]>>({});
+  useEffect(() => {
+    import('@/lib/scripture.json').then((m) => setScripture(m.default as Record<string, string[][]>));
+  }, []);
 
   const cam = useRef<Cam>(FULL);
   const frame = useRef(0);
@@ -415,7 +419,7 @@ export function CatechismScreen({
             }
           >
             {questions.map((q) => {
-              const refs = refsFor(q.id);
+              const refs = scripture[q.id] ?? [];
               const shown = detail?.id === q.id || leaving?.id === q.id;
               return (
                 <div key={q.id} data-id={q.id} className="sq" style={{ height: g.ch * F }}>

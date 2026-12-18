@@ -5,7 +5,7 @@ import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from 
 import { resultUtterances } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
 import { transcribeAudio } from '@/lib/transcribeAudio';
-import { speak, abortSpeech, setSpeechMuted } from '@/lib/tts';
+import { speak, abortSpeech, setSpeechMuted, prefetchSpeech } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
@@ -464,6 +464,8 @@ export function HandsFreeMode({
       if (!retry) noAnswerCountRef.current = 0;
       setPhase('asking');
 
+      // The next question's audio is fetched while this one is asked and answered.
+      prefetchSpeech(questions[qIndex + 1]?.question);
       await speak(questions[qIndex].question);
       if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
       if (micAvailableRef.current && streamRef.current && !sttDownRef.current) startCapture();
@@ -626,6 +628,9 @@ export function HandsFreeMode({
 
     await goToQuestion(0);
   }, [goToQuestion, acquireWakeLock]);
+
+  // The first question's audio is fetched while the session opens.
+  useEffect(() => prefetchSpeech(questions[0]?.question), [questions]);
 
   // From Jump in, the opening animation plays first; null once it has finished.
   const [intro, setIntro] = useState(() =>
