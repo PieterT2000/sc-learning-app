@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, Pause, Play, Share } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Maximize2, Pause, Play, Share } from 'lucide-react';
 import {
   attemptTimes,
   getAllQuestions,
@@ -19,6 +19,7 @@ import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
+import { WindowFullScreen } from './WindowFullScreen';
 import { StartBar } from './StartBar';
 import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
@@ -30,7 +31,7 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
  * the inner half of a petal or a category title for a category, a piece of a petal's outer half for a section, the centre for the whole
  * catechism, a gap to clear; dragging from a pane or a piece of a petal round the window picks everything it
  * passes. Start rises while anything is picked. ▶ replays
- * the order the questions were first answered. A medal in the small panel
+ * the order the questions were first answered, and the last button shows the window full screen (WindowFullScreen.tsx). A medal in the small panel
  * picks (or unpicks) every question with that medal.
  */
 
@@ -178,6 +179,8 @@ export function WindowScreens({
   // The medal last tapped in the medal panel: only it says its word, so the panel stays narrow.
   const [lastMark, setLastMark] = useState<Mark | null>(null);
   const closeShare = useCallback(() => setSharing(false), []);
+  const [full, setFull] = useState(false);
+  const closeFull = useCallback(() => setFull(false), []);
   // The first Home after the app opens: the title and the sky fade in, the window builds itself over the sky, then the rest fades in.
   const [intro] = useState(() => home && !introPlayed && !glint);
   useEffect(() => {
@@ -284,7 +287,8 @@ export function WindowScreens({
     };
     const down = (e: PointerEvent) => {
       dragged = false;
-      if (!home && (e.target as Element).closest('[data-q], [data-set], button')) return;
+      // Full screen handles its own drags.
+      if (!home && (e.target as Element).closest('[data-q], [data-set], button, [data-full]')) return;
       startDrag(e.clientX, e.clientY);
       window.addEventListener('pointermove', move);
     };
@@ -574,6 +578,13 @@ export function WindowScreens({
             >
               <Share size={21} />
             </button>
+            <button
+              onClick={() => setFull(true)}
+              aria-label="Show full screen"
+              className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
+            >
+              <Maximize2 size={21} />
+            </button>
           </div>
         </div>
       )}
@@ -684,9 +695,23 @@ export function WindowScreens({
 
         </div>
       )}
+      {/* Inside the page, so tapping and dragging across its window picks questions the same way. */}
+      {!home && full && (
+        <WindowFullScreen
+          progress={shown}
+          selected={sel}
+          rotation={rot}
+          playing={!!replay}
+          hist={hist}
+          onPlay={play}
+          onShare={() => setSharing(true)}
+          onClose={closeFull}
+        />
+      )}
     </div>
     {!home && <ShareSheet open={sharing} progress={progress} onClose={closeShare} />}
-    {!home && ids.length > 0 && <QuestionPopup
+    {/* Not full screen, where it would cover the window; Start still shows. */}
+    {!home && ids.length > 0 && !full && <QuestionPopup
         ids={ids}
         progress={progress}
         onOpen={onOpenQuestion}
