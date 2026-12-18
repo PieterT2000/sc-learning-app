@@ -167,7 +167,7 @@ export function WindowScreens({
   // The medal last tapped in the medal panel: only it says its word, so the panel stays narrow.
   const [lastMark, setLastMark] = useState<Mark | null>(null);
   const closeShare = useCallback(() => setSharing(false), []);
-  // The first Home after the app opens: the title fades in, the window builds itself, then the rest fades in.
+  // The first Home after the app opens: the title and the sky fade in, the window builds itself over the sky, then the rest fades in.
   const [intro] = useState(() => home && !introPlayed && !glint);
   useEffect(() => {
     introPlayed = true;
@@ -176,9 +176,11 @@ export function WindowScreens({
     const root = rootRef.current;
     if (!intro || !progress || !root) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const [title, , ...rest] = [...root.children];
+    const [title, win, ...rest] = [...root.children];
     const made = [
-      title.animate([{ opacity: 0, transform: 'translateY(-24px)' }, {}], { duration: 1000, easing: 'ease-out', fill: 'backwards' }),
+      title.animate([{ opacity: 0, transform: 'translateY(-24px)' }, {}], { duration: 1600, easing: 'ease-out', fill: 'backwards' }),
+      // the sky and the window's outer edge fade in with the title; the rest of the window builds over them
+      win.animate([{ opacity: 0 }, {}], { duration: 1600, easing: 'ease-out', fill: 'backwards' }),
       ...rest.map((el, i) =>
         el.animate([{ opacity: 0, transform: 'translateY(14px)' }, {}], {
           duration: 600,
