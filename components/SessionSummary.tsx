@@ -1,10 +1,11 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { X } from 'lucide-react';
+import { ArrowRight, X } from 'lucide-react';
 import { LEVEL_RANK, type Level } from '@/lib/scoring';
 import { MARK_RANK, loadSettings, type CatechismQuestion, type Mark } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
+import { nextSession } from '@/lib/questionSets';
 import { WordChips } from './WordChips';
 import { DockButton, GradeBar } from './HandsFreeMode';
 
@@ -49,6 +50,7 @@ export function SessionSummary({
   answers,
   startedAt,
   onPractiseAgain,
+  onNext,
   onDone,
 }: {
   title: string;
@@ -57,6 +59,8 @@ export function SessionSummary({
   startedAt: number;
   /** Given where the tapped button's circle is, which the new session carries on into its circle. */
   onPractiseAgain: (ids: number[], from: DOMRect) => void;
+  /** Next: the next question, or the next set at the same level (lib/questionSets.ts). */
+  onNext: (title: string, ids: number[], from: DOMRect) => void;
   onDone: () => void;
 }) {
   const [small, setSmall] = useState(false);
@@ -102,6 +106,11 @@ export function SessionSummary({
   const retry = (ids: number[]) => (e: React.MouseEvent<HTMLButtonElement>) => {
     const btn = e.currentTarget;
     leave(() => onPractiseAgain(ids, (btn.firstElementChild ?? btn).getBoundingClientRect()), btn);
+  };
+  const next = questions.length ? nextSession(title, questions.map((q) => q.id)) : null;
+  const goNext = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const btn = e.currentTarget;
+    if (next) leave(() => onNext(next.title, next.ids, (btn.firstElementChild ?? btn).getBoundingClientRect()), btn);
   };
 
   const count = (l: Level) => answers.filter((a) => a.result.level === l).length;
@@ -398,6 +407,20 @@ export function SessionSummary({
           </DockButton>
           <DockButton label="Retry ungraded" wide disabled={!ungradedIds.length} onClick={retry(ungradedIds)}>
             <Medal level="none" size={20} />
+          </DockButton>
+          <DockButton
+            label={
+              <>
+                Next
+                {/* What Next starts; it takes the button's colour, so it fades with the label on leaving. */}
+                {next && <span className="line-clamp-2 text-[10px] opacity-80">{next.title}</span>}
+              </>
+            }
+            wide
+            disabled={!next}
+            onClick={goNext}
+          >
+            <ArrowRight size={22} strokeWidth={2.25} aria-hidden />
           </DockButton>
         </div>
       </div>

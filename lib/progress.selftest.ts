@@ -15,6 +15,7 @@ import {
   recordAnswer,
   recordSessionComplete,
 } from './progressStore';
+import { nextSession } from './questionSets';
 
 // progressStore only touches window.localStorage, so a Map stands in for it.
 const store = new Map<string, string>();
@@ -113,5 +114,22 @@ console.log('settings migration');
   check('an unknown level falls back to Full and keeps read answer back', u.feedbackLevel === 'full' && u.readAnswer, u);
 }
 
+console.log('\nnext session (questionSets.ts)');
+{
+  const next = (title: string, ids: number[], want: unknown, name: string) => {
+    const got = nextSession(title, ids);
+    check(name, JSON.stringify(got) === JSON.stringify(want), got);
+  };
+  next('Question 5', [5], { title: 'Question 6', ids: [6] }, 'one question leads to the next');
+  next('Question 107', [107], null, 'nothing after the last question');
+  next('God', [3, 7], { title: 'The Fall', ids: [13, 14, 15, 16, 17, 18, 19] }, 'a category leads to the next, even after a retry');
+  next('Salvation', [20, 21, 22], { title: "Christ's work in salvation", ids: [23, 24, 25, 26, 27, 28] }, 'a repeated label picks the section');
+  next('Salvation', [25], { title: 'Benefits of Salvation', ids: [32, 33, 34, 35, 36, 37, 38] }, 'a repeated label picks the category');
+  next('Prayer', [100], null, 'nothing after the last category');
+  next('3 questions', [4, 9, 2], { title: 'Questions 10–12', ids: [10, 11, 12] }, 'loose questions lead to as many after them');
+  next('3 questions', [104, 105, 2], { title: 'Questions 106–107', ids: [106, 107] }, 'stopping at the end of the catechism');
+}
+
 console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
 process.exit(failures === 0 ? 0 : 1);
+

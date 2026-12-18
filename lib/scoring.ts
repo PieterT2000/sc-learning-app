@@ -4,8 +4,8 @@
  *
  *   gold   - "Word perfect": every word of the answer, in order
  *   silver - "Almost there": the catechism's own key words, in order
- *   bronze - "Getting there": every key idea, in any order and any accepted words
- *   none   - a key idea is missing
+ *   bronze - "Getting there": every key idea but one (or the only one), in any order and any accepted words
+ *   none   - more key ideas are missing
  */
 import dictionary from './gradingDictionary.json';
 import { wordLevelDiff } from './wordDiff';
@@ -299,7 +299,8 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
   if (exact) level = 'gold';
   else if (negated) level = 'none';
   else if (ordered) level = 'silver';
-  else if (ideasCovered === ideas.length) level = 'bronze';
+  // Bronze may miss one key idea, unless the answer has only one.
+  else if (ideasCovered >= Math.max(1, ideas.length - 1)) level = 'bronze';
 
   const facts = {
     level,
@@ -348,7 +349,8 @@ function templateFeedback(
     return g.wordChanges;
   }
 
-  if (g.level === 'bronze') {
+  // Bronze with an idea missing is told about it the same way as no grade, below.
+  if (g.level === 'bronze' && !g.missingIdeas.length) {
     if (g.swaps.length) {
       const swaps = g.swaps
         .slice(0, MAX_LISTED_MISSING)

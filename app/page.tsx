@@ -137,6 +137,10 @@ export default function Home() {
           answers={summaryAnswers}
           startedAt={startedAt}
           onPractiseAgain={(ids, from) => startSession(getSessionQuestions(ids), from, true)}
+          onNext={(title, ids, from) => {
+            setSessionTitle(title);
+            startSession(getSessionQuestions(ids), from, true);
+          }}
           onDone={() => {
             setGlint(summaryAnswers.map((a) => a.question.id));
             setView('home');
