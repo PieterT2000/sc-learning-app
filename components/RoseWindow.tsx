@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { questionMark, type ProgressState } from '@/lib/progressStore';
-import { CATEGORIES, covers, createGlass, currentTilt, dragging, listenForTilt, RADII, SECTIONS, TOTAL, type Glass } from '@/lib/windowGlass';
+import { CATEGORIES, covers, createGlass, currentTilt, listenForTilt, RADII, SECTIONS, TOTAL, type Glass } from '@/lib/windowGlass';
 
 /**
  * The user's progress as a round stained-glass window, drawn live by lib/windowGlass.ts.
@@ -10,7 +10,8 @@ import { CATEGORIES, covers, createGlass, currentTilt, dragging, listenForTilt, 
  * for a section) and centre, for tapping and
  * picking (data-q, data-set) and for the outline round what is picked.
  *
- * The window tilts with the phone, or with a finger dragged anywhere on Home, and its light moves with it.
+ * The window stays still in its wall; tilting the phone, or dragging a finger on the screen, moves the sky
+ * behind the glass and the light on it, so it looks 3D.
  */
 
 const STEP = (2 * Math.PI) / TOTAL;
@@ -21,8 +22,6 @@ function sector(r0: number, r1: number, a0: number, a1: number) {
   return `M${pt(r1, a0)}A${r1} ${r1} 0 ${large} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 ${large} 0 ${pt(r0, a0)}Z`;
 }
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-const MAX_TILT_DEG = 9;
-const WOBBLE_MS = 1300;
 /** When the window starts building itself after it appears, and how long the build takes. */
 export const BUILD_DELAY_MS = 800;
 export const BUILD_MS = 1800;
@@ -44,12 +43,12 @@ export function RoseWindow({
   selected?: ReadonlySet<number>;
   /** Degrees, animated. */
   rotation?: number;
-  /** Build the window piece by piece as it appears, then wobble it to show it can be tilted. */
+  /** Build the window piece by piece as it appears. */
   intro?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const tiltRef = useRef<HTMLDivElement>(null);
   const glass = useRef<Glass | null>(null);
+  const openedOnPress = useRef(false);
   const [noGlass, setNoGlass] = useState(false);
 
   // Make the glass and draw it about 30 times a second.
@@ -62,33 +61,20 @@ export function RoseWindow({
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let raf = 0, last = 0;
     const cur = [0, 0];
-    // On the first Home after the app opens: build the window, then wobble it to show it can be tilted.
+    // On the first Home after the app opens: build the window.
     const building = intro && !still; // read once, as the window appears
     const start = performance.now() + BUILD_DELAY_MS;
-    let wobbling = building;
     const buildAt = (now: number) => (building ? Math.max(0, Math.min(1, (now - start) / BUILD_MS)) : 1);
     const paint = (now: number) => {
-      if (tiltRef.current)
-        tiltRef.current.style.transform = `perspective(700px) rotateY(${(cur[0] * MAX_TILT_DEG).toFixed(2)}deg) rotateX(${(-cur[1] * MAX_TILT_DEG).toFixed(2)}deg)`;
       g.draw(still ? 0 : now / 1000, [cur[0], cur[1]], buildAt(now));
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const busy = buildAt(now) < 1 || wobbling;
-      if (!busy && now - last < 33) return; // every frame while it builds and wobbles, else about 30 a second
+      const busy = buildAt(now) < 1;
+      if (!busy && now - last < 33) return; // every frame while it builds, else about 30 a second
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      let [tx, ty] = still ? [0, 0] : currentTilt(); // the drag on Home, or the phone
-      if (wobbling) {
-        // two swings that die away; a finger on the screen takes over at once
-        const u = (now - start - BUILD_MS) / WOBBLE_MS;
-        if (dragging() || u >= 1) wobbling = false;
-        else if (u > 0) {
-          const amp = 0.55 * (1 - u) * (1 - u);
-          tx += amp * Math.sin(u * Math.PI * 4);
-          ty += amp * 0.5 * Math.sin(u * Math.PI * 4 + 1.2);
-        }
-      }
+      const [tx, ty] = still ? [0, 0] : currentTilt(); // the drag, or the phone
       // ease towards it, at the same pace whatever the frame rate
       const k = 1 - Math.pow(0.8, dt * 30);
       cur[0] += (tx - cur[0]) * k;
@@ -131,7 +117,17 @@ export function RoseWindow({
       role={onOpen ? 'button' : 'img'}
       tabIndex={onOpen ? 0 : undefined}
       aria-label={label}
-      onClick={onOpen}
+      // With a mouse it opens as the button goes down, which feels as quick as a tap on a phone.
+      onPointerDown={(e) => {
+        openedOnPress.current = false;
+        if (!onOpen || e.pointerType !== 'mouse' || e.button !== 0) return;
+        openedOnPress.current = true;
+        onOpen();
+      }}
+      onClick={() => {
+        if (openedOnPress.current) openedOnPress.current = false;
+        else onOpen?.();
+      }}
       onKeyDown={(e) => {
         if (onOpen && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault();
@@ -141,47 +137,45 @@ export function RoseWindow({
       className={`relative z-10 rounded-full ${onOpen ? 'press-glow cursor-pointer' : 'touch-none'}`}
       style={{ width: size, height: size }}
     >
-      <div ref={tiltRef} className="absolute inset-0">
-        <div
-          className={`absolute inset-0 overflow-hidden rounded-full ${noGlass ? 'bg-[#dfe5ea]' : ''}`}
-          style={{
-            transform: `rotate(${rotation}deg)`,
-            transition: 'transform .7s cubic-bezier(.45,0,.2,1)',
-            boxShadow: '0 8px 12px rgba(20,20,25,.25), 0 2px 3px rgba(20,20,25,.25)',
-          }}
-        >
-          <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
-          <svg viewBox="-100 -100 200 200" className="absolute inset-0 h-full w-full" aria-hidden>
-            {CATEGORIES.map((c) => (
-              <path
-                key={c.id}
-                data-set={c.id}
-                d={sector(R.centre, R.petalsMid, (c.from - 1) * STEP, c.to * STEP)}
-                {...hit}
-                {...outline(covers(selected, c))}
-              />
-            ))}
-            {SECTIONS.map((s) => (
-              <path
-                key={s.id}
-                data-set={s.id}
-                d={sector(R.petalsMid, R.petalsOut, (s.from - 1) * STEP, s.to * STEP)}
-                {...hit}
-                {...outline(covers(selected, s))}
-              />
-            ))}
-            {range(1, TOTAL).map((id) => (
-              <path
-                key={id}
-                data-q={id}
-                d={sector(R.panesIn, R.panesOut, (id - 1) * STEP, id * STEP)}
-                {...hit}
-                {...outline(!!selected?.has(id))}
-              />
-            ))}
-            <circle r={R.centre} data-set="all" {...hit} {...outline(covers(selected, { from: 1, to: TOTAL }))} />
-          </svg>
-        </div>
+      <div
+        className={`absolute inset-0 overflow-hidden rounded-full ${noGlass ? 'bg-[#dfe5ea]' : ''}`}
+        style={{
+          transform: `rotate(${rotation}deg)`,
+          transition: 'transform .7s cubic-bezier(.45,0,.2,1)',
+          boxShadow: '0 8px 12px rgba(20,20,25,.25), 0 2px 3px rgba(20,20,25,.25)',
+        }}
+      >
+        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
+        <svg viewBox="-100 -100 200 200" className="absolute inset-0 h-full w-full" aria-hidden>
+          {CATEGORIES.map((c) => (
+            <path
+              key={c.id}
+              data-set={c.id}
+              d={sector(R.centre, R.petalsMid, (c.from - 1) * STEP, c.to * STEP)}
+              {...hit}
+              {...outline(covers(selected, c))}
+            />
+          ))}
+          {SECTIONS.map((s) => (
+            <path
+              key={s.id}
+              data-set={s.id}
+              d={sector(R.petalsMid, R.petalsOut, (s.from - 1) * STEP, s.to * STEP)}
+              {...hit}
+              {...outline(covers(selected, s))}
+            />
+          ))}
+          {range(1, TOTAL).map((id) => (
+            <path
+              key={id}
+              data-q={id}
+              d={sector(R.panesIn, R.panesOut, (id - 1) * STEP, id * STEP)}
+              {...hit}
+              {...outline(!!selected?.has(id))}
+            />
+          ))}
+          <circle r={R.centre} data-set="all" {...hit} {...outline(covers(selected, { from: 1, to: TOTAL }))} />
+        </svg>
       </div>
     </div>
   );

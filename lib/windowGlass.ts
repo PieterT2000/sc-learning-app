@@ -52,7 +52,9 @@ const float lw = .007, age = 1.25, mottle = .6, paint = .25, wavy = .55;
 // a day with light cloud
 const vec3 skyTop = vec3(.247, .525, .839), skyBot = vec3(.749, .878, .969), sunCol = vec3(1., .965, .863);
 const vec3 cloudL = vec3(1.), cloudD = vec3(.718, .769, .824);
-const vec2 sunPos = vec2(.45, .6); const float sunAmt = .7, cover = .5;
+const vec2 sunPos = vec2(.34, .45); const float sunAmt = .7, cover = .5;
+// ponytail: tuned by eye; lower SKY_ZOOM to zoom in further, raise SKY_SHIFT for more depth
+const float SKY_ZOOM = .75, SKY_SHIFT = .3;
 vec2 LD2;   // where the light comes from; it moves as the window tilts
 
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
@@ -72,7 +74,8 @@ float grade(float i){ return floor(cell(i).r*255./60. + .5); }
 vec3 medal(float g){ return g < 2.5 ? mB : g < 3.5 ? mS : mG; }
 
 vec3 sky(vec2 q){
-  q -= tilt*.1;   // the sky shifts a little behind the glass as the window tilts
+  // Zoomed in a little, so the sky can slide well behind the still window as it tilts without showing its edge.
+  q = q*SKY_ZOOM - tilt*SKY_SHIFT;
   vec3 c = mix(skyBot, skyTop, smoothstep(-1., 1.1, q.y));
   float sd = length(q - sunPos);
   c += sunCol*sunAmt*(exp(-sd*sd*3.)*.45 + exp(-sd*sd*60.)*.9);
@@ -499,7 +502,7 @@ export function askForTilt() {
     .then((r) => r === 'granted' && window.addEventListener('deviceorientation', onOrient))
     .catch(() => {});
 }
-/** A finger dragging on Home tilts the window instead, while it is down. */
+/** A finger dragging on the screen tilts the window instead, while it is down. */
 const drag = { on: false, x: 0, y: 0, dx: 0, dy: 0 };
 export function startDrag(x: number, y: number) {
   Object.assign(drag, { on: true, x, y, dx: 0, dy: 0 });
@@ -512,9 +515,6 @@ export function moveDrag(x: number, y: number) {
 }
 export function endDrag() {
   drag.on = false;
-}
-export function dragging() {
-  return drag.on;
 }
 /** Each way from -1 to 1: the drag while there is one, else the phone. */
 export function currentTilt(): [number, number] {
