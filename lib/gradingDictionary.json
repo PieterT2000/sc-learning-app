@@ -6,8 +6,8 @@
     "bookWording lists where printed editions differ from seed.json (first entry is seed.json's wording). Either counts, even for Gold.",
     "misheard lists what speech-to-text writes for a word it struggles with (first entry is the right word). Only applied to a question whose answer has that word, and never to a variant the answer itself uses. The edit screen (\"Edit text before submitting\") also puts a dotted underline under a single heard word and offers the right word. Only add mishearings seen in real use: each one changes grading for every user.",
     "Silver (almost there): the first entry of every \"words\" list, exactly, in the order listed.",
-    "Bronze (getting there): every idea present in any order; any entry in a \"words\" list will do, plus bronzeSynonyms and simple word endings.",
-    "No grade: any idea missing, or a \"not\" / \"never\" added that the answer does not have."
+    "Bronze (getting there): every idea but one present (the only one, if there is just one), in any order; any entry in a \"words\" list will do, plus bronzeSynonyms and simple word endings.",
+    "No grade: two ideas missing (or the only one), or a \"not\" / \"never\" added that the answer does not have."
   ],
   "howToReview": [
     "Each question has key \"ideas\". Each idea has \"words\": every list inside it is required.",

@@ -74,8 +74,8 @@ Grading is done by code in `lib/scoring.ts`, never by an AI model, so the same a
 | --- | --- |
 | **Gold** | every word of the answer, in order |
 | **Silver** | the catechism's own key words, in order |
-| **Bronze** | every key idea, in any order, with accepted substitutes ("the Bible" for "the Word of God") |
-| No grade | a key idea is missing, or a "not" or "never" was added |
+| **Bronze** | every key idea but one (or the only one, if there is just one), in any order, with accepted substitutes ("the Bible" for "the Word of God") |
+| No grade | two key ideas are missing (or the only one), or a "not" or "never" was added |
 
 Gold ignores only punctuation, spelling (honour/honor), spacing (for ever/forever), digits, hesitations and a one-letter slip in a hard word; "has" for "hath" is Silver.
 
