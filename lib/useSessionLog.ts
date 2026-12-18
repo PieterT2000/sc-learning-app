@@ -26,7 +26,7 @@ export function useSessionLog() {
   const answersRef = useRef<SessionAnswer[]>([]);
 
   const record = useCallback((question: CatechismQuestion, result: Grade, transcript: string) => {
-    const { before, after } = recordAnswer(question.id, result.level);
+    const { before, after } = recordAnswer(question.id, result.level, result.diffs);
     const earlier = answersRef.current.find((a) => a.question.id === question.id);
     // A repeated question keeps its latest answer and its starting mark.
     answersRef.current = [
