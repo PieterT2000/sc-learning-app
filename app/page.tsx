@@ -30,6 +30,9 @@ export default function Home() {
   const [keepDock, setKeepDock] = useState(false);
   // Questions just answered, lit up in Home's window on the way back from the review page.
   const [glint, setGlint] = useState<number[] | null>(null);
+  // Questions answered in earlier sessions chained from the review page (Next, Practise again),
+  // so Home lights up all of them, not only the last session's.
+  const [earlier, setEarlier] = useState<number[]>([]);
   // Home reads them on its first frame; after that they're spent.
   useEffect(() => {
     if (glint) setGlint(null);
@@ -68,6 +71,7 @@ export default function Home() {
   };
 
   const startIds = (title: string, ids: number[], from?: DOMRect) => {
+    setEarlier([]);
     setSessionTitle(title);
     startSession(getSessionQuestions(ids), from);
   };
@@ -83,6 +87,12 @@ export default function Home() {
   const closeDetails = () => goTo(() => setDetailsId(null), 'back');
 
   // Every session ends on the review page, even with nothing answered.
+  const answeredIds = () => [...earlier, ...summaryAnswers.map((a) => a.question.id)];
+  const continueSession = (ids: number[], from: DOMRect) => {
+    setEarlier(answeredIds());
+    startSession(getSessionQuestions(ids), from, true);
+  };
+
   const endSession = (answers: SessionAnswer[]) => {
     setSummaryAnswers(answers);
     setView('summary');
@@ -136,13 +146,14 @@ export default function Home() {
           questions={sessionQuestions}
           answers={summaryAnswers}
           startedAt={startedAt}
-          onPractiseAgain={(ids, from) => startSession(getSessionQuestions(ids), from, true)}
+          onPractiseAgain={continueSession}
           onNext={(title, ids, from) => {
             setSessionTitle(title);
-            startSession(getSessionQuestions(ids), from, true);
+            continueSession(ids, from);
           }}
           onDone={() => {
-            setGlint(summaryAnswers.map((a) => a.question.id));
+            setGlint([...new Set(answeredIds())]);
+            setEarlier([]);
             setView('home');
           }}
         />
