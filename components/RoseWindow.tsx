@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { questionMark, type ProgressState } from '@/lib/progressStore';
 import { CATEGORIES, covers, createGlass, currentTilt, dragging, listenForTilt, RADII, SECTIONS, TOTAL, type Glass } from '@/lib/windowGlass';
 
@@ -49,17 +49,8 @@ export function RoseWindow({
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const tiltRef = useRef<HTMLDivElement>(null);
-  const shadowRef = useRef<HTMLDivElement>(null);
   const glass = useRef<Glass | null>(null);
   const [noGlass, setNoGlass] = useState(false);
-
-  // The shadow under the window comes in with its frame. Set before the first paint, so no shadow shows early.
-  useLayoutEffect(() => {
-    if (!intro || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const a = shadowRef.current?.animate([{ boxShadow: '0 0 0 rgba(20,20,25,0)' }, {}], { duration: 600, delay: BUILD_DELAY_MS, fill: 'backwards' });
-    return () => a?.cancel();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   // Make the glass and draw it about 30 times a second.
   useEffect(() => {
@@ -152,7 +143,6 @@ export function RoseWindow({
     >
       <div ref={tiltRef} className="absolute inset-0">
         <div
-          ref={shadowRef}
           className={`absolute inset-0 overflow-hidden rounded-full ${noGlass ? 'bg-[#dfe5ea]' : ''}`}
           style={{
             transform: `rotate(${rotation}deg)`,

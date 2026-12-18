@@ -190,8 +190,10 @@ vec3 coin(vec2 p, float g){
   return col;
 }
 
-// The window builds itself piece by piece (build from 0 to 1): first the lead frame, then the centre,
-// the inner and outer halves of the petals, and last the panes round the ring, clockwise from the top.
+// The window builds itself piece by piece (build from 0 to 1): first the lead ring inside the panes,
+// then the centre, the inner and outer halves of the petals, and last the panes round the ring,
+// clockwise from the top. The outer edge and the sky through the empty opening are there from the
+// start, and the pieces come in over the sky.
 // Each piece slides in from a little further out and fades up, landing with a faint flash.
 // Every point works out which piece would be over it now and where in the built window that piece's
 // glass comes from, so it is all one pass on the graphics chip.
@@ -213,7 +215,8 @@ vec2 assemble(vec2 p, out float fade, out float flash){
   k = (build - .05)/.22; e = ease(k); rs = r/(.4 + .6*e);
   if (k > 0. && rs < BOSS) { fade = e; return dir*rs; }
   k = build/.18; e = ease(k); rs = r/(1.06 - .06*e);
-  if (k > 0. && ((rs > FI && rs <= 1.) || (rs > RI0 && rs < RI1))) { fade = e; return dir*rs; }
+  if (k > 0. && rs > RI0 && rs < RI1) { fade = e; return dir*rs; }
+  if (r > FI && r <= 1.) { fade = 1.; return p; }   // the outer edge is there from the start, round the sky
   return p;
 }
 
@@ -223,7 +226,8 @@ void main(){
   float px = 2./res.x, fade = 1., flash = 0.;
   if (build < 1.) {
     gp = assemble(p, fade, flash);
-    if (fade <= 0.) { gl_FragColor = vec4(0.); return; }
+    // the open sky shows through the empty opening before the glass arrives
+    if (fade <= 0.) { float a = smoothstep(1., 1. - px*1.5, length(p)); gl_FragColor = vec4(sky(p)*a, a); return; }
   }
   float r = length(gp);
   if (r > 1.) { gl_FragColor = vec4(0.); return; }
@@ -238,7 +242,7 @@ void main(){
     // old glass is wavy: cylinder and crown glass bend what is behind them
     vec2 wob = (vec2(fbm(gp*3.5 + seed*9.), fbm(gp*3.5 + seed*9. + 4.)) - .5)*.09*wavy;
     wob += (vec2(noise(gp*14. + seed*5.), noise(gp*14. + seed*5. + 2.)) - .5)*.02*wavy;
-    vec3 s = sky(gp + wob);
+    vec3 s = sky(p + wob);   // the sky stays put while a piece slides in over it (p is gp once built)
     float lum = dot(s, vec3(.299,.587,.114));
     float m = fbm(gp*9. + seed*13.);
     float streak = noise(vec2(dot(gp, vec2(.8,.6))*4. + seed*20., dot(gp, vec2(-.6,.8))*60.));
@@ -312,6 +316,11 @@ void main(){
   col *= mix(.6, 1., smoothstep(1., .985, r));
   col += flash;
   float alpha = smoothstep(1., 1. - px*1.5, r)*fade;
+  if (build < 1.) {   // a piece still fading in lies over the open sky
+    float skyA = smoothstep(1., 1. - px*1.5, length(p))*(1. - alpha);
+    gl_FragColor = vec4(col*alpha + sky(p)*skyA, alpha + skyA);
+    return;
+  }
   gl_FragColor = vec4(col*alpha, alpha);
 }`;
 
