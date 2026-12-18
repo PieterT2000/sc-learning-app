@@ -1,15 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, Maximize, Pause, Play, Share } from 'lucide-react';
-import { findBird, getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, type ProgressState } from '@/lib/progressStore';
+import { ArrowRight, ChevronLeft, Maximize2, Pause, Play, Share } from 'lucide-react';
+import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, type ProgressState } from '@/lib/progressStore';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
-import { WindowFullScreen, type BirdShot } from './WindowFullScreen';
+import { WindowFullScreen } from './WindowFullScreen';
 import { StartBar } from './StartBar';
 import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
@@ -170,13 +170,6 @@ export function WindowScreens({
   const closeShare = useCallback(() => setSharing(false), []);
   const [full, setFull] = useState(false);
   const closeFull = useCallback(() => setFull(false), []);
-  // The bird in front of the window when share was tapped full screen, for the picture.
-  const [bird, setBird] = useState<BirdShot | null>(null);
-  const share = (b: BirdShot | null = null) => {
-    setBird(b);
-    if (b) findBird();
-    setSharing(true);
-  };
   // The first Home after the app opens: the title and the sky fade in, the window builds itself over the sky, then the rest fades in.
   const [intro] = useState(() => home && !introPlayed && !glint);
   useEffect(() => {
@@ -568,7 +561,7 @@ export function WindowScreens({
               {replay ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
             </button>
             <button
-              onClick={() => share()}
+              onClick={() => setSharing(true)}
               aria-label="Share your window"
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
@@ -579,7 +572,7 @@ export function WindowScreens({
               aria-label="Show full screen"
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
-              <Maximize size={21} />
+              <Maximize2 size={21} />
             </button>
           </div>
         </div>
@@ -691,12 +684,23 @@ export function WindowScreens({
 
         </div>
       )}
+      {/* Inside the page, so tapping and dragging across its window picks questions the same way. */}
+      {!home && full && (
+        <WindowFullScreen
+          progress={shown}
+          selected={sel}
+          rotation={rot}
+          playing={!!replay}
+          hist={hist}
+          onPlay={play}
+          onShare={() => setSharing(true)}
+          onClose={closeFull}
+        />
+      )}
     </div>
-    {!home && full && (
-      <WindowFullScreen progress={shown} playing={!!replay} hist={hist} onPlay={play} onShare={share} onClose={closeFull} />
-    )}
-    {!home && <ShareSheet open={sharing} progress={progress} bird={bird} onClose={closeShare} />}
-    {!home && ids.length > 0 && <QuestionPopup
+    {!home && <ShareSheet open={sharing} progress={progress} onClose={closeShare} />}
+    {/* Not full screen, where it would cover the window; Start still shows. */}
+    {!home && ids.length > 0 && !full && <QuestionPopup
         ids={ids}
         progress={progress}
         onOpen={onOpenQuestion}

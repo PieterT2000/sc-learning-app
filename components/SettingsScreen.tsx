@@ -1,15 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Bird, ChevronLeft, ChevronRight, Medal, MoreHorizontal, RotateCcw, type LucideIcon } from 'lucide-react';
-import { MARK_LABELS, MARK_BLURBS, loadProgress, resetProgress } from '@/lib/progressStore';
+import { useState } from 'react';
+import { ChevronLeft, ChevronRight, Medal, MoreHorizontal, RotateCcw, type LucideIcon } from 'lucide-react';
+import { MARK_LABELS, MARK_BLURBS, resetProgress } from '@/lib/progressStore';
 import { gradeAnswer } from '@/lib/scoring';
 import { MARK_STYLE } from './markStyles';
 import { Sheet, SettingsSheet } from './SettingsSheet';
-import { BirdSvg } from './WindowFullScreen';
 import { WordChips } from './WordChips';
 
-type Open = 'options' | 'grading' | 'reset' | 'bird' | null;
+type Open = 'options' | 'grading' | 'reset' | null;
 
 // The grading guide's examples, Gold to no grade, all answers to Q1 ("Man's chief end is to glorify God, and to enjoy
 // him for ever."). Graded by the real grader, so the chips and feedback always match the app's.
@@ -46,16 +45,11 @@ const GROUPS: [string, { id: Exclude<Open, null>; label: string; icon: LucideIco
   ],
   ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
 ];
-// Shown only once found: a bird caught in a shared picture of the window (WindowFullScreen.tsx).
-const FOUND: (typeof GROUPS)[number] = ['Found', [{ id: 'bird', label: 'A bird at the window', icon: Bird }]];
 
 /** The Settings page: a list of rows, each opening a sheet. */
 export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const [open, setOpen] = useState<Open>(null);
   const [armed, setArmed] = useState(false); // Reset needs a second tap
-  const [birdAt, setBirdAt] = useState<string>();
-  useEffect(() => setBirdAt(loadProgress().birdFoundAt), []);
-  const groups = birdAt ? [GROUPS[0], FOUND, ...GROUPS.slice(1)] : GROUPS;
   const close = () => {
     setOpen(null);
     setArmed(false);
@@ -80,7 +74,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         <h1 className="text-xl font-semibold text-ink">Settings</h1>
       </div>
 
-      {groups.map(([name, rows]) => (
+      {GROUPS.map(([name, rows]) => (
         <section key={name}>
           <h2 className="mb-1 mt-[22px] text-[11px] uppercase tracking-[1.2px] text-muted">{name}</h2>
           {rows.map(({ id, label, icon: Icon, danger }) => (
@@ -125,14 +119,6 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               Chips: green is correct, red is incorrect, grey is missing. Your window keeps the best medal each question has reached.
             </p>
           </div>
-        </Sheet>
-
-        <Sheet open={open === 'bird'} onClose={close} title="A bird at the window">
-          <BirdSvg wing={0} className="mx-auto mt-4 w-24" />
-          <p className="mt-3 text-center text-[15px] text-ink">
-            You caught a bird flying past your window
-            {birdAt && ` on ${new Date(birdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`}.
-          </p>
         </Sheet>
 
         <Sheet open={open === 'reset'} onClose={close} title="Reset progress">
