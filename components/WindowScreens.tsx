@@ -256,10 +256,10 @@ export function WindowScreens({
     );
   }, [mode]);
 
-  // On Home, a finger dragged anywhere on the screen tilts the window. A drag is not a tap,
-  // so it doesn't press the window or a button. The page can't scroll or pull to refresh meanwhile.
+  // A finger dragged on the screen tilts the window. A drag is not a tap, so it doesn't press the
+  // window or a button. On Home the page can't scroll or pull to refresh meanwhile. On the window's
+  // page a drag across the window picks questions instead, and a finger off the window still scrolls the page.
   useEffect(() => {
-    if (!home) return;
     let dragged = false;
     const move = (e: PointerEvent) => {
       if (moveDrag(e.clientX, e.clientY)) dragged = true;
@@ -271,6 +271,7 @@ export function WindowScreens({
     };
     const down = (e: PointerEvent) => {
       dragged = false;
+      if (!home && (e.target as Element).closest('[data-q], [data-set], button')) return;
       startDrag(e.clientX, e.clientY);
       window.addEventListener('pointermove', move);
     };
@@ -281,7 +282,7 @@ export function WindowScreens({
       e.preventDefault();
     };
     const html = document.documentElement;
-    html.style.touchAction = 'none';
+    if (home) html.style.touchAction = 'none';
     window.addEventListener('pointerdown', down);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
