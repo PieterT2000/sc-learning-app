@@ -33,6 +33,7 @@ export function RoseWindow({
   selected,
   rotation = 0,
   intro = false,
+  detail = 1,
 }: {
   progress: ProgressState;
   /** Pixels, or any CSS length. */
@@ -45,11 +46,16 @@ export function RoseWindow({
   rotation?: number;
   /** Build the window piece by piece as it appears. */
   intro?: boolean;
+  /** Draw the glass this many times sharper, for a window zoomed in. */
+  detail?: number;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const glass = useRef<Glass | null>(null);
   const openedOnPress = useRef(false);
   const [noGlass, setNoGlass] = useState(false);
+  const detailRef = useRef(detail);
+  detailRef.current = detail;
+  const fitRef = useRef<() => void>();
 
   // Make the glass and draw it about 30 times a second.
   useEffect(() => {
@@ -83,12 +89,14 @@ export function RoseWindow({
     };
     // Keep the canvas sharp at its size, and redraw at once so it is never blank between frames.
     const fit = () => {
-      const px = Math.round(canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1));
+      // ponytail: capped so a zoomed-in window stays quick to draw; raise it if zoom looks soft on big screens.
+      const px = Math.round(Math.min(2560, canvas.clientWidth * Math.min(2, window.devicePixelRatio || 1) * detailRef.current));
       if (px && canvas.width !== px) {
         canvas.width = canvas.height = px;
         paint(performance.now());
       }
     };
+    fitRef.current = fit;
     const ro = new ResizeObserver(fit);
     ro.observe(canvas);
     fit();
@@ -99,6 +107,8 @@ export function RoseWindow({
       glass.current = null;
     };
   }, []);
+
+  useEffect(() => fitRef.current?.(), [detail]);
 
   useEffect(() => {
     glass.current?.set(progress, selected);

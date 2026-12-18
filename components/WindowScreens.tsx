@@ -1,14 +1,15 @@
 'use client';
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, Pause, Play, Share } from 'lucide-react';
-import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, type ProgressState } from '@/lib/progressStore';
+import { ArrowRight, ChevronLeft, Maximize, Pause, Play, Share } from 'lucide-react';
+import { findBird, getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, type ProgressState } from '@/lib/progressStore';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
+import { WindowFullScreen, type BirdShot } from './WindowFullScreen';
 import { StartBar } from './StartBar';
 import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
@@ -20,7 +21,7 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
  * the inner half of a petal or a category title for a category, a piece of a petal's outer half for a section, the centre for the whole
  * catechism, a gap to clear; dragging from a pane or a piece of a petal round the window picks everything it
  * passes. Start rises while anything is picked. ▶ replays
- * the order the questions were first answered. A medal in the small panel
+ * the order the questions were first answered, and the last button shows the window full screen (WindowFullScreen.tsx). A medal in the small panel
  * picks (or unpicks) every question with that medal.
  */
 
@@ -167,6 +168,15 @@ export function WindowScreens({
   // The medal last tapped in the medal panel: only it says its word, so the panel stays narrow.
   const [lastMark, setLastMark] = useState<Mark | null>(null);
   const closeShare = useCallback(() => setSharing(false), []);
+  const [full, setFull] = useState(false);
+  const closeFull = useCallback(() => setFull(false), []);
+  // The bird in front of the window when share was tapped full screen, for the picture.
+  const [bird, setBird] = useState<BirdShot | null>(null);
+  const share = (b: BirdShot | null = null) => {
+    setBird(b);
+    if (b) findBird();
+    setSharing(true);
+  };
   // The first Home after the app opens: the title and the sky fade in, the window builds itself over the sky, then the rest fades in.
   const [intro] = useState(() => home && !introPlayed && !glint);
   useEffect(() => {
@@ -273,7 +283,8 @@ export function WindowScreens({
     };
     const down = (e: PointerEvent) => {
       dragged = false;
-      if (!home && (e.target as Element).closest('[data-q], [data-set], button')) return;
+      // Full screen handles its own drags.
+      if (!home && (e.target as Element).closest('[data-q], [data-set], button, [data-full]')) return;
       startDrag(e.clientX, e.clientY);
       window.addEventListener('pointermove', move);
     };
@@ -557,11 +568,18 @@ export function WindowScreens({
               {replay ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
             </button>
             <button
-              onClick={() => setSharing(true)}
+              onClick={() => share()}
               aria-label="Share your window"
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
               <Share size={21} />
+            </button>
+            <button
+              onClick={() => setFull(true)}
+              aria-label="Show full screen"
+              className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
+            >
+              <Maximize size={21} />
             </button>
           </div>
         </div>
@@ -674,7 +692,10 @@ export function WindowScreens({
         </div>
       )}
     </div>
-    {!home && <ShareSheet open={sharing} progress={progress} onClose={closeShare} />}
+    {!home && full && (
+      <WindowFullScreen progress={shown} playing={!!replay} hist={hist} onPlay={play} onShare={share} onClose={closeFull} />
+    )}
+    {!home && <ShareSheet open={sharing} progress={progress} bird={bird} onClose={closeShare} />}
     {!home && ids.length > 0 && <QuestionPopup
         ids={ids}
         progress={progress}

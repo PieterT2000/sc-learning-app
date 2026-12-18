@@ -50,6 +50,8 @@ export interface ProgressState {
   sessionsCompleted: number;
   totalAttempts: number;
   questions: Record<number, QuestionStats>;
+  /** When a bird was first caught in a shared picture of the window (components/WindowFullScreen.tsx). */
+  birdFoundAt?: string;
 }
 
 function emptyState(): ProgressState {
@@ -122,6 +124,13 @@ function save(state: ProgressState): void {
   } catch {
     // storage full or blocked - progress just isn't kept
   }
+}
+
+/** Notes the first time a bird was caught in a shared picture of the window; later times keep the first date. */
+export function findBird(now: Date = new Date()): void {
+  const state = loadProgress();
+  if (state.birdFoundAt) return;
+  save({ ...state, birdFoundAt: now.toISOString() });
 }
 
 /** Clears every medal and attempt. Settings are kept. */

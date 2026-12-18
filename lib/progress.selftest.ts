@@ -6,6 +6,7 @@
  */
 import {
   getMarkCounts,
+  findBird,
   getSessionQuestions,
   isSlipping,
   loadProgress,
@@ -112,6 +113,16 @@ console.log('settings migration');
   store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'nonsense', readAnswer: true }));
   const u = loadSettings();
   check('an unknown level falls back to Full and keeps read answer back', u.feedbackLevel === 'full' && u.readAnswer, u);
+}
+
+console.log('\nthe bird');
+{
+  check('no bird before one is caught', loadProgress().birdFoundAt === undefined);
+  findBird(new Date('2026-12-18T10:00:00Z'));
+  findBird(new Date('2026-12-19T10:00:00Z'));
+  check('the first catch is kept', loadProgress().birdFoundAt === '2026-12-18T10:00:00.000Z', loadProgress().birdFoundAt);
+  recordAnswer(1, 'gold');
+  check('answering keeps the bird', !!loadProgress().birdFoundAt);
 }
 
 console.log('\nnext session (questionSets.ts)');

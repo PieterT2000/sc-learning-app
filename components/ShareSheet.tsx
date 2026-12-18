@@ -6,10 +6,12 @@ import { getMarkCounts, getTotalQuestions, type ProgressState } from '@/lib/prog
 import { windowImage } from '@/lib/windowGlass';
 import { RoseWindow } from './RoseWindow';
 import { Sheet } from './SettingsSheet';
+import { BirdSvg, drawBird, type BirdShot } from './WindowFullScreen';
 
 /**
  * "Share your window" (design/window/page-final.html): a card with the window,
- * the app's name and how far you've got, shared or saved as a picture.
+ * the app's name and how far you've got, shared or saved as a picture. A bird caught
+ * in front of the window full screen is in the picture too.
  * Settings will open the same sheet.
  */
 
@@ -17,7 +19,7 @@ const W = 1080;
 const H = 1350;
 
 /** Draws the card as a PNG: page colour, the window, the name and the line under it. */
-async function cardImage(progress: ProgressState, line: string): Promise<Blob> {
+async function cardImage(progress: ProgressState, line: string, bird: BirdShot | null): Promise<Blob> {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -33,6 +35,7 @@ async function cardImage(progress: ProgressState, line: string): Promise<Blob> {
     g.drawImage(win, 90, 120, 900, 900);
     g.shadowColor = 'transparent';
   }
+  if (bird) drawBird(g, bird, 90 + bird.x * 900, 120 + bird.y * 900, bird.w * 900);
   const font = getComputedStyle(document.body).fontFamily;
   g.textAlign = 'center';
   g.fillStyle = '#2a2a2a';
@@ -52,7 +55,17 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export function ShareSheet({ open, progress, onClose }: { open: boolean; progress: ProgressState; onClose: () => void }) {
+export function ShareSheet({
+  open,
+  progress,
+  bird = null,
+  onClose,
+}: {
+  open: boolean;
+  progress: ProgressState;
+  bird?: BirdShot | null;
+  onClose: () => void;
+}) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const counts = getMarkCounts(progress);
@@ -61,7 +74,7 @@ export function ShareSheet({ open, progress, onClose }: { open: boolean; progres
   const run = (how: 'share' | 'save') => async () => {
     setBusy(true);
     try {
-      const file = new File([await cardImage(progress, line)], 'catechesis-window.png', { type: 'image/png' });
+      const file = new File([await cardImage(progress, line, bird)], 'catechesis-window.png', { type: 'image/png' });
       if (how === 'share' && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: 'Catechesis', text: `My window: ${line}` });
       } else {
@@ -84,7 +97,17 @@ export function ShareSheet({ open, progress, onClose }: { open: boolean; progres
     <div className={`fixed inset-0 z-30 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
       <Sheet open={open} onClose={onClose} title="Share your window">
         <div ref={cardRef} className="mt-3 flex flex-col items-center gap-2.5 rounded-[18px] border border-line bg-white pb-4 pt-[18px]">
-          {open && <RoseWindow progress={progress} size={200} />}
+          <div className="relative">
+            {open && <RoseWindow progress={progress} size={200} />}
+            {bird && (
+              <BirdSvg
+                wing={bird.wing}
+                flip={bird.flip}
+                className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-1/2"
+                style={{ left: bird.x * 200, top: bird.y * 200, width: bird.w * 200 }}
+              />
+            )}
+          </div>
           <div className="text-xl font-medium text-ink">Catechesis</div>
           <small className="text-xs text-muted">{line}</small>
         </div>
