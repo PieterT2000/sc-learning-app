@@ -456,13 +456,11 @@ export function WindowScreens({
       return;
     }
     const t = e.target as Element;
-    const s = t.closest<HTMLElement | SVGElement>('[data-set]');
-    if (s) {
-      keepAbovePopup(s);
-      return pickSet(s.dataset.set!);
-    }
-    if (t.closest('button')) return;
-    clear();
+    // A category, petal or button (a medal, say): keep it clear of the card.
+    const s = t.closest<HTMLElement | SVGElement>('[data-set], button');
+    if (!s) return clear();
+    keepAbovePopup(s);
+    if (s.dataset.set) pickSet(s.dataset.set);
   };
 
   const play = () => {
