@@ -36,6 +36,12 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
  */
 
 const TOTAL = 107;
+// Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
+const HOME_ROOT = 'flex max-h-[calc(100dvh-5rem)] flex-col items-center';
+// On Home the window's box is 300px tall but is the one thing that gives way on a short
+// screen; the window is the largest square that fits in it.
+const HOME_WINDOW_BOX = 'flex h-[300px] min-h-0 w-full justify-center [container-type:size]';
+const HOME_SIZE = 'min(100cqw, 100cqh)';
 // The window on its own page: nearly the width of the screen, a little larger than on Home.
 const OPEN_SIZE = 'min(100vw - 1.5rem, 360px)';
 // Keeps the card of picked questions clear of the window above it, on all but very short screens.
@@ -186,15 +192,20 @@ export function WindowScreens({
   useEffect(() => {
     introPlayed = true;
   }, []);
+  const introSky = intro ? 'motion-safe:animate-intro-fade' : '';
+  const homeTitle = (
+    <div key="home-title" className={`mb-[18px] text-center ${switched ? 'animate-drop' : intro ? 'motion-safe:animate-intro-drop' : ''}`}>
+      <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
+      <p className="text-sm text-muted">Learn the Westminster Shorter Catechism</p>
+    </div>
+  );
   useLayoutEffect(() => {
     const root = rootRef.current;
     if (!intro || !progress || !root) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const [title, win, ...rest] = [...root.children];
+    // The title and the window fade in by CSS (homeTitle, introSky); the window builds itself, then the rest rises.
+    const rest = [...root.children].slice(2);
     const made = [
-      title.animate([{ opacity: 0, transform: 'translateY(-24px)' }, {}], { duration: 1600, easing: 'ease-out', fill: 'backwards' }),
-      // the sky and the window's outer edge fade in with the title; the rest of the window builds over them
-      win.animate([{ opacity: 0 }, {}], { duration: 1600, easing: 'ease-out', fill: 'backwards' }),
       ...rest.map((el, i) =>
         el.animate([{ opacity: 0, transform: 'translateY(14px)' }, {}], {
           duration: 600,
@@ -404,7 +415,20 @@ export function WindowScreens({
       onBack();
     });
 
-  if (!progress) return null;
+  // Until progress is read (and in the server's HTML, so a slow connection shows something at once):
+  // Home's title, and room for the window. The same elements as below, so the title carries on as it is
+  // and the window fades in when it arrives.
+  if (!progress)
+    return home ? (
+      <>
+        <div ref={rootRef} className={HOME_ROOT}>
+          {homeTitle}
+          <div key="window" className={HOME_WINDOW_BOX}>
+            <div ref={winRef} />
+          </div>
+        </div>
+      </>
+    ) : null;
   const shown = replay ?? progress;
 
   const pointerDown = (e: React.PointerEvent) => {
@@ -547,14 +571,10 @@ export function WindowScreens({
       onClick={home ? undefined : click}
       // A long press on a question picks several; no menu.
       onContextMenu={home ? undefined : (e) => (e.target as Element).closest('[data-q]') && e.preventDefault()}
-      // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
-      className={home ? 'flex max-h-[calc(100dvh-5rem)] flex-col items-center' : `-mt-6 flex flex-col ${ids.length ? POPUP_ROOM : 'pb-32'}`}
+      className={home ? HOME_ROOT : `-mt-6 flex flex-col ${ids.length ? POPUP_ROOM : 'pb-32'}`}
     >
       {home ? (
-        <div key="home-title" className={`mb-[18px] text-center ${switched ? 'animate-drop' : ''}`}>
-          <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
-          <p className="text-sm text-muted">Learn the Westminster Shorter Catechism</p>
-        </div>
+        homeTitle
       ) : (
         <div key="window-head" className={`flex h-11 items-center justify-between ${fade}`}>
           <div className="flex items-center gap-1">
@@ -591,15 +611,13 @@ export function WindowScreens({
 
       <div
         key="window"
-        // On Home this box is 300px tall but is the one thing that gives way on a short
-        // screen; the window is the largest square that fits in it.
-        className={home ? 'flex h-[300px] min-h-0 w-full justify-center [container-type:size]' : 'flex justify-center pt-2'}
+        className={home ? HOME_WINDOW_BOX : 'flex justify-center pt-2'}
       >
         {/* Hidden while full screen, where its copy grows out of and back into this spot. */}
-        <div ref={winRef} style={full && !home ? { visibility: 'hidden' } : undefined}>
+        <div ref={winRef} className={introSky} style={full && !home ? { visibility: 'hidden' } : undefined}>
           <RoseWindow
             progress={shown}
-            size={home ? 'min(100cqw, 100cqh)' : OPEN_SIZE}
+            size={home ? HOME_SIZE : OPEN_SIZE}
             onOpen={home ? () => switchTo(onOpenWindow) : undefined}
             selected={sel}
             rotation={rot}

@@ -3,11 +3,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, X } from 'lucide-react';
 import { LEVEL_RANK, type Level } from '@/lib/scoring';
-import { MARK_RANK, loadSettings, type CatechismQuestion, type Mark } from '@/lib/progressStore';
+import { MARK_RANK, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { nextSession } from '@/lib/questionSets';
 import { abortSpeech, speak } from '@/lib/tts';
 import { WordChips } from './WordChips';
+import { Medal } from './Medal';
 import { DockButton, GradeBar, SESSION_DONE_LINE } from './HandsFreeMode';
 
 const LEVELS: readonly Level[] = ['gold', 'silver', 'bronze', 'none'];
@@ -15,24 +16,6 @@ type Filter = Level | 'up' | null;
 
 /** The overall mark went up this session (to a medal, not just to "no grade"). */
 const isUp = (a: SessionAnswer) => a.after !== 'none' && MARK_RANK[a.after] > MARK_RANK[a.before];
-
-const MEDAL_NAMES: Record<Mark, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: 'No grade', new: 'Not tried' };
-
-export function Medal({ level, size, up }: { level: Mark; size: number; up?: boolean }) {
-  return (
-    <span role="img" aria-label={MEDAL_NAMES[level] + (up ? ', improved' : '')} className="relative inline-flex flex-none">
-      <span
-        className={`medal-${level === 'new' ? 'none' : level} inline-block rounded-full`}
-        style={{ width: size, height: size }}
-      />
-      {up && (
-        <span className="absolute -right-1.5 -top-1 flex h-[17px] w-[17px] items-center justify-center rounded-full bg-accent text-[11px] font-bold text-white shadow-[0_0_0_2px_#f8f7f4]">
-          ↑
-        </span>
-      )}
-    </span>
-  );
-}
 
 function Detail({ a }: { a: SessionAnswer }) {
   return (

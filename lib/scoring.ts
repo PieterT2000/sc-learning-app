@@ -19,23 +19,8 @@ import {
   ANSWER_AS_FEEDBACK_SHARE,
 } from './scoringConfig';
 
-export type Level = 'none' | 'bronze' | 'silver' | 'gold';
-
-export const LEVEL_RANK: Record<Level, number> = { none: 0, bronze: 1, silver: 2, gold: 3 };
-
-export const LEVEL_LABELS: Record<Level, string> = {
-  none: 'No grade',
-  bronze: 'Bronze',
-  silver: 'Silver',
-  gold: 'Gold',
-};
-
-export const LEVEL_BLURBS: Record<Level, string> = {
-  none: 'A key idea is missing',
-  bronze: 'Getting there',
-  silver: 'Almost there',
-  gold: 'Word perfect',
-};
+import { LEVEL_RANK, type Level } from './levels';
+export { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './levels';
 
 export interface Idea {
   idea: string;
