@@ -77,23 +77,32 @@ export function WindowFullScreen({
             ],
             opts
           )
-        : fades[0];
-      return [win, ...fades];
+        : null;
+      return [win, ...fades].filter((a): a is Animation => !!a);
     },
     [from]
   );
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const opening = useRef<Animation[]>([]);
   useLayoutEffect(() => {
     if (reduced()) return;
-    const made = morph(false);
+    const made = (opening.current = morph(false));
     return () => made.forEach((a) => a.cancel());
   }, [morph]);
   const closing = useRef(false);
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
-    if (reduced()) onClose();
-    else morph(true)[0].finished.then(onClose, onClose);
+    if (reduced()) return onClose();
+    rootRef.current!.style.pointerEvents = 'none'; // nothing more to pick or press as it goes
+    // Closed while still opening: turn the opening round from where it has got to.
+    const still = opening.current.filter((a) => a.playState === 'running');
+    if (still.length) {
+      view.current = { s: 1, x: 0, y: 0 }; // zoomed while opening: back to the size the opening started from
+      zoomRef.current!.style.transform = '';
+    }
+    still.forEach((a) => a.reverse());
+    Promise.all((still.length ? still : morph(true)).map((a) => a.finished)).then(onClose, onClose);
   }, [morph, onClose]);
   useBackLayer(true, close);
 
@@ -109,8 +118,8 @@ export function WindowFullScreen({
     const zoom = zoomRef.current!;
     const pts = new Map<number, { x: number; y: number }>();
     let pinch: { d: number; m: { x: number; y: number }; s: number; x: number; y: number } | null = null;
-    // This finger moves the window rather than picking questions; or it pressed the window zoomed in, so it picks
-    // on a tap but moves the window once it drags.
+    // This finger drags rather than picks questions: it moves the window once zoomed in, else the sky. Or it pressed
+    // the window zoomed in, so it picks on a tap but moves the window once it drags.
     let panning = false;
     let zoomedPress: { x: number; y: number } | null = null;
     // Stops the window page picking questions with a finger that turned out to be moving or zooming the window.
@@ -164,6 +173,7 @@ export function WindowFullScreen({
     const move = (e: PointerEvent) => {
       const p = pts.get(e.pointerId);
       if (!p) return;
+      if (e.pointerType === 'mouse' && !e.buttons) return up(e); // let go outside the page
       const dx = e.clientX - p.x;
       const dy = e.clientY - p.y;
       p.x = e.clientX;
@@ -195,6 +205,8 @@ export function WindowFullScreen({
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      endDrag(); // zooming: the sky stops following
+
       const m = { x: e.clientX, y: e.clientY };
       zoomTo(view.current.s * Math.exp(-e.deltaY / 300), m, m, { ...view.current });
       sharpen();
@@ -212,6 +224,7 @@ export function WindowFullScreen({
     root.addEventListener('click', click);
     return () => {
       clearTimeout(settle);
+      endDrag(); // closed mid-drag (Escape, back): don't leave the sky tilted
       root.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
