@@ -8,13 +8,18 @@ import { startVoiceActivityMonitor } from '@/lib/voiceActivity';
 
 /**
  * Runs the same steps as a session, one after another, and writes down what each did:
- * the microphone, the level meter that hears when you stop, the answer's recording with
- * the voice-command recording beside it, and both sent to /api/transcribe. The report
- * can be copied or shared, so someone on a phone we don't have can send it back.
+ * the microphone before and after the question is read aloud, and again with a new stream;
+ * the level meter that hears when you stop; the answer recording with the voice-command
+ * recording beside it; and each sent to /api/transcribe. The report can be copied or
+ * shared, so someone on a phone we don't have can send it back.
  */
 
-const RECORD_MS = 6000;
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
+
+const trackState = (s: MediaStream) => {
+  const t = s.getAudioTracks()[0];
+  return t ? `${t.label || 'no label'}, ${t.readyState}${t.muted ? ', muted' : ''}${t.enabled ? '' : ', disabled'}` : 'no track';
+};
 
 export function MicTest() {
   const [lines, setLines] = useState<string[]>([]);
@@ -42,75 +47,87 @@ export function MicTest() {
       const mimeType = getSupportedMimeType();
       log(`Chosen format: ${mimeType || '(browser default)'}`);
 
-      let stream: MediaStream;
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        const t = stream.getAudioTracks()[0];
-        log(`Mic: ok (${t?.label || 'no label'}, ${t?.readyState})`);
-      } catch (err) {
-        return log(`FAIL mic: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`);
-      }
-
-      // The session reads the question aloud with the microphone already open.
-      setPhase('Listen…');
-      const spokeAt = performance.now();
-      await speak('Say the first answer now.');
-      log(`Spoke the prompt in ${Math.round(performance.now() - spokeAt)} ms`);
-
       const options = { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: CFG.audioBitsPerSecond };
-      const record = (name: string) => {
-        const chunks: Blob[] = [];
-        const r = new MediaRecorder(stream, options);
-        r.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
-        r.onerror = (e) => log(`FAIL ${name} recorder error: ${String((e as unknown as { error?: unknown }).error ?? e)}`);
-        const done = new Promise<Blob>((resolve) => {
-          r.onstop = () => resolve(new Blob(chunks, { type: r.mimeType || mimeType || 'audio/webm' }));
-        });
-        r.start();
-        return { r, done, chunks };
+      const open = async (label: string) => {
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+          log(`${label}: ok (${trackState(s)})`);
+          return s;
+        } catch (err) {
+          log(`FAIL ${label}: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`);
+          return null;
+        }
       };
-      const answer = record('answer');
-      const command = record('command'); // the voice-command listener's second recorder
 
-      let maxRms = 0;
-      let speakingFrames = 0;
-      const vad = startVoiceActivityMonitor(stream, (rms) => {
-        maxRms = Math.max(maxRms, rms);
-        if (rms > CFG.speechRmsThreshold) speakingFrames++;
-      });
-      setPhase(`Speak now: "Man's chief end is to glorify God, and to enjoy him for ever." (${RECORD_MS / 1000} s)`);
-      await new Promise((r) => setTimeout(r, RECORD_MS));
-      vad.stop();
-      log(`Level meter: loudest ${maxRms.toFixed(3)}, ${speakingFrames} frames above ${CFG.speechRmsThreshold}${maxRms < 0.005 ? '  FAIL: hears nothing, so the app never knows you spoke' : ''}`);
+      // Records `ms` of the stream with the level meter running, as a session's listening does.
+      // `withCommand` adds the voice-command listener's second recorder alongside.
+      const listen = async (stream: MediaStream, label: string, ms: number, withCommand: boolean) => {
+        const record = () => {
+          const chunks: Blob[] = [];
+          const r = new MediaRecorder(stream, options);
+          r.ondataavailable = (e) => e.data.size > 0 && chunks.push(e.data);
+          const done = new Promise<Blob>((resolve) => {
+            r.onstop = () => resolve(new Blob(chunks, { type: r.mimeType || mimeType || 'audio/webm' }));
+          });
+          r.start();
+          return { r, done };
+        };
+        const recs = withCommand ? [record(), record()] : [record()];
+        let maxRms = 0;
+        const vad = startVoiceActivityMonitor(stream, (rms) => (maxRms = Math.max(maxRms, rms)));
+        setPhase(`${label}: say "Man's chief end is to glorify God, and to enjoy him for ever." (${ms / 1000} s)`);
+        await new Promise((r) => setTimeout(r, ms));
+        vad.stop();
+        recs.forEach(({ r }) => r.stop());
+        const blobs = await Promise.all(recs.map(({ done }) => done));
+        // About 4 KB a second when there is sound; far less means the recording is silent.
+        const silent = maxRms < 0.005 ? '  SILENT' : '';
+        log(`${label}: loudest ${maxRms.toFixed(3)}, ${blobs.map((b) => `${b.size} bytes`).join(' + ')}, ${trackState(stream)}${silent}`);
+        return blobs;
+      };
 
-      answer.r.stop();
-      command.r.stop();
-      const [a, c] = await Promise.all([answer.done, command.done]);
-      stream.getTracks().forEach((t) => t.stop());
-      log(`Answer recording: ${a.size} bytes, ${answer.chunks.length} pieces, type ${a.type}`);
-      log(`Command recording: ${c.size} bytes, ${command.chunks.length} pieces, type ${c.type}`);
-      setClipUrl(URL.createObjectURL(a));
-
-      setPhase('Sending…');
       const send = async (name: string, blob: Blob, extra: Record<string, string>) => {
         const form = new FormData();
         form.append('audio', blob, `${name}.${extensionForMimeType(blob.type)}`);
         for (const [k, v] of Object.entries(extra)) form.append(k, v);
-        const started = performance.now();
         try {
           const res = await fetch('/api/transcribe', { method: 'POST', body: form });
           const data = await res.json().catch(() => ({}));
-          const ms = Math.round(performance.now() - started);
-          log(
-            res.ok
-              ? `${name} transcript (${data.provider}, ${ms} ms): "${data.transcript}"`
-              : `FAIL ${name} transcript: ${res.status} ${data.error ?? ''}`
-          );
+          log(res.ok ? `${name} heard (${data.provider}): "${data.transcript}"` : `FAIL ${name}: ${res.status} ${data.error ?? ''}`);
         } catch (err) {
-          log(`FAIL ${name} transcript: ${err instanceof Error ? err.message : String(err)}`);
+          log(`FAIL ${name}: ${err instanceof Error ? err.message : String(err)}`);
         }
       };
-      await Promise.all([send('answer', a, { questionId: '1' }), send('command', c, { purpose: 'trigger' })]);
+
+      // 1. The microphone before anything is read aloud.
+      const first = await open('Mic');
+      if (!first) return;
+      const [before] = await listen(first, '1 of 3, before speech', 4000, false);
+
+      // 2. The session reads the question aloud with the microphone still open.
+      setPhase('Listen…');
+      let browserVoice = false;
+      const poll = setInterval(() => (browserVoice ||= !!window.speechSynthesis?.speaking), 100);
+      const spokeAt = performance.now();
+      await speak('Say the first answer now.');
+      clearInterval(poll);
+      log(`Read aloud in ${Math.round(performance.now() - spokeAt)} ms with the ${browserVoice ? 'browser' : 'server'} voice; mic now ${trackState(first)}`);
+      const [after, command] = await listen(first, '2 of 3, same mic after speech', 4000, true);
+      first.getTracks().forEach((t) => t.stop());
+
+      // 3. A new microphone stream opened after the speech.
+      const second = await open('New mic after speech');
+      const [fresh] = second ? await listen(second, '3 of 3, new mic', 4000, false) : [null];
+      second?.getTracks().forEach((t) => t.stop());
+
+      setClipUrl(URL.createObjectURL(after));
+      setPhase('Sending…');
+      await Promise.all([
+        send('1 before speech', before, { questionId: '1' }),
+        send('2 after speech', after, { questionId: '1' }),
+        send('2 command', command, { purpose: 'trigger' }),
+        ...(fresh ? [send('3 new mic', fresh, { questionId: '1' })] : []),
+      ]);
     } catch (err) {
       log(`FAIL: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`);
     } finally {
@@ -128,7 +145,7 @@ export function MicTest() {
   return (
     <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">
       <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
-        Checks each step the app uses to hear an answer. Tap Run, then say the line shown. Send the report to whoever asked.
+        Checks each step the app uses to hear an answer. Tap Run, then say the line each of the three times it is shown. Send the report to whoever asked.
       </p>
       <button
         onClick={run}
