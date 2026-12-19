@@ -16,6 +16,8 @@ import {
 } from './feedbackLevels';
 import { DEFAULT_LISTEN_WAIT, normaliseListenWait, type ListenWait } from './handsFreeConfig';
 import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './levels';
+// Type only, so Home doesn't load the grading dictionary.
+import type { WordOp } from './scoring';
 
 const STORAGE_KEY = 'catechism-voice-progress-v4';
 const LEGACY_STORAGE_KEY = 'catechism-voice-progress-v1';
@@ -39,7 +41,19 @@ export interface QuestionStats {
   /** ISO timestamp of the first attempt; missing for data from before it was kept. */
   firstAt?: string | null;
   /** Every attempt, oldest first; missing for attempts made before it was kept. */
-  history?: { level: Level; at: string }[];
+  history?: Attempt[];
+}
+
+/** One graded answer: its level, when it was given, and its word chips. */
+export interface Attempt {
+  level: Level;
+  /** ISO timestamp. */
+  at: string;
+  /**
+   * The answer's word chips as [op, word] (op as in WordOp: 0 correct, 1 extra,
+   * -1 missing); missing for attempts made before chips were kept.
+   */
+  chips?: [WordOp, string][];
 }
 
 export interface ProgressState {
@@ -170,10 +184,49 @@ export function lowestMedal(state: ProgressState, ids: number[]): Level | null {
   return low;
 }
 
+/** When a question was first answered, in ms (0 if unknown). */
+export function firstAnsweredAt(stats: QuestionStats): number {
+  const at = stats.history?.[0]?.at ?? stats.firstAt ?? stats.lastAt;
+  return at ? Date.parse(at) : 0;
+}
+
+/** Every attempt's time in ms, oldest first; a question with no attempts kept counts once, at its first answer. */
+export function attemptTimes(state: ProgressState): number[] {
+  return Object.values(state.questions)
+    .flatMap((q) => (q.history?.length ? q.history.map((h) => Date.parse(h.at)) : [firstAnsweredAt(q)]))
+    .sort((a, b) => a - b);
+}
+
+/** How long the window's replay runs: longer with more medals, from 3 to 10 seconds. */
+export function replayMs(medals: number): number {
+  return Math.min(10_000, 3_000 + medals * 70);
+}
+
+/**
+ * Progress as it stood at time t (ms), for replaying the window's history.
+ * Questions with every attempt kept show the best level reached by then;
+ * older ones, with no attempts kept, show their best from their first answer.
+ */
+export function progressAt(state: ProgressState, t: number): ProgressState {
+  const questions: Record<number, QuestionStats> = {};
+  for (const [id, q] of Object.entries(state.questions)) {
+    const kept = q.history?.filter((h) => Date.parse(h.at) <= t);
+    if (kept?.length) {
+      const best = kept.reduce((b, h) => (LEVEL_RANK[h.level] > LEVEL_RANK[b] ? h.level : b), kept[0].level);
+      questions[Number(id)] = { ...q, best, last: kept[kept.length - 1].level, history: kept };
+    } else if (!q.history?.length && firstAnsweredAt(q) <= t) questions[Number(id)] = q;
+  }
+  return { ...state, questions };
+}
+
 // --- recording --------------------------------------------------------------
 
 /** Call after every graded answer (spoken or typed). */
-export function recordAnswer(questionId: number, level: Level): { before: Mark; after: Mark } {
+export function recordAnswer(
+  questionId: number,
+  level: Level,
+  diffs?: { op: WordOp; word: string }[]
+): { before: Mark; after: Mark } {
   const state = loadProgress();
   const prev = state.questions[questionId];
   const before = questionMark(state, questionId);
@@ -187,7 +240,12 @@ export function recordAnswer(questionId: number, level: Level): { before: Mark; 
     lastAt: now,
     // Older data has no first attempt: its last attempt is the earliest date known.
     firstAt: prev ? prev.firstAt ?? prev.lastAt : now,
-    history: [...(prev?.history ?? []), { level, at: now }],
+    // ponytail: every attempt's chips stay in localStorage (a few hundred bytes each, so thousands
+    // of attempts fit); trim old chips or move them to a server if storage ever fills.
+    history: [
+      ...(prev?.history ?? []),
+      { level, at: now, ...(diffs && { chips: diffs.map((d): [WordOp, string] => [d.op, d.word]) }) },
+    ],
   };
   state.totalAttempts += 1;
   save(state);

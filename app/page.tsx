@@ -17,6 +17,7 @@ export default function Home() {
   const [sessionTitle, setSessionTitle] = useState('');
   const [sessionQuestions, setSessionQuestions] = useState<CatechismQuestion[]>([]);
   const [summaryAnswers, setSummaryAnswers] = useState<SessionAnswer[]>([]);
+  const [completed, setCompleted] = useState(false);
   const [startedAt, setStartedAt] = useState(0);
   // Where the Start button folded to, for the session's opening animation.
   const [introFrom, setIntroFrom] = useState<DOMRect | null>(null);
@@ -92,8 +93,9 @@ export default function Home() {
     startSession(getSessionQuestions(ids), from, true);
   };
 
-  const endSession = (answers: SessionAnswer[]) => {
+  const endSession = (answers: SessionAnswer[], completed = false) => {
     setSummaryAnswers(answers);
+    setCompleted(completed);
     setView('summary');
   };
 
@@ -147,6 +149,7 @@ export default function Home() {
           questions={sessionQuestions}
           answers={summaryAnswers}
           startedAt={startedAt}
+          completed={completed}
           onPractiseAgain={continueSession}
           onNext={(title, ids, from) => {
             setSessionTitle(title);

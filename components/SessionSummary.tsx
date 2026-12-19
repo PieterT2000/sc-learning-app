@@ -6,9 +6,10 @@ import { LEVEL_RANK, type Level } from '@/lib/scoring';
 import { MARK_RANK, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { nextSession } from '@/lib/questionSets';
+import { abortSpeech, speak } from '@/lib/tts';
 import { WordChips } from './WordChips';
 import { Medal } from './Medal';
-import { DockButton, GradeBar } from './HandsFreeMode';
+import { DockButton, GradeBar, SESSION_DONE_LINE } from './HandsFreeMode';
 
 const LEVELS: readonly Level[] = ['gold', 'silver', 'bronze', 'none'];
 type Filter = Level | 'up' | null;
@@ -32,6 +33,7 @@ export function SessionSummary({
   questions,
   answers,
   startedAt,
+  completed,
   onPractiseAgain,
   onNext,
   onDone,
@@ -40,6 +42,8 @@ export function SessionSummary({
   questions: CatechismQuestion[];
   answers: SessionAnswer[];
   startedAt: number;
+  /** Every question was answered: say so on arrival. */
+  completed: boolean;
   /** Given where the tapped button's circle is, which the new session carries on into its circle. */
   onPractiseAgain: (ids: number[], from: DOMRect) => void;
   /** Next: the next question, or the next set at the same level (lib/questionSets.ts). */
@@ -56,6 +60,13 @@ export function SessionSummary({
   useEffect(() => {
     const timer = setTimeout(() => setReady(true), 600);
     return () => clearTimeout(timer);
+  }, []);
+  // Stops if they leave the page before it finishes.
+  useEffect(() => {
+    if (!completed) return;
+    speak(SESSION_DONE_LINE);
+    return abortSpeech;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
 
