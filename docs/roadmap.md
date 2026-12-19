@@ -20,7 +20,6 @@ Still to build:
 ## v1: public launch
 
 - [ ] **PWA: check on real phones.** The manifest, icons and service worker are built (see the README). Still to check: Add to Home Screen on iOS and Android, that the icon and name look right, that the installed app asks for and keeps the microphone permission (iOS especially), and that it picks up a new deploy.
-- [ ] **Privacy policy.** Mic audio goes to OpenAI and Groq (speech-to-text) and question/feedback text goes to Azure (the reading voice); none of them is stored by the app. Progress stays in the browser's `localStorage`.
 - [ ] **First-run screen.** One screen explaining the voice loop, which also asks for mic permission.
 - [ ] **Review the grading dictionary.** Check each question in `lib/gradingDictionary.json` and set its `reviewed` flag.
 - [ ] **Usage tracking.** OpenAI spend and Groq requests per day, Azure characters per month, and the client error rate, so we know before a limit or a budget runs out. `/api/transcribe` logs which service answered each request.
@@ -30,6 +29,7 @@ Still to build:
 ### 1. Accounts and sync
 
 - [ ] Supabase project: auth, Postgres, row-level security on every user table
+- [ ] Update the privacy policy (`app/privacy/page.tsx`) before accounts ship: it says there are no accounts and that progress never leaves the device
 - [ ] Anonymous use by default; signing in (magic link or Google) moves local progress to the account
 - [ ] Turn `lib/progressStore.ts` into a storage interface: `localStorage` when signed out, Supabase when signed in
 
