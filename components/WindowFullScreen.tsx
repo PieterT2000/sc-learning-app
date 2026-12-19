@@ -94,7 +94,12 @@ export function WindowFullScreen({
     if (closing.current) return;
     closing.current = true;
     if (reduced()) return onClose();
-    rootRef.current!.style.pointerEvents = 'none'; // nothing more to pick or press as it goes
+    // Nothing more to pick or press as it goes, here or on the page under it (its Share button, say).
+    const block = (e: Event) => {
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    };
+    for (const t of ['pointerdown', 'click', 'wheel']) rootRef.current!.addEventListener(t, block, true);
     // Closed while still opening: turn the opening round from where it has got to.
     const still = opening.current.filter((a) => a.playState === 'running');
     if (still.length) {
@@ -122,6 +127,9 @@ export function WindowFullScreen({
     // the window zoomed in, so it picks on a tap but moves the window once it drags.
     let panning = false;
     let zoomedPress: { x: number; y: number } | null = null;
+    // Where the finger went down, and whether it has since dragged or pinched rather than tapped.
+    let start = { x: 0, y: 0 };
+    let moved = false;
     // Stops the window page picking questions with a finger that turned out to be moving or zooming the window.
     const stopPicking = () => window.dispatchEvent(new PointerEvent('pointercancel', { pointerId: -1 }));
     let settle: ReturnType<typeof setTimeout>;
@@ -160,10 +168,13 @@ export function WindowFullScreen({
       if ((e.target as Element).closest('button')) return;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) {
+        moved = true;
         stopPicking();
         endDrag();
         pinch = { ...two(), ...view.current };
       } else if (pts.size === 1) {
+        start = { x: e.clientX, y: e.clientY };
+        moved = false;
         const onGlass = !!(e.target as Element).closest('[data-q], [data-set]');
         panning = !onGlass;
         zoomedPress = onGlass && view.current.s > 1 ? { x: e.clientX, y: e.clientY } : null;
@@ -178,6 +189,7 @@ export function WindowFullScreen({
       const dy = e.clientY - p.y;
       p.x = e.clientX;
       p.y = e.clientY;
+      if (Math.hypot(e.clientX - start.x, e.clientY - start.y) > 6) moved = true;
       if (pinch && pts.size === 2) {
         const { d, m } = two();
         zoomTo((pinch.s * d) / pinch.d, pinch.m, m, pinch);
@@ -211,10 +223,9 @@ export function WindowFullScreen({
       zoomTo(view.current.s * Math.exp(-e.deltaY / 300), m, m, { ...view.current });
       sharpen();
     };
-    // A tap off the window goes no further, so it doesn't clear what is picked.
+    // A tap off the glass clears what is picked, as on the page; a drag or pinch that ends there goes no further, so it doesn't.
     const click = (e: MouseEvent) => {
-      const t = e.target as Element;
-      if (!t.closest('button') && !winRef.current?.contains(t)) e.stopPropagation();
+      if (moved && !(e.target as Element).closest('button')) e.stopPropagation();
     };
     root.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
