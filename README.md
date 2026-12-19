@@ -111,7 +111,7 @@ To try it, run `npm run build && npm start` and open the site; `npm run dev` has
 ## Project layout
 
 ```
-app/          pages, layout, icons, manifest.ts (the web app manifest)
+app/          pages, layout, icons, manifest.ts (the web app manifest), privacy/ (the privacy policy)
 app/api/      transcribe (OpenAI, then Groq), feedback (Groq language model, switched off), tts (Azure Speech),
               dev/stt (the speech-to-text lab, see above)
 components/   one component per screen; HandsFreeMode.tsx is the session loop

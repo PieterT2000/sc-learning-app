@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Medal, Mic, MoreHorizontal, RotateCcw, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { MARK_LABELS, MARK_BLURBS, resetProgress } from '@/lib/progressStore';
 import { gradeAnswer } from '@/lib/scoring';
 import { MARK_STYLE } from './markStyles';
@@ -36,7 +36,9 @@ const GRADING_EXAMPLES = [
 });
 
 // Groups of rows, as in design/home/home-v2.html.
-const GROUPS: [string, { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean }[]][] = [
+// A row with an `href` opens a page of its own instead of a sheet.
+type Row = { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean } | { href: string; label: string; icon: LucideIcon };
+const GROUPS: [string, Row[]][] = [
   [
     'Learning',
     [
@@ -45,6 +47,7 @@ const GROUPS: [string, { id: Exclude<Open, null>; label: string; icon: LucideIco
     ],
   ],
   ['Help', [{ id: 'mic', label: 'Microphone test', icon: Mic }]],
+  ['About', [{ href: '/privacy', label: 'Privacy policy', icon: ShieldCheck }]],
   ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
 ];
 
@@ -79,19 +82,29 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
       {GROUPS.map(([name, rows]) => (
         <section key={name}>
           <h2 className="mb-1 mt-[22px] text-[11px] uppercase tracking-[1.2px] text-muted">{name}</h2>
-          {rows.map(({ id, label, icon: Icon, danger }) => (
-            <button
-              key={id}
-              onClick={() => setOpen(id)}
-              className={`press-tint flex w-full cursor-pointer items-center gap-3 border-b border-line bg-transparent py-[13px] text-left text-base ${
-                danger ? 'text-diff-bad' : 'text-ink'
-              }`}
-            >
-              <Icon size={20} strokeWidth={2.25} className={`w-[22px] ${danger ? '' : 'text-accent'}`} aria-hidden />
-              {label}
-              <ChevronRight size={18} strokeWidth={2.25} className="ml-auto text-accent" aria-hidden />
-            </button>
-          ))}
+          {rows.map((row) => {
+            const { label, icon: Icon } = row;
+            const danger = 'danger' in row && row.danger;
+            const className = `press-tint flex w-full cursor-pointer items-center gap-3 border-b border-line bg-transparent py-[13px] text-left text-base no-underline ${
+              danger ? 'text-diff-bad' : 'text-ink'
+            }`;
+            const inner = (
+              <>
+                <Icon size={20} strokeWidth={2.25} className={`w-[22px] ${danger ? '' : 'text-accent'}`} aria-hidden />
+                {label}
+                <ChevronRight size={18} strokeWidth={2.25} className="ml-auto text-accent" aria-hidden />
+              </>
+            );
+            return 'href' in row ? (
+              <a key={row.href} href={row.href} className={className}>
+                {inner}
+              </a>
+            ) : (
+              <button key={row.id} onClick={() => setOpen(row.id)} className={className}>
+                {inner}
+              </button>
+            );
+          })}
         </section>
       ))}
 
@@ -106,7 +119,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               same medal. Each answer gets the highest medal it reaches. These examples answer Q1, &ldquo;What is the chief end of man?&rdquo;
             </p>
             {GRADING_EXAMPLES.map((e) => (
-              <section key={e.level} className="mt-4 border-t border-line pt-3">
+              <section key={e.said} className="mt-4 border-t border-line pt-3">
                 <div className="flex items-center gap-2">
                   <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${MARK_STYLE[e.level].tile}`}>{MARK_LABELS[e.level]}</span>
                   <span className={`text-sm font-medium ${MARK_STYLE[e.level].text}`}>{MARK_BLURBS[e.level]}</span>
