@@ -72,6 +72,10 @@ export function CatechismScreen({
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [zoomed, setZoomed] = useState(false);
   const [open, setOpen] = useState<number | null>(null); // the question Start is for
+  const openNow = useRef(open);
+  openNow.current = open;
+  // The question to open again once a new size is laid out, such as when the phone's keyboard closes.
+  const reopen = useRef<number | null>(null);
   const [detail, setDetail] = useState<{ id: number; h: number } | null>(null); // the box drawn open
   const [search, setSearch] = useState<string | null>(null);
   // The proof texts load with this page, not with the app, as they are a third of its download.
@@ -152,6 +156,7 @@ export function CatechismScreen({
   useLayoutEffect(() => {
     const measure = () => {
       const el = stageRef.current!;
+      reopen.current = openNow.current ?? reopen.current;
       cancelAnimationFrame(frame.current);
       finish.current = undefined;
       cam.current = FULL;
@@ -177,7 +182,9 @@ export function CatechismScreen({
     paint();
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
-    if (g && openAt) openQ(openAt);
+    const id = reopen.current ?? openAt;
+    reopen.current = null;
+    if (g && id) openQ(id);
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Stops the animation where it is, still doing what it would have done at the end (a closing box closes). */
