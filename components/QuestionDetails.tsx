@@ -1,15 +1,17 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ChevronLeft } from 'lucide-react';
+import { ChevronDown, ChevronLeft } from 'lucide-react';
 import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type ProgressState } from '@/lib/progressStore';
 import { MARK_STYLE } from './markStyles';
 import { Medal } from './Medal';
+import { WordChips } from './WordChips';
 
 const questions = getAllQuestions();
-const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const dateOf = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
-/** The question's medal, how many times it has been answered and the grade of each time, newest first. */
+/** The question's medal, how many times it has been answered and the grade and time of each answer, newest first; tap one to see its chips. */
 export function AnswerHistory({ progress, id }: { progress: ProgressState; id: number }) {
   const stats = progress.questions[id];
   const mark = questionMark(progress, id);
@@ -26,9 +28,26 @@ export function AnswerHistory({ progress, id }: { progress: ProgressState; id: n
       {history.length > 0 && (
         <ol className="mt-2.5">
           {history.map((h, i) => (
-            <li key={i} className="flex items-center justify-between border-b border-line py-1.5 text-sm last:border-b-0">
-              <span className="text-muted">{dateOf(h.at)}</span>
-              <span className={`font-semibold ${MARK_STYLE[h.level].text}`}>{MARK_LABELS[h.level]}</span>
+            <li key={i} className="border-b border-line py-1.5 text-sm last:border-b-0">
+              {/* Tap an answer to see its chips; answers from before chips were kept just show their grade. */}
+              <details className="group">
+                <summary
+                  className={`flex list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden ${h.chips ? 'cursor-pointer' : 'pointer-events-none'}`}
+                >
+                  <span className="text-muted">{dateOf(h.at)}</span>
+                  <span className="flex items-center gap-1">
+                    <span className={`font-semibold ${MARK_STYLE[h.level].text}`}>{MARK_LABELS[h.level]}</span>
+                    {h.chips && <ChevronDown size={16} aria-hidden className="text-muted transition-transform group-open:rotate-180" />}
+                  </span>
+                </summary>
+                {h.chips && (
+                  <WordChips
+                    diffs={h.chips.map(([op, word]) => ({ op, word }))}
+                    info={false}
+                    className="mt-2 rounded-xl bg-card p-3 text-[15px] leading-[1.8]"
+                  />
+                )}
+              </details>
             </li>
           ))}
         </ol>
