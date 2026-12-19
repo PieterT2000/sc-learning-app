@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cleanTranscript } from '@/lib/transcriptCleanup';
-import { hardWordsFor } from '@/lib/scoring';
+import { DEFAULT_ANSWER_CHAIN, DEFAULT_TRIGGER_CHAIN, createCooldown, failureStatus, parseChain, runChain } from '@/lib/stt/chain';
+import { PROVIDERS, isConfigured, runProvider } from '@/lib/stt/providers';
 
 // Using the Node.js runtime (not Edge) for this prototype: it has the most
 // reliable FormData/Blob handling across environments. Swap to `edge` later
@@ -8,21 +8,17 @@ import { hardWordsFor } from '@/lib/scoring';
 // the logic below doesn't depend on the runtime.
 export const runtime = 'nodejs';
 
-const ARCHAIC_PROMPT =
-  'Westminster Shorter Catechism. Archaic English: thou shalt, doth, maketh, ' +
-  'continueth, applieth, effectual calling, sanctification, justification, ' +
-  'imputed, pardoneth, accepteth, requireth, communicateth, teacheth, thine, ' +
-  'therein, thereof, whereby, wherein, unto. An estate, that estate, the estate.';
+const KNOWN = PROVIDERS.map((p) => p.id);
+const cooldown = createCooldown();
+
+/**
+ * Past this, a service counts as failed and the next one is tried. The app
+ * itself gives up after 20 seconds (lib/transcribeAudio.ts), so two services
+ * fit inside that.
+ */
+const SERVICE_TIMEOUT_MS = 8_000;
 
 export async function POST(req: NextRequest) {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) {
-    return NextResponse.json(
-      { error: 'GROQ_API_KEY is not configured on the server.' },
-      { status: 500 }
-    );
-  }
-
   try {
     const incoming = await req.formData();
     const audio = incoming.get('audio');
@@ -34,50 +30,47 @@ export async function POST(req: NextRequest) {
     // Important for cross-browser support: iOS Safari's MediaRecorder emits
     // audio/mp4 (sometimes audio/aac), not audio/webm;codecs=opus like
     // Chrome/Firefox. We don't assume a container here - we forward whatever
-    // Blob the client captured, using its own type/filename. Groq's
-    // Whisper endpoint accepts common containers (webm, mp4, m4a, ogg, wav, mp3).
+    // Blob the client captured, using its own type/filename. Both services
+    // accept common containers (webm, mp4, m4a, ogg, wav, mp3).
     const filename = (audio as File).name || 'audio.webm';
 
-    const forwardForm = new FormData();
-    forwardForm.append('file', audio, filename);
-    // Listening for voice commands ("done", "skip"...) uses the faster model, which also has its own
-    // rate limit, so those checks can't use up the one answers are graded with.
-    // It gets no prompt, so it isn't nudged into hearing things.
-    if (incoming.get('purpose') === 'trigger') {
-      forwardForm.append('model', 'whisper-large-v3-turbo');
-    } else {
-      forwardForm.append('model', 'whisper-large-v3');
-      // Lean Whisper towards the old or unusual words of this answer. Only
-      // those words, never the answer itself, or it would "hear" a right answer.
-      const hints = hardWordsFor(Number(incoming.get('questionId')));
-      forwardForm.append(
-        'prompt',
-        hints.length ? `${ARCHAIC_PROMPT} Vocabulary: ${hints.join(', ')}.` : ARCHAIC_PROMPT
-      );
+    // Listening for voice commands ("done", "skip"...) uses the small, cheap models, which also
+    // have their own limits, so those checks can't use up what answers are graded with. They get
+    // no hints, so they aren't nudged into hearing things. Answers get the old words of that
+    // question (only those words, never the answer itself, or it would "hear" a right answer).
+    const trigger = incoming.get('purpose') === 'trigger';
+    const kind = trigger ? 'trigger' : 'answer';
+    const ids = trigger
+      ? parseChain(process.env.STT_TRIGGER_PROVIDERS, KNOWN, DEFAULT_TRIGGER_CHAIN)
+      : parseChain(process.env.STT_PROVIDERS, KNOWN, DEFAULT_ANSWER_CHAIN);
+    const questionId = Number(incoming.get('questionId')) || undefined;
+
+    const { answered, failed } = await runChain(
+      ids,
+      isConfigured,
+      (id) => runProvider(id, audio, filename, { questionId, hints: !trigger, timeoutMs: SERVICE_TIMEOUT_MS }),
+      cooldown
+    );
+
+    // Which service answered, and how long it took, so a limit is seen coming in the logs.
+    for (const f of failed) {
+      console.error(`stt ${kind} ${f.id} failed in ${f.ms}ms (${f.status ?? 'no status'}): ${f.error}`);
     }
-    // verbose_json splits the text into segments, so silence hallucinations can be dropped.
-    forwardForm.append('response_format', 'verbose_json');
-    forwardForm.append('language', 'en');
+    if (answered) {
+      console.log(`stt ${kind} ${answered.id} ok in ${answered.ms}ms${failed.length ? ` after ${failed.length} failed` : ''}`);
+      return NextResponse.json({ transcript: answered.text, provider: answered.id });
+    }
 
-    const groqRes = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: forwardForm,
-    });
-
-    if (!groqRes.ok) {
-      const errText = await groqRes.text();
-      console.error('Groq API error:', groqRes.status, errText);
+    if (failed.length === 0) {
       return NextResponse.json(
-        { error: `Groq API error (${groqRes.status}): ${errText}` },
-        { status: groqRes.status }
+        { error: 'No speech-to-text service is set up on the server (set OPENAI_API_KEY or GROQ_API_KEY).' },
+        { status: 500 }
       );
     }
-
-    const data = await groqRes.json();
-    return NextResponse.json({ transcript: cleanTranscript(data) });
+    return NextResponse.json(
+      { error: `Speech-to-text failed (${failed.map((f) => `${f.id}: ${f.status ?? 'no response'}`).join(', ')}).` },
+      { status: failureStatus(failed) }
+    );
   } catch (err) {
     console.error('Transcription route failed:', err);
     return NextResponse.json({ error: 'Transcription failed. See server logs.' }, { status: 500 });

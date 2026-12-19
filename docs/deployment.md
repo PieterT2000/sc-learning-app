@@ -1,6 +1,6 @@
 # Deployment
 
-The live site, <https://sc-learning-app.vercel.app/>, is a Vercel project. Environment variables (`GROQ_API_KEY`, `AZURE_SPEECH_*`) are set in the Vercel dashboard.
+The live site, <https://sc-learning-app.vercel.app/>, is a Vercel project. Environment variables (`OPENAI_API_KEY`, `GROQ_API_KEY`, `AZURE_SPEECH_*`, and optionally `STT_PROVIDERS` and `STT_TRIGGER_PROVIDERS`) are set in the Vercel dashboard.
 
 ## Current workaround
 

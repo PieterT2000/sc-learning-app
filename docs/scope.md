@@ -44,8 +44,8 @@ Progress is stored on the device only.
 
 ## Key choices
 
-- **Groq Whisper large-v3 for speech-to-text.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. When Groq isn't available, the app falls back to typing, not to the browser's speech recognition. Hearing voice commands (“done”, “skip”, “restart”, “end session”) in Hands-Free also uses Groq: the words since the last pause are checked with the faster Whisper turbo model.
+- **OpenAI `gpt-transcribe` for speech-to-text, with Groq Whisper large-v3 behind it.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. If one service is rate limited or down, the next is tried; if none answers, the app falls back to typing, not to the browser's speech recognition. Hearing voice commands (“done”, “skip”, “restart”, “end session”) in Hands-Free uses the small, cheap models (Groq's Whisper turbo, then OpenAI's mini model): the words since the last pause are checked.
 - **Grading is done by code, not by an AI model.** The same answer always gets the same grade. Feedback is in fixed sentences. A Groq language model can phrase the feedback for an answer with no grade, but is switched off while testers try the fixed wording.
 - **Azure neural voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
 - **A web app, not an app-store app.** Shared by link, installed from the browser.
-- **Free tiers throughout.** Groq (2,000 requests a day), Azure Speech F0 (500,000 characters a month) and Vercel.
+- **Free tiers where they last, a small paid service where they don't.** Azure Speech F0 (500,000 characters a month) and Vercel are free. Groq's free plan is too small to rely on (about 100 requests a day for each speech model), so OpenAI speech-to-text, at about $0.0045 a minute of speech, takes the answers.

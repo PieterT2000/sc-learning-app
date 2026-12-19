@@ -27,11 +27,19 @@ npm run dev                  # http://localhost:3000
 
 ### Keys
 
-**Groq (required)** for speech-to-text. Get a free key at <https://console.groq.com/keys> (2,000 requests a day).
+**OpenAI (recommended)** for speech-to-text. Make a key at <https://platform.openai.com/api-keys>. It is paid, about $0.0045 a minute of speech for `gpt-transcribe` (check the current price), so a ten-second answer costs well under a tenth of a cent.
+
+```
+OPENAI_API_KEY=sk-...
+```
+
+**Groq (optional)** is the backup for answers and the first stop for the short voice-command checks. Get a free key at <https://console.groq.com/keys>. The free plan allows only a small number of requests a day for each speech model (100 when last checked), so see your limits at <https://console.groq.com/settings/limits>.
 
 ```
 GROQ_API_KEY=gsk_...
 ```
+
+Set at least one of the two. A service with no key is skipped. Answers go to OpenAI `gpt-transcribe` and then, if it fails, to Groq `whisper-large-v3`; voice-command checks go to Groq `whisper-large-v3-turbo` and then to OpenAI `gpt-4o-mini-transcribe`. To change the order, set `STT_PROVIDERS` (answers) or `STT_TRIGGER_PROVIDERS` (voice commands) to a comma-separated list of the names in `lib/stt/providers.ts`.
 
 **Azure AI Speech (optional)** for an `en-GB` neural reading voice; without it the app uses the browser's voice. Create a **Speech** resource on the **F0 / free** tier in the [Azure portal](https://portal.azure.com) (500,000 characters a month) and copy a key and region from **Keys and Endpoint**.
 
@@ -41,6 +49,12 @@ AZURE_SPEECH_REGION=uksouth          # or AZURE_SPEECH_ENDPOINT=<the endpoint UR
 AZURE_SPEECH_VOICE=en-GB-SoniaNeural # optional
 AZURE_SPEECH_RATE_BOOST=18           # optional; percentage points added to the speaking rate
 ```
+
+### Speech-to-text lab
+
+`/dev/stt` records (or takes an audio file of) one answer, sends it to Groq, Azure and OpenAI speech-to-text at once, and shows what each heard and how the app would grade it, with a scoreboard that adds up every recording. Use it to compare services with your own voice and the words that have caused trouble (whereinto, estate, baptized...).
+
+It runs on your own machine. On a deployed site it is off, because anyone could use it to spend your speech-to-text allowance; set `STT_LAB=1` on a preview deployment (with the keys) to use it from a phone.
 
 ### Testing on a phone
 
@@ -55,6 +69,7 @@ npx tsc --noEmit
 npm run test:scoring
 npm run test:progress
 npm run test:camera
+npm run test:stt
 npm run build
 ```
 
@@ -62,9 +77,9 @@ npm run build
 
 ### Speech
 
-- **Listening:** Groq Whisper (`app/api/transcribe`) turns speech into text. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
+- **Listening:** OpenAI `gpt-transcribe`, with Groq Whisper behind it, turns speech into text (`app/api/transcribe`, `lib/stt/`). The route tries each service in turn and moves on after a rate limit, an error or 8 seconds. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
 - **Reading aloud:** Azure Speech (`app/api/tts`). If Azure fails for any reason, the app switches to the browser's voice and the session carries on.
-- **No mic or no Groq:** if mic permission is denied, Groq can't be reached, or two attempts in a row catch nothing, the session switches to a box for typing the answer. The browser's own speech recognition is not used as a fallback, because it gets archaic words wrong.
+- **No mic or no speech service:** if mic permission is denied, no speech service can be reached, or two attempts in a row catch nothing, the session switches to a box for typing the answer. The browser's own speech recognition is not used as a fallback, because it gets archaic words wrong.
 
 ### Grading
 
@@ -97,9 +112,11 @@ To try it, run `npm run build && npm start` and open the site; `npm run dev` has
 
 ```
 app/          pages, layout, icons, manifest.ts (the web app manifest)
-app/api/      transcribe (Groq Whisper), feedback (Groq language model, switched off), tts (Azure Speech)
+app/api/      transcribe (OpenAI, then Groq), feedback (Groq language model, switched off), tts (Azure Speech),
+              dev/stt (the speech-to-text lab, see above)
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets
+lib/stt/      the speech-to-text services the lab compares, and the hints sent to them
 lib/seed.json all 107 questions and answers
 lib/scripture.json  scripture references with KJV verses, for the Catechism page
 public/sw.js  the service worker; public/icons/ holds the manifest's icons

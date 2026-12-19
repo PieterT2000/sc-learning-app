@@ -1,0 +1,163 @@
+/**
+ * Checks for which speech-to-text service is tried and when (chain.ts), with
+ * fake services. Run with:
+ *
+ *   npm run test:stt
+ */
+import assert from 'node:assert/strict';
+import {
+  createCooldown,
+  DEFAULT_ANSWER_CHAIN,
+  DEFAULT_TRIGGER_CHAIN,
+  failureStatus,
+  parseChain,
+  runChain,
+} from './chain';
+import type { ProviderId, ProviderResult } from './providers';
+
+const KNOWN: ProviderId[] = ['groq-large-v3', 'groq-turbo', 'openai-gpt-transcribe', 'openai-gpt-4o-mini-transcribe'];
+
+// --- parseChain: a comma list from the environment ---------------------------
+assert.deepEqual(parseChain(undefined, KNOWN, DEFAULT_ANSWER_CHAIN), DEFAULT_ANSWER_CHAIN);
+assert.deepEqual(parseChain('', KNOWN, DEFAULT_ANSWER_CHAIN), DEFAULT_ANSWER_CHAIN);
+assert.deepEqual(parseChain('groq-large-v3', KNOWN, DEFAULT_ANSWER_CHAIN), ['groq-large-v3']);
+assert.deepEqual(
+  parseChain(' groq-large-v3 , openai-gpt-transcribe ', KNOWN, DEFAULT_ANSWER_CHAIN),
+  ['groq-large-v3', 'openai-gpt-transcribe'],
+  'spaces are ignored and the order is kept'
+);
+assert.deepEqual(
+  parseChain('nonsense,groq-turbo', KNOWN, DEFAULT_ANSWER_CHAIN),
+  ['groq-turbo'],
+  'unknown names are dropped'
+);
+assert.deepEqual(parseChain('nonsense', KNOWN, DEFAULT_TRIGGER_CHAIN), DEFAULT_TRIGGER_CHAIN, 'nothing usable gives the default');
+
+// --- runChain -----------------------------------------------------------------
+const ok = (id: ProviderId, text = 'hello'): ProviderResult => ({ id, text, ms: 10 });
+const fail = (id: ProviderId, status?: number): ProviderResult => ({ id, text: '', ms: 10, error: `${status}: nope`, status });
+
+async function chain(
+  ids: ProviderId[],
+  behaviour: Partial<Record<ProviderId, ProviderResult>>,
+  configured: ProviderId[] = KNOWN
+) {
+  const called: ProviderId[] = [];
+  const outcome = await runChain(
+    ids,
+    (id) => configured.includes(id),
+    async (id) => {
+      called.push(id);
+      return behaviour[id] ?? ok(id);
+    }
+  );
+  return { called, outcome };
+}
+
+(async () => {
+  // The first service that answers wins, and the rest are never called (so never paid for).
+  {
+    const { called, outcome } = await chain(['openai-gpt-transcribe', 'groq-large-v3'], {});
+    assert.deepEqual(called, ['openai-gpt-transcribe']);
+    assert.equal(outcome.answered?.id, 'openai-gpt-transcribe');
+    assert.equal(outcome.failed.length, 0);
+  }
+
+  // A rate limit, a server error or a timeout moves on to the next service.
+  for (const status of [429, 500, 503, undefined]) {
+    const { called, outcome } = await chain(['openai-gpt-transcribe', 'groq-large-v3'], {
+      'openai-gpt-transcribe': fail('openai-gpt-transcribe', status),
+    });
+    assert.deepEqual(called, ['openai-gpt-transcribe', 'groq-large-v3'], `status ${status}`);
+    assert.equal(outcome.answered?.id, 'groq-large-v3');
+    assert.deepEqual(outcome.failed.map((f) => f.id), ['openai-gpt-transcribe']);
+  }
+
+  // Hearing nothing (silence) is an answer, not a failure: it must not cost a second request.
+  {
+    const { called, outcome } = await chain(['openai-gpt-transcribe', 'groq-large-v3'], {
+      'openai-gpt-transcribe': ok('openai-gpt-transcribe', ''),
+    });
+    assert.deepEqual(called, ['openai-gpt-transcribe']);
+    assert.equal(outcome.answered?.text, '');
+  }
+
+  // A service with no key is skipped without being called.
+  {
+    const { called, outcome } = await chain(['openai-gpt-transcribe', 'groq-large-v3'], {}, ['groq-large-v3']);
+    assert.deepEqual(called, ['groq-large-v3']);
+    assert.equal(outcome.answered?.id, 'groq-large-v3');
+  }
+
+  // Every service failing: nothing answered, and every failure is reported in order.
+  {
+    const { called, outcome } = await chain(['openai-gpt-transcribe', 'groq-large-v3'], {
+      'openai-gpt-transcribe': fail('openai-gpt-transcribe', 500),
+      'groq-large-v3': fail('groq-large-v3', 429),
+    });
+    assert.deepEqual(called, ['openai-gpt-transcribe', 'groq-large-v3']);
+    assert.equal(outcome.answered, null);
+    assert.deepEqual(outcome.failed.map((f) => f.id), ['openai-gpt-transcribe', 'groq-large-v3']);
+  }
+
+  // Nothing configured at all: nothing is called.
+  {
+    const { called, outcome } = await chain(['openai-gpt-transcribe', 'groq-large-v3'], {}, []);
+    assert.deepEqual(called, []);
+    assert.equal(outcome.answered, null);
+    assert.equal(outcome.failed.length, 0);
+  }
+
+  // --- cooldown: a service that was just rate limited goes to the back of the line ---
+  {
+    let t = 0;
+    const cool = createCooldown(1000, () => t);
+    const ids: ProviderId[] = ['groq-turbo', 'openai-gpt-4o-mini-transcribe'];
+    const run = (called: ProviderId[], behaviour: Partial<Record<ProviderId, ProviderResult>>) => async (id: ProviderId) => {
+      called.push(id);
+      return behaviour[id] ?? ok(id);
+    };
+    const always = () => true;
+
+    // The first request finds out the hard way, and marks the service.
+    let called: ProviderId[] = [];
+    let outcome = await runChain(ids, always, run(called, { 'groq-turbo': fail('groq-turbo', 429) }), cool);
+    assert.deepEqual(called, ['groq-turbo', 'openai-gpt-4o-mini-transcribe']);
+    assert.equal(outcome.answered?.id, 'openai-gpt-4o-mini-transcribe');
+
+    // The next one doesn't wait for the same refusal: the other service goes first.
+    called = [];
+    t = 500;
+    outcome = await runChain(ids, always, run(called, { 'groq-turbo': fail('groq-turbo', 429) }), cool);
+    assert.deepEqual(called, ['openai-gpt-4o-mini-transcribe']);
+    assert.equal(outcome.failed.length, 0);
+
+    // A cooling service is still the last resort when the others fail.
+    called = [];
+    outcome = await runChain(ids, always, run(called, { 'openai-gpt-4o-mini-transcribe': fail('openai-gpt-4o-mini-transcribe', 500) }), cool);
+    assert.deepEqual(called, ['openai-gpt-4o-mini-transcribe', 'groq-turbo']);
+    assert.equal(outcome.answered?.id, 'groq-turbo');
+
+    // After the cooldown it goes first again.
+    called = [];
+    t = 2000;
+    await runChain(ids, always, run(called, {}), cool);
+    assert.deepEqual(called, ['groq-turbo']);
+
+    // Only a rate limit starts a cooldown, not an error or a timeout.
+    const cool2 = createCooldown(1000, () => t);
+    await runChain(ids, always, run([], { 'groq-turbo': fail('groq-turbo', 500) }), cool2);
+    assert.equal(cool2.cooling('groq-turbo'), false);
+    await runChain(ids, always, run([], { 'groq-turbo': fail('groq-turbo', undefined) }), cool2);
+    assert.equal(cool2.cooling('groq-turbo'), false);
+  }
+
+  // --- failureStatus: what the app is told -------------------------------------
+  assert.equal(failureStatus([]), 500, 'nothing set up');
+  assert.equal(failureStatus([fail('groq-large-v3', 429)]), 429);
+  assert.equal(failureStatus([fail('openai-gpt-transcribe', 429), fail('groq-large-v3', 429)]), 429, 'all rate limited');
+  assert.equal(failureStatus([fail('openai-gpt-transcribe', 500), fail('groq-large-v3', 429)]), 502, 'mixed');
+  assert.equal(failureStatus([fail('openai-gpt-transcribe', undefined)]), 502, 'a timeout');
+
+  console.log('all speech-to-text checks passed');
+})();
