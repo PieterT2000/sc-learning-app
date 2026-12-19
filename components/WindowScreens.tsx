@@ -595,7 +595,8 @@ export function WindowScreens({
         // screen; the window is the largest square that fits in it.
         className={home ? 'flex h-[300px] min-h-0 w-full justify-center [container-type:size]' : 'flex justify-center pt-2'}
       >
-        <div ref={winRef}>
+        {/* Hidden while full screen, where its copy grows out of and back into this spot. */}
+        <div ref={winRef} style={full && !home ? { visibility: 'hidden' } : undefined}>
           <RoseWindow
             progress={shown}
             size={home ? 'min(100cqw, 100cqh)' : OPEN_SIZE}
@@ -703,6 +704,7 @@ export function WindowScreens({
           rotation={rot}
           playing={!!replay}
           hist={hist}
+          from={winRef}
           onPlay={play}
           onShare={() => setSharing(true)}
           onClose={closeFull}

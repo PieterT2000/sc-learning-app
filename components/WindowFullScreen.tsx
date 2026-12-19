@@ -1,15 +1,17 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Minimize2, Pause, Play, Share } from 'lucide-react';
 import type { ProgressState } from '@/lib/progressStore';
 import { useBackLayer } from '@/lib/useBackLayer';
+import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { RoseWindow } from './RoseWindow';
 
 /**
  * The window full screen, to look at it closely. Pinch (or the mouse wheel) zooms in. Tapping or dragging across
- * the window picks questions as on its page (WindowScreens.tsx handles that); dragging off the window, or anywhere
- * once zoomed in, moves it about. Tapping off the window, the exit button, Escape or the phone's back gesture closes it.
+ * the window picks questions as on its page (WindowScreens.tsx handles that). Once zoomed in, dragging anywhere moves
+ * it about; not zoomed in, it stays put and dragging off it moves the sky behind it, as on Home. The exit button, Escape or the phone's back gesture closes it. The window
+ * grows out of its place on the page as the view opens, and shrinks back into it as it closes.
  */
 
 const MAX_ZOOM = 5;
@@ -20,6 +22,7 @@ export function WindowFullScreen({
   rotation,
   playing,
   hist,
+  from,
   onPlay,
   onShare,
   onClose,
@@ -30,32 +33,93 @@ export function WindowFullScreen({
   playing: boolean;
   /** The line under the window while history plays. */
   hist: string;
+  /** The window on the page, which this one grows out of and shrinks back into. */
+  from: RefObject<HTMLElement | null>;
   onPlay: () => void;
   onShare: () => void;
   onClose: () => void;
 }) {
+  const rootRef = useRef<HTMLDivElement>(null);
   const winRef = useRef<HTMLDivElement>(null);
   const zoomRef = useRef<HTMLDivElement>(null);
   // Zoom and pan, applied straight to the element so a pinch doesn't redraw the page.
   const view = useRef({ s: 1, x: 0, y: 0 });
   // How sharp the glass is drawn: caught up with the zoom once a pinch or scroll ends, not on every step.
   const [detail, setDetail] = useState(1);
-  useBackLayer(true, onClose);
+
+  // Moves the window from where it sits full screen (not zoomed) onto the window on the page, and fades in or out
+  // what is around it. Reversed, it brings it back.
+  const morph = useCallback(
+    (out: boolean) => {
+      const page = from.current?.getBoundingClientRect();
+      const zoom = zoomRef.current!;
+      const c = zoom.parentElement!.getBoundingClientRect();
+      const ease = 'cubic-bezier(.45,0,.2,1)';
+      const opts = { duration: out ? 380 : 480, easing: ease, fill: 'both', direction: out ? 'normal' : 'reverse' } as const;
+      if (out) {
+        // Zoomed in: zoom back out on the way.
+        zoom.animate([{ transform: zoom.style.transform || 'none' }, { transform: 'none' }], { ...opts, direction: 'normal' });
+        view.current = { s: 1, x: 0, y: 0 };
+        zoom.style.transform = '';
+      }
+      const fades = [...rootRef.current!.querySelectorAll('[data-fade]')].map((el) =>
+        el.animate([{ opacity: 1 }, { opacity: 0 }], opts)
+      );
+      const win = page
+        ? winRef.current!.animate(
+            [
+              { transform: 'none' },
+              {
+                transform: `translate(${page.left + page.width / 2 - c.left - c.width / 2}px, ${
+                  page.top + page.height / 2 - c.top - c.height / 2
+                }px) scale(${page.width / zoom.offsetWidth})`,
+              },
+            ],
+            opts
+          )
+        : null;
+      return [win, ...fades].filter((a): a is Animation => !!a);
+    },
+    [from]
+  );
+  const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const opening = useRef<Animation[]>([]);
+  useLayoutEffect(() => {
+    if (reduced()) return;
+    const made = (opening.current = morph(false));
+    return () => made.forEach((a) => a.cancel());
+  }, [morph]);
+  const closing = useRef(false);
+  const close = useCallback(() => {
+    if (closing.current) return;
+    closing.current = true;
+    if (reduced()) return onClose();
+    rootRef.current!.style.pointerEvents = 'none'; // nothing more to pick or press as it goes
+    // Closed while still opening: turn the opening round from where it has got to.
+    const still = opening.current.filter((a) => a.playState === 'running');
+    if (still.length) {
+      view.current = { s: 1, x: 0, y: 0 }; // zoomed while opening: back to the size the opening started from
+      zoomRef.current!.style.transform = '';
+    }
+    still.forEach((a) => a.reverse());
+    Promise.all((still.length ? still : morph(true)).map((a) => a.finished)).then(onClose, onClose);
+  }, [morph, onClose]);
+  useBackLayer(true, close);
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [close]);
 
-  // Pinch to zoom about the fingers; drag off the window, or anywhere once zoomed, to move it.
+  // Pinch to zoom about the fingers; once zoomed in, drag off the window, or anywhere, to move it. Not zoomed in,
+  // dragging off the window moves the sky.
   useEffect(() => {
     const zoom = zoomRef.current!;
     const pts = new Map<number, { x: number; y: number }>();
     let pinch: { d: number; m: { x: number; y: number }; s: number; x: number; y: number } | null = null;
-    let moved = false;
-    // This finger moves the window rather than picking questions; or it pressed the window zoomed in, so it picks
-    // on a tap but moves the window once it drags.
+    // This finger drags rather than picks questions: it moves the window once zoomed in, else the sky. Or it pressed
+    // the window zoomed in, so it picks on a tap but moves the window once it drags.
     let panning = false;
     let zoomedPress: { x: number; y: number } | null = null;
     // Stops the window page picking questions with a finger that turned out to be moving or zooming the window.
@@ -71,7 +135,8 @@ export function WindowFullScreen({
     };
     const apply = () => {
       const v = view.current;
-      if (v.s <= 1.01) v.s = 1;
+      // Not zoomed in, the window stays centred.
+      if (v.s <= 1.01) Object.assign(v, { s: 1, x: 0, y: 0 });
       const lim = (zoom.offsetWidth * v.s) / 2;
       v.x = Math.max(-lim, Math.min(lim, v.x));
       v.y = Math.max(-lim, Math.min(lim, v.y));
@@ -93,21 +158,22 @@ export function WindowFullScreen({
     const root = zoom.closest<HTMLElement>('[data-full]')!;
     const down = (e: PointerEvent) => {
       if ((e.target as Element).closest('button')) return;
-      if (!pts.size) moved = false;
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
       if (pts.size === 2) {
-        moved = true;
         stopPicking();
+        endDrag();
         pinch = { ...two(), ...view.current };
       } else if (pts.size === 1) {
         const onGlass = !!(e.target as Element).closest('[data-q], [data-set]');
         panning = !onGlass;
         zoomedPress = onGlass && view.current.s > 1 ? { x: e.clientX, y: e.clientY } : null;
+        if (panning && view.current.s === 1) startDrag(e.clientX, e.clientY);
       }
     };
     const move = (e: PointerEvent) => {
       const p = pts.get(e.pointerId);
       if (!p) return;
+      if (e.pointerType === 'mouse' && !e.buttons) return up(e); // let go outside the page
       const dx = e.clientX - p.x;
       const dy = e.clientY - p.y;
       p.x = e.clientX;
@@ -124,7 +190,7 @@ export function WindowFullScreen({
         stopPicking();
       }
       if (!panning) return;
-      if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
+      if (view.current.s === 1) return void moveDrag(e.clientX, e.clientY);
       view.current.x += dx;
       view.current.y += dy;
       apply();
@@ -132,21 +198,23 @@ export function WindowFullScreen({
     const up = (e: PointerEvent) => {
       pts.delete(e.pointerId);
       if (pts.size < 2) pinch = null;
-      if (!pts.size) sharpen();
+      if (!pts.size) {
+        endDrag();
+        sharpen();
+      }
     };
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
+      endDrag(); // zooming: the sky stops following
+
       const m = { x: e.clientX, y: e.clientY };
       zoomTo(view.current.s * Math.exp(-e.deltaY / 300), m, m, { ...view.current });
       sharpen();
     };
-    // A tap off the window (not the end of a drag or pinch) closes the view, and goes no further, so it doesn't
-    // clear what is picked.
+    // A tap off the window goes no further, so it doesn't clear what is picked.
     const click = (e: MouseEvent) => {
       const t = e.target as Element;
-      if (t.closest('button') || winRef.current?.contains(t)) return;
-      e.stopPropagation();
-      if (!moved) onClose();
+      if (!t.closest('button') && !winRef.current?.contains(t)) e.stopPropagation();
     };
     root.addEventListener('pointerdown', down);
     window.addEventListener('pointermove', move);
@@ -156,6 +224,7 @@ export function WindowFullScreen({
     root.addEventListener('click', click);
     return () => {
       clearTimeout(settle);
+      endDrag(); // closed mid-drag (Escape, back): don't leave the sky tilted
       root.removeEventListener('pointerdown', down);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
@@ -163,26 +232,28 @@ export function WindowFullScreen({
       root.removeEventListener('wheel', wheel);
       root.removeEventListener('click', click);
     };
-  }, [onClose]);
+  }, []);
 
-  const icon = 'press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75';
+  const icon = 'press-icon cursor-pointer border-0 bg-transparent p-2 text-white opacity-75';
   return (
     <div
+      ref={rootRef}
       data-full
       role="dialog"
       aria-modal
       aria-label="Your window, full screen"
       // Under Start (z-20), so what is picked here can be started.
-      className="fixed inset-0 z-[15] flex touch-none select-none flex-col overflow-hidden bg-page animate-[rise_.25s_both]"
+      className="fixed inset-0 z-[15] flex touch-none select-none flex-col overflow-hidden"
     >
-      <div className="relative z-20 mx-auto flex h-14 w-full max-w-[420px] shrink-0 items-center justify-end px-4">
+      <div data-fade className="absolute inset-0 -z-10 bg-black" />
+      <div data-fade className="relative z-20 mx-auto flex h-14 w-full max-w-[420px] shrink-0 items-center justify-end px-4">
         <button onClick={onPlay} aria-label={playing ? 'Stop' : 'Play your history'} className={icon}>
           {playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
         </button>
         <button onClick={onShare} aria-label="Share your window" className={icon}>
           <Share size={21} />
         </button>
-        <button onClick={onClose} aria-label="Close full screen" className={`${icon} -mr-2`}>
+        <button onClick={close} aria-label="Close full screen" className={`${icon} -mr-2`}>
           <Minimize2 size={21} />
         </button>
       </div>
@@ -199,7 +270,7 @@ export function WindowFullScreen({
           </div>
         </div>
       </div>
-      <p className="h-10 shrink-0 text-center text-[13px] text-muted">{hist}</p>
+      <p data-fade className="h-10 shrink-0 text-center text-[13px] text-white/60">{hist}</p>
     </div>
   );
 }
