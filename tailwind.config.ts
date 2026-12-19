@@ -54,11 +54,15 @@ const config: Config = {
           from: { opacity: '0', transform: 'translateY(-24px)' },
           to: { opacity: '1', transform: 'none' },
         },
+        fade: { from: { opacity: '0' } },
       },
       animation: {
         micpulse: 'micpulse 2s infinite',
         rise: 'rise .35s .45s both',
         drop: 'drop .35s .45s both',
+        // The app's opening: in CSS, so it plays from the first paint, before the JavaScript arrives.
+        'intro-drop': 'drop 1.6s ease-out both',
+        'intro-fade': 'fade 1.6s ease-out both',
         wiggle: 'wiggle .3s ease-in-out infinite',
         'wiggle-x': 'wiggle-x .3s ease-in-out infinite',
       },

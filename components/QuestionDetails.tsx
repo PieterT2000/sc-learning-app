@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type ProgressState } from '@/lib/progressStore';
 import { MARK_STYLE } from './markStyles';
-import { Medal } from './SessionSummary';
+import { Medal } from './Medal';
 
 const questions = getAllQuestions();
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });

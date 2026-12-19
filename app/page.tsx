@@ -1,13 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { HandsFreeMode } from '@/components/HandsFreeMode';
-import { SettingsScreen } from '@/components/SettingsScreen';
-import { QuestionSetPicker } from '@/components/QuestionSetPicker';
-import { CatechismScreen } from '@/components/CatechismScreen';
 import { WindowScreens } from '@/components/WindowScreens';
-import { SessionSummary } from '@/components/SessionSummary';
-import { QuestionDetails } from '@/components/QuestionDetails';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
@@ -41,6 +35,11 @@ export default function Home() {
   const [detailsId, setDetailsId] = useState<number | null>(null);
   // The Catechism page opened at a question from the window's page, drawn over it so Back returns there.
   const [catechismAt, setCatechismAt] = useState<number | null>(null);
+  // The other screens, fetched once Home is drawn; a screen opened before they arrive shows when they do.
+  const [screens, setScreens] = useState<typeof import('@/components/screens') | null>(null);
+  useEffect(() => {
+    import('@/components/screens').then(setScreens);
+  }, []);
 
   // Every permission is asked for up front: the microphone as the app opens, and the phone's
   // motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
@@ -98,6 +97,8 @@ export default function Home() {
     setView('summary');
   };
 
+  const { HandsFreeMode, SettingsScreen, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails } = screens ?? {};
+
   return (
     <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 py-10">
       {/* One element for both, so the window moves between them instead of being redrawn. */}
@@ -118,9 +119,9 @@ export default function Home() {
         />
       )}
 
-      {view === 'settings' && <SettingsScreen onBack={backHome} />}
+      {view === 'settings' && SettingsScreen && <SettingsScreen onBack={backHome} />}
 
-      {view === 'picker' && (
+      {view === 'picker' && QuestionSetPicker && (
         <QuestionSetPicker
           onBack={backHome}
           onStart={(ids, title, from) => startIds(title, ids, from)}
@@ -128,7 +129,7 @@ export default function Home() {
         />
       )}
 
-      {view === 'catechism' && (
+      {view === 'catechism' && CatechismScreen && (
         <CatechismScreen
           onBack={backHome}
           onStart={(id, from) => startIds(`Question ${id}`, [id], from)}
@@ -136,11 +137,11 @@ export default function Home() {
         />
       )}
 
-      {view === 'session' && (
+      {view === 'session' && HandsFreeMode && (
         <HandsFreeMode title={sessionTitle} questions={sessionQuestions} introFrom={introFrom} keepDock={keepDock} onExit={endSession} />
       )}
 
-      {view === 'summary' && (
+      {view === 'summary' && SessionSummary && (
         <SessionSummary
           title={sessionTitle}
           questions={sessionQuestions}
@@ -158,7 +159,7 @@ export default function Home() {
           }}
         />
       )}
-      {catechismAt !== null && (
+      {catechismAt !== null && CatechismScreen && (
         <div className="relative z-40">
           <CatechismScreen
             openAt={catechismAt}
@@ -172,7 +173,7 @@ export default function Home() {
         </div>
       )}
 
-      {detailsId !== null && <QuestionDetails id={detailsId} onBack={closeDetails} />}
+      {detailsId !== null && QuestionDetails && <QuestionDetails id={detailsId} onBack={closeDetails} />}
     </main>
   );
 }

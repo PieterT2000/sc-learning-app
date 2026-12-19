@@ -5,7 +5,7 @@ import { ChevronRight } from 'lucide-react';
 import { getAllQuestions, questionMark, type ProgressState } from '@/lib/progressStore';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { useTapGuard } from '@/lib/useTapGuard';
-import { Medal } from './SessionSummary';
+import { Medal } from './Medal';
 
 const QUESTIONS = getAllQuestions();
 

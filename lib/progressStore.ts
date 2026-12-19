@@ -15,7 +15,7 @@ import {
   type FeedbackLevel,
 } from './feedbackLevels';
 import { DEFAULT_LISTEN_WAIT, normaliseListenWait, type ListenWait } from './handsFreeConfig';
-import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './scoring';
+import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './levels';
 
 const STORAGE_KEY = 'catechism-voice-progress-v4';
 const LEGACY_STORAGE_KEY = 'catechism-voice-progress-v1';
