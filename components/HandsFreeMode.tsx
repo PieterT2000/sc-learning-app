@@ -362,9 +362,21 @@ export function HandsFreeMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const startCapture = useCallback(() => {
+  const startCapture = useCallback(async () => {
+    if (!streamRef.current) return;
+    // On an iPhone, playing the question's audio leaves the open mic recording silence while
+    // it still reports itself live; a new stream hears again. So each listen opens a new one.
+    const turn = turnRef.current;
+    const fresh = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    if (!activeRef.current || turn !== turnRef.current || !streamRef.current) {
+      fresh?.getTracks().forEach((t) => t.stop());
+      return;
+    }
+    if (fresh) {
+      streamRef.current.getTracks().forEach((t) => t.stop());
+      streamRef.current = fresh;
+    }
     const stream = streamRef.current;
-    if (!stream) return;
 
     const mimeType = getSupportedMimeType();
     mimeTypeRef.current = mimeType;
@@ -472,7 +484,7 @@ export function HandsFreeMode({
       prefetchSpeech(questions[qIndex + 1]?.question);
       await speak(questions[qIndex].question);
       if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
-      if (micAvailableRef.current && streamRef.current && !sttDownRef.current) startCapture();
+      if (micAvailableRef.current && streamRef.current && !sttDownRef.current) void startCapture();
       else startTyping(); // no mic (or STT is down) - type the answer
     },
     [startCapture, startTyping, questions]
@@ -1142,7 +1154,7 @@ export function HandsFreeMode({
                       abortSpeech(); // or the app's own "type the answer instead" is recorded
                       noAnswerCountRef.current = 0;
                       setTypeFallback(false);
-                      startCapture();
+                      void startCapture();
                     }}
                     className="mt-3 cursor-pointer border-0 bg-transparent p-0 text-sm text-muted underline"
                   >
