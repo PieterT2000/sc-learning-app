@@ -1,14 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Medal, MoreHorizontal, RotateCcw, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Medal, Mic, MoreHorizontal, RotateCcw, type LucideIcon } from 'lucide-react';
 import { MARK_LABELS, MARK_BLURBS, resetProgress } from '@/lib/progressStore';
 import { gradeAnswer } from '@/lib/scoring';
 import { MARK_STYLE } from './markStyles';
 import { Sheet, SettingsSheet } from './SettingsSheet';
 import { WordChips } from './WordChips';
+import { MicTest } from './MicTest';
 
-type Open = 'options' | 'grading' | 'reset' | null;
+type Open = 'options' | 'grading' | 'mic' | 'reset' | null;
 
 // The grading guide's examples, Gold to no grade, all answers to Q1 ("Man's chief end is to glorify God, and to enjoy
 // him for ever."). Graded by the real grader, so the chips and feedback always match the app's.
@@ -43,6 +44,7 @@ const GROUPS: [string, { id: Exclude<Open, null>; label: string; icon: LucideIco
       { id: 'grading', label: 'How grading works', icon: Medal },
     ],
   ],
+  ['Help', [{ id: 'mic', label: 'Microphone test', icon: Mic }]],
   ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
 ];
 
@@ -119,6 +121,10 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               Chips: green is correct, red is incorrect, grey is missing. Your window keeps the best medal each question has reached.
             </p>
           </div>
+        </Sheet>
+
+        <Sheet open={open === 'mic'} onClose={close} title="Microphone test">
+          {open === 'mic' && <MicTest />}
         </Sheet>
 
         <Sheet open={open === 'reset'} onClose={close} title="Reset progress">
