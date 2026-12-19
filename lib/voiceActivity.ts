@@ -17,6 +17,8 @@ export function startVoiceActivityMonitor(
   const AudioContextClass: typeof AudioContext =
     window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const audioContext = new AudioContextClass();
+  // iOS starts a context made outside a tap as suspended, and a suspended one reads only silence.
+  if (audioContext.state === 'suspended') audioContext.resume().catch(() => {});
   const source = audioContext.createMediaStreamSource(stream);
   const analyser = audioContext.createAnalyser();
   analyser.fftSize = 512;

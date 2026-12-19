@@ -68,7 +68,8 @@ export async function POST(req: NextRequest) {
       );
     }
     return NextResponse.json(
-      { error: `Speech-to-text failed (${failed.map((f) => `${f.id}: ${f.status ?? 'no response'}`).join(', ')}).` },
+      // The services' own reasons (e.g. "invalid file format") make a phone's failure readable from its report.
+      { error: `Speech-to-text failed (${failed.map((f) => `${f.id}: ${f.error?.slice(0, 160) ?? f.status ?? 'no response'}`).join('; ')}).` },
       { status: failureStatus(failed) }
     );
   } catch (err) {
