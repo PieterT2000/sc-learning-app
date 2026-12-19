@@ -23,7 +23,7 @@ PRs are squash-merged, so the PR title becomes the commit message on `main`.
 ## Description
 
 - **Summary:** what changed and why, as a short paragraph or a list. Small PRs can skip the heading.
-- **Checks** (or **Verified**): the checks that pass (`npx tsc --noEmit`, `npm run test:scoring`, `npm run test:progress`, `npm run test:camera`, `npm run build`), anything tried by hand, and anything not yet tried, such as on a phone.
+- **Checks** (or **Verified**): the checks that pass (`npx tsc --noEmit`, `npm run test:scoring`, `npm run test:progress`, `npm run test:camera`, `npm run test:stt`, `npm run build`), anything tried by hand, and anything not yet tried, such as on a phone.
 
 ## Renaming a branch
 
