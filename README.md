@@ -87,16 +87,23 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays.
 
+### Install and offline
+
+The app is a PWA: `app/manifest.ts` makes it installable (Add to Home Screen on a phone, Install in a desktop browser), and `public/sw.js` is a small hand-written service worker, registered only in production builds (`components/RegisterServiceWorker.tsx`). It keeps the page, the scripts (which hold the questions and the grading dictionary) and the images, so the app opens without a connection and shows progress, the window and the catechism. Speaking an answer still needs a connection, because speech and the reading voice go through `/api/*`, which the worker never touches or stores. Pages are fetched from the network first, so a new deploy shows at once. To clear what users have saved, change `VERSION` at the top of `public/sw.js`.
+
+To try it, run `npm run build && npm start` and open the site; `npm run dev` has no service worker. In Chrome's DevTools, Application → Manifest shows installability, and Network → Offline tests it.
+
 ## Project layout
 
 ```
-app/          pages, layout, icons
+app/          pages, layout, icons, manifest.ts (the web app manifest)
 app/api/      transcribe (Groq Whisper), feedback (Groq language model, switched off), tts (Azure Speech)
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets
 lib/seed.json all 107 questions and answers
 lib/scripture.json  scripture references with KJV verses, for the Catechism page
-scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.jpg;
+public/sw.js  the service worker; public/icons/ holds the manifest's icons
+scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.webp;
               build-scripture.py rebuilds lib/scripture.json
 design/       UI redesign mockups
 docs/         scope, roadmap, ideas, deployment, PR conventions

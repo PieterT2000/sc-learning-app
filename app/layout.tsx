@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
+import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
+import RegisterServiceWorker from '@/components/RegisterServiceWorker';
 
 // Bundled rather than fetched from Google at build time, which has broken builds.
 const notoSerif = localFont({
@@ -12,15 +14,24 @@ const notoSerif = localFont({
   fallback: ['Georgia', 'Times New Roman', 'serif'],
 });
 
-export const metadata = {
+export const metadata: Metadata = {
   title: 'Catechesis',
   description: 'Voice-first Westminster Shorter Catechism memorization',
+  applicationName: 'Catechesis',
+  // The home-screen name and standalone mode on iOS (the manifest covers Android).
+  appleWebApp: { capable: true, title: 'Catechesis', statusBarStyle: 'default' },
 };
+
+// The colour of the browser's address bar or the installed app's status bar; same as manifest.ts.
+export const viewport: Viewport = { themeColor: '#f8f7f4' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className={notoSerif.variable}>
-      <body className="m-0 bg-page font-serif text-ink">{children}</body>
+      <body className="m-0 bg-page font-serif text-ink">
+        {children}
+        <RegisterServiceWorker />
+      </body>
     </html>
   );
 }
