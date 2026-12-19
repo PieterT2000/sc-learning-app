@@ -112,6 +112,7 @@ Hit geo(vec2 p){
       float slo = 0., shi = 107.;
       for (int i = 0; i < ${SECTIONS.length}; i++) { if (f >= sb[i] && f < sb[i+1]) { si = float(i); slo = sb[i]; shi = sb[i+1]; } }
       dc = min(f-slo, shi-f)*s*r;
+      h.g = grade(128. + si);                  // a section shows its own lowest medal
       h.sel = max(h.sel, cell(128. + si).g);   // a section picked on its own
     }
     h.lead = min(min(min(dArc, dc), dB), min(r-BOSS, RI0-r)*1.6);
@@ -422,7 +423,7 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
       CATEGORIES.forEach((c, i) => put(110 + i, lowestMedal(progress, range(c.from, c.to)), covers(selected, c)));
       const centre = lowestMedal(progress, range(1, TOTAL));
       put(120, centre, covers(selected, { from: 1, to: TOTAL }));
-      SECTIONS.forEach((s, i) => put(128 + i, null, covers(selected, s)));
+      SECTIONS.forEach((s, i) => put(128 + i, lowestMedal(progress, range(s.from, s.to)), covers(selected, s)));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tProg);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, b);
