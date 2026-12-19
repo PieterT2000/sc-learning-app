@@ -86,6 +86,9 @@ export function DockButton({
   );
 }
 
+/** Read out on the review page when every question in the session was answered. */
+export const SESSION_DONE_LINE = "That's this session's questions done. Nicely done.";
+
 /** One segment per question in session order, coloured by the grade given this session. */
 export const GradeBar = memo(function GradeBar({
   questions,
@@ -132,7 +135,8 @@ export function HandsFreeMode({
   introFrom?: DOMRect | null;
   /** The opening keeps the bottom bar in place and only fades its buttons in (coming from the review page). */
   keepDock?: boolean;
-  onExit: (answers: SessionAnswer[]) => void;
+  /** completed: every question was answered (not ended early with End). */
+  onExit: (answers: SessionAnswer[], completed?: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
   const [index, setIndex] = useState(0);
@@ -306,7 +310,7 @@ export function HandsFreeMode({
     });
   }, []);
 
-  const endSession = useCallback(() => {
+  const endSession = useCallback((completed = false) => {
     if (!activeRef.current) return; // already ended (a double tap, or End during the last result)
     activeRef.current = false;
     abortSpeech();
@@ -318,7 +322,7 @@ export function HandsFreeMode({
     streamRef.current = null;
     setPhase('off');
     setMicLevel(0);
-    onExit(answers());
+    onExit(answers(), completed);
   }, [teardownAudio, releaseWakeLock, onExit, answers]);
 
   // Safety net if the user navigates away or switches modes mid-session.
@@ -506,6 +510,8 @@ export function HandsFreeMode({
       resultAtRef.current = performance.now();
 
       record(q, scored, answerText);
+      // The review page reads this out on arrival: fetch it now so it starts at once.
+      if (currentIndexRef.current === questions.length - 1) prefetchSpeech(SESSION_DONE_LINE);
 
       // The medal sits in the middle a moment, then makes room for the chips.
       const settleAt = performance.now() + (settings.feedbackLevel === 'none' ? 900 : 2400);
@@ -545,7 +551,6 @@ export function HandsFreeMode({
         settings.handsFree ? CFG.resultCountdownMs[settings.feedbackLevel] : null
       );
 
-      const wasSkipped = skipRequestedRef.current;
       skipRequestedRef.current = false;
       if (!activeRef.current) return;
 
@@ -553,8 +558,7 @@ export function HandsFreeMode({
         await moveRef.current('next', () => goToQuestion(currentIndexRef.current + 1));
       } else {
         recordSessionComplete();
-        if (!wasSkipped) await speak("That's this session's questions done. Nicely done.");
-        if (activeRef.current) endSession(); // End may already have done it
+        endSession(true); // the review page says the session is done
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
@@ -1263,7 +1267,7 @@ export function HandsFreeMode({
         {/* Bottom controls */}
         {!typing && (
           <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
-            <DockButton label="End session" onClick={endSession}>
+            <DockButton label="End session" onClick={() => endSession()}>
               <X size={22} {...ICON} />
             </DockButton>
             {phase !== 'result' && (
