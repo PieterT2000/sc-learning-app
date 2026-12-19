@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type MouseEvent,
   type PointerEvent,
   type ReactNode,
   type WheelEvent,
@@ -377,7 +378,18 @@ export function CatechismScreen({
       return;
     }
     const box = (e.target as HTMLElement).closest<HTMLElement>('[data-id]');
-    if (box) openQ(Number(box.dataset.id));
+    if (!box) return;
+    openedAt.current = performance.now();
+    openQ(Number(box.dataset.id));
+  };
+
+  // On a phone the tap's click comes after the box has opened, and lands on whatever button is now under the finger.
+  const openedAt = useRef(0);
+  const swallowTapClick = (e: MouseEvent) => {
+    if (performance.now() - openedAt.current > 500) return;
+    openedAt.current = 0;
+    e.stopPropagation();
+    e.preventDefault();
   };
 
   const onWheel = (e: WheelEvent) => {
@@ -409,6 +421,7 @@ export function CatechismScreen({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         onWheel={onWheel}
+        onClickCapture={swallowTapClick}
       >
         {g && (
           <div
