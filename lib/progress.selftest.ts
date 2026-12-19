@@ -11,6 +11,9 @@ import {
   loadProgress,
   loadSettings,
   lowestMedal,
+  attemptTimes,
+  progressAt,
+  replayMs,
   questionMark,
   recordAnswer,
   recordSessionComplete,
@@ -64,6 +67,27 @@ console.log('marks');
   check('...only once every question has one', lowestMedal(loadProgress(), [1, 2, 3, 4]) === null);
   recordAnswer(4, 'none');
   check('...and no grade is not a medal', lowestMedal(loadProgress(), [1, 4]) === null);
+}
+
+console.log('attempts and replay');
+{
+  store.clear();
+  recordAnswer(1, 'bronze', [{ op: 0, word: "Man's" }, { op: -1, word: 'chief' }]);
+  const h = loadProgress().questions[1].history!;
+  check('an attempt keeps its time and chips', !!Date.parse(h[0].at) && JSON.stringify(h[0].chips) === '[[0,"Man\'s"],[-1,"chief"]]', h);
+  const s = loadProgress();
+  s.questions[1].history = [
+    { level: 'bronze', at: '2026-01-01T00:00:00Z' },
+    { level: 'gold', at: '2026-02-01T00:00:00Z' },
+    { level: 'silver', at: '2026-03-01T00:00:00Z' },
+  ];
+  s.questions[2] = { attempts: 1, best: 'silver', last: 'silver', lastAt: '2026-01-15T00:00:00Z' };
+  const at = (d: string) => progressAt(s, Date.parse(d)).questions;
+  check('before any attempt nothing shows', Object.keys(at('2025-12-31')).length === 0);
+  check('the replay shows the level reached by then', at('2026-01-20')[1]?.best === 'bronze' && at('2026-01-20')[2]?.best === 'silver');
+  check('attempts replay in date order', attemptTimes(s).join() === ['2026-01-01', '2026-01-15', '2026-02-01', '2026-03-01'].map((d) => Date.parse(d + 'T00:00:00Z')).join(), attemptTimes(s));
+  check('a replay lasts 3 to 10 seconds', replayMs(0) === 3000 && replayMs(50) > 3000 && replayMs(50) < 10000 && replayMs(107) === 10000);
+  check('...and keeps the best after a weaker attempt', at('2026-03-02')[1]?.best === 'gold' && at('2026-03-02')[1]?.last === 'silver');
 }
 
 console.log('sessions');

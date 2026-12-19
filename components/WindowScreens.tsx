@@ -2,7 +2,17 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, ChevronLeft, Maximize2, Pause, Play, Share } from 'lucide-react';
-import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Mark, type ProgressState } from '@/lib/progressStore';
+import {
+  attemptTimes,
+  getAllQuestions,
+  loadProgress,
+  MARK_LABELS,
+  progressAt,
+  questionMark,
+  replayMs,
+  type Mark,
+  type ProgressState,
+} from '@/lib/progressStore';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
@@ -147,6 +157,7 @@ export function WindowScreens({
   const [rot, setRot] = useState(0);
   const [replay, setReplay] = useState<ProgressState | null>(null);
   const [hist, setHist] = useState('');
+  // The pause before a replay, then its steps (clearInterval clears either).
   const playTimer = useRef<ReturnType<typeof setInterval>>();
   const drag = useRef<Drag | null>(null);
   // A press on a question already picked it; the click that follows must not clear it.
@@ -473,31 +484,31 @@ export function WindowScreens({
   const play = () => {
     if (playTimer.current) return stopReplay();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    const entries = Object.entries(progress.questions).map(([id, q]) => {
-      const at = q.firstAt ?? q.lastAt;
-      return [id, q, at ? Date.parse(at) : 0] as const;
-    });
-    const end = Date.now();
-    const start = Math.min(end, ...entries.map((x) => x[2]).filter(Boolean));
-    let cut = 0;
-    playTimer.current = setInterval(() => {
-      cut = Math.min(100, cut + 1.2);
-      const cutT = start + (cut / 100) * (end - start);
-      const filled = entries.filter((x) => x[2] <= cutT);
-      setReplay({ ...progress, questions: Object.fromEntries(filled.map(([id, q]) => [id, q])) });
-      setHist(
-        `${new Date(cutT).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · ${
-          filled.length
-        } of ${TOTAL}`
-      );
-      if (cut >= 100) {
-        clearInterval(playTimer.current);
-        playTimer.current = undefined;
-        setReplay(null);
-        setHist('Today');
-        setTimeout(() => setHist((h) => (h === 'Today' ? '' : h)), 1500);
-      }
-    }, 45);
+    // Attempts come in evenly, in date order, so a busy day doesn't flash by and a quiet month doesn't stall.
+    const times = attemptTimes(progress);
+    const medals = Object.values(progress.questions).filter((q) => q.best !== 'none').length;
+    const duration = replayMs(medals);
+    const date = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    setReplay({ ...progress, questions: {} });
+    setHist(times.length ? `${date(times[0])} · 0 of ${TOTAL}` : '');
+    // A moment on the empty window before it fills.
+    playTimer.current = setTimeout(() => {
+      const begun = performance.now();
+      playTimer.current = setInterval(() => {
+        const done = Math.min(1, (performance.now() - begun) / duration);
+        const cutT = times[Math.ceil(done * times.length) - 1] ?? -Infinity;
+        const then = progressAt(progress, cutT);
+        setReplay(then);
+        if (cutT > -Infinity) setHist(`${date(cutT)} · ${Object.keys(then.questions).length} of ${TOTAL}`);
+        if (done >= 1) {
+          clearInterval(playTimer.current);
+          playTimer.current = undefined;
+          setReplay(null);
+          setHist('Today');
+          setTimeout(() => setHist((h) => (h === 'Today' ? '' : h)), 1500);
+        }
+      }, 45);
+    }, 700);
   };
 
   const ids = [...sel].sort((a, b) => a - b);
