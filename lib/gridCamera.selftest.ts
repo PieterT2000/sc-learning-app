@@ -4,18 +4,26 @@
  *   npm run test:camera
  */
 import assert from 'node:assert/strict';
-import { bounds, layout, settle, stretch, between } from './gridCamera';
+import { bounds, layout, outlinePath, settle, stretch, between } from './gridCamera';
 
 const W = 375;
 const H = 812;
 const g = layout(107, W, H);
 const close = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-6, `${a} ≈ ${b}`);
 
-// The boxes fill the page and come out close to square.
-close(g.cols * g.cw + (g.cols - 1) * 8, W - 32);
-close(g.rows * g.ch + (g.rows - 1) * 8, H - 80 - 64);
+// The boxes are square, and fill the page's width or height without going over.
+close(g.cw, g.ch);
+close(g.gw, g.cols * g.cw + (g.cols - 1) * 12);
+close(g.gh, g.rows * g.ch + (g.rows - 1) * 12);
+assert.ok(g.gw <= W - 32 + 1e-6 && g.gh <= H - 80 - 64 + 1e-6);
+assert.ok(Math.abs(g.gw - (W - 32)) < 1e-6 || Math.abs(g.gh - (H - 80 - 64)) < 1e-6);
 assert.ok(g.cols * g.rows >= 107 && (g.cols - 1) * g.rows < 107 + g.rows);
-assert.ok(g.ch / g.cw > 0.75 && g.ch / g.cw < 1.33);
+
+// A category's outline: one box, one row, and one that runs over several rows (steps in and out).
+assert.equal((outlinePath(g, 1, 1, 2, 5, 1).match(/Q/g) || []).length, 4);
+assert.equal((outlinePath(g, 2, 3, 2, 5, 1).match(/Q/g) || []).length, 4);
+assert.equal((outlinePath(g, 3, 3 + 2 * g.cols, 2, 5, 1).match(/Q/g) || []).length, 8);
+assert.equal((outlinePath(g, g.cols, g.cols + 1, 2, 5, 1).match(/M/g) || []).length, 2);
 
 // At full size the grid can't move: its only place is where it's drawn.
 assert.deepEqual(bounds(g, W, H, 1), { x0: 0, x1: 0, y0: 0, y1: 0 });
