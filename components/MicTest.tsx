@@ -1,9 +1,10 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { ChevronDown, CircleAlert, CircleCheck, Copy, Loader, Mail } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, CircleAlert, CircleCheck, Copy, Loader, Mail, Volume2 } from 'lucide-react';
 import { extensionForMimeType, getSupportedMimeType } from '@/lib/audioFormat';
 import { HANDS_FREE_CONFIG as CFG } from '@/lib/handsFreeConfig';
+import { describeWhen, loadMicTest, saveMicTest, type MicTestResult } from '@/lib/micTestStore';
 import { mailtoLink, SUPPORT_EMAIL } from '@/lib/support';
 import { primeVoices, speak } from '@/lib/tts';
 import { startVoiceActivityMonitor } from '@/lib/voiceActivity';
@@ -78,7 +79,11 @@ export function MicTest() {
   const [clipUrl, setClipUrl] = useState('');
   const [showDetails, setShowDetails] = useState(false);
   const [copied, setCopied] = useState(false);
+  // The last finished test on this device, read after the page loads (it is not known on the server).
+  const [last, setLast] = useState<MicTestResult | null>(null);
   const logRef = useRef<string[]>([]);
+
+  useEffect(() => setLast(loadMicTest()), []);
 
   const log = (line: string) => {
     logRef.current = [...logRef.current, line];
@@ -91,6 +96,7 @@ export function MicTest() {
     primeVoices(); // inside the tap, as Start does
     logRef.current = [];
     setLines([]);
+    if (clipUrl) URL.revokeObjectURL(clipUrl);
     setClipUrl('');
     setSteps(freshSteps());
     setProblems([]);
@@ -279,6 +285,13 @@ export function MicTest() {
       advice.push('The test stopped part way because of an unexpected error.');
     } finally {
       log(`Result: ${STEP_ORDER.map((id) => `${id}=${outcome[id] ?? 'not run'}`).join('; ')}`);
+      const result: MicTestResult = {
+        at: new Date().toISOString(),
+        passed: advice.length === 0,
+        failed: STEP_ORDER.filter((id) => outcome[id]?.startsWith('problem')).map((id) => STEP_LABELS[id]),
+      };
+      saveMicTest(result);
+      setLast(result);
       setProblems(advice);
       setPrompt('');
       setLevel(0);
@@ -313,6 +326,27 @@ export function MicTest() {
       <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
         Checks that the app can hear you and understand you on this device. It takes about a minute: you will be asked to say a short line three times. Find a quiet spot and turn the volume up.
       </p>
+
+      {!running && (
+        <div className="mt-3 flex items-start gap-2 text-[14px] leading-snug" role="status">
+          {last ? (
+            <>
+              {last.passed ? (
+                <CircleCheck size={20} strokeWidth={2.25} className="mt-px flex-none text-diff-ok" aria-hidden />
+              ) : (
+                <CircleAlert size={20} strokeWidth={2.25} className="mt-px flex-none text-diff-bad" aria-hidden />
+              )}
+              <span className="text-ink">
+                Last test {describeWhen(last.at)}:{' '}
+                <strong className={`font-semibold ${last.passed ? 'text-diff-ok' : 'text-diff-bad'}`}>{last.passed ? 'passed' : 'not passed'}</strong>
+                {!started && !last.passed && last.failed.length > 0 && <span className="text-muted"> ({last.failed.join('; ').toLowerCase()})</span>}
+              </span>
+            </>
+          ) : (
+            <span className="text-muted">The test has not been run on this device yet.</span>
+          )}
+        </div>
+      )}
 
       {!started && (
         <button onClick={run} className={`${primary} mt-4`}>
@@ -374,7 +408,7 @@ export function MicTest() {
           </a>
           <p className="text-[13px] leading-snug text-muted">
             Opens your email app with the report filled in, addressed to {SUPPORT_EMAIL}. You can read it and add a note before pressing Send. Nothing is sent until you do.
-            No email app? Copy the diagnostics and send them to that address.
+            Your voice recording is never included. No email app? Copy the diagnostics and send them to that address.
           </p>
           <button onClick={copyReport} className={secondary}>
             <Copy size={18} strokeWidth={2.25} aria-hidden /> {copied ? 'Copied' : 'Copy diagnostics'}
@@ -397,11 +431,24 @@ export function MicTest() {
           </button>
           {showDetails && (
             <>
-              <p className="mt-2 text-[13px] leading-snug text-muted">
-                Your browser and device details, the name of your microphone, how loud each recording was, and what the speech service heard from the test line. No account details, and nothing from your progress.
-              </p>
-              {clipUrl && <audio controls src={clipUrl} className="mt-3 w-full" />}
-              <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-card p-3 text-[12px] leading-snug text-ink">{report}</pre>
+              <section className="mt-3">
+                <h3 className="m-0 text-[14px] font-semibold text-ink">Sent in the email</h3>
+                <p className="mt-1 text-[13px] leading-snug text-muted">
+                  This text is what the email and Copy diagnostics contain: your browser and device details, the name of your microphone, how loud each recording was, and what the speech service heard from the test line. No account details, and nothing from your progress.
+                </p>
+                <pre className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-card p-3 text-[12px] leading-snug text-ink">{report}</pre>
+              </section>
+              {clipUrl && (
+                <section className="mt-4 rounded-2xl border-[1.5px] border-dashed border-line p-3">
+                  <h3 className="m-0 flex items-center gap-1.5 text-[14px] font-semibold text-ink">
+                    <Volume2 size={16} strokeWidth={2.25} aria-hidden /> Your recording: not sent
+                  </h3>
+                  <p className="mt-1 text-[13px] leading-snug text-muted">
+                    This is not part of the email or the copied diagnostics, and it is not sent anywhere. It stays on this device, only so you can play it and hear what the microphone picked up. It is gone when you leave this page.
+                  </p>
+                  <audio controls src={clipUrl} className="mt-2 w-full" />
+                </section>
+              )}
             </>
           )}
         </div>

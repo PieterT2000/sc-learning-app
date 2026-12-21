@@ -67,7 +67,7 @@ export function PrivacyPolicy() {
         <p>
           The microphone test in Settings can prepare an email to that address with a report of what your device did: your browser and device
           details, your microphone&rsquo;s name, how loud each recording was, and what the speech service heard from the test line. It opens in your own
-          email app and is only sent if you press Send.
+          email app and is only sent if you press Send. The recording the test makes is never part of that email, and is not saved. Only the time and result of your last test are kept, on your device.
         </p>
       </Section>
     </>
