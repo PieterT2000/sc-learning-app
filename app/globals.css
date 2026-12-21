@@ -176,7 +176,9 @@ html[data-nav='back']::view-transition-new(root) {
  *   --p      on the open box, 0 to 1 as it grows: the wording fades out and the full question fades in
  */
 .cat-grid { position: absolute; display: grid; transform-origin: 0 0; --z: 0; }
-.cat-grid .sq { position: relative; overflow: hidden; cursor: pointer; border-radius: calc(4 * var(--u)); background: #e7e4dc; --p: 0; }
+.cat-grid .sq { position: relative; z-index: 1; overflow: hidden; cursor: pointer; border-radius: calc(4 * var(--u)); --p: 0;
+  /* its category's shade, turning to the light shade as it opens so the text stays easy to read */
+  --fill: color-mix(in srgb, var(--bg), hsl(214 52% 94%) calc(var(--p) * 100%)); background: var(--fill); }
 /* As a box opens its corners round no more than on a phone, however wide the screen. */
 .cat-grid .sq { border-radius: calc(4 * var(--u) * (1 - var(--p)) + min(4 * var(--u), 44px) * var(--p)); }
 /* Pressing a question darkens it slightly; it can't shrink, as the grid zooms with transforms. */
@@ -198,6 +200,17 @@ html[data-nav='back']::view-transition-new(root) {
   display: -webkit-box; -webkit-line-clamp: var(--lines); -webkit-box-orient: vertical;
 }
 .cat-grid .ghost { visibility: hidden; font-weight: 600; }
+/* Category outlines and names. They sit under the questions and fade while one is open. */
+.cat-grid .cat-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; opacity: calc(1 - var(--open, 0)); }
+.cat-grid .cat-lines path { fill: none; stroke: #3d5a80; stroke-opacity: 0.55; stroke-width: var(--line, 1); }
+.cat-grid .cat-name {
+  position: absolute; white-space: nowrap; cursor: pointer; opacity: calc(1 - var(--open, 0));
+  --k: calc(var(--nu, var(--u)) * (1 - 0.65 * var(--z))); /* zoomed in, the name grows less than the grid */
+  font-size: calc(8.5 * var(--k)); line-height: calc(14 * var(--k)); padding: 0 calc(12 * var(--k)); margin-left: calc(-6 * var(--k));
+  font-style: italic; color: #3d5a80; transform: translateY(calc(-50% - 4 * var(--k))); /* centred in the gap between rows */
+  /* breaks the outline, with a soft fade at each end rather than a hard-edged block */
+  background: linear-gradient(90deg, #f8f7f400, #f8f7f4 calc(9 * var(--k)), #f8f7f4 calc(100% - 9 * var(--k)), #f8f7f400);
+}
 /* The full question, at its real size once the box is open. It scrolls, with no scroll bar. */
 .cat-grid .d { position: absolute; inset: 0; padding: 18px 20px; font-size: 18px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; opacity: var(--p); }
 .cat-grid .d::-webkit-scrollbar { display: none; }
@@ -214,7 +227,7 @@ html[data-nav='back']::view-transition-new(root) {
 /* Previous and Next sit in the open box's bottom corners and stay put while the question scrolls. */
 .cat-grid .nav {
   position: absolute; inset: auto 0 0; z-index: 2; display: flex; justify-content: space-between; padding: 40px max(30px, calc(50% - 800px)) 16px; /* under the text's edges on a wide screen */
-  background: linear-gradient(#e7e4dc00, #e7e4dc 50%); opacity: var(--p); /* the question fades out under it */
+  background: linear-gradient(transparent, var(--fill) 50%); opacity: var(--p); /* the question fades out under it */
 }
 .cat-grid .nav button {
   display: flex; flex-direction: column; align-items: center; padding: 4px; border: 0; background: none; cursor: pointer;
