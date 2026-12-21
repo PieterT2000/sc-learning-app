@@ -55,3 +55,9 @@ export async function labelAudio(blob: Blob): Promise<{ blob: Blob; head: string
   const labelled = sniffed && sniffed !== blob.type.split(';')[0] ? new Blob([blob], { type: sniffed }) : blob;
   return { blob: labelled, head };
 }
+
+/** An iPhone or iPad, where every browser is Safari underneath and its recorder has its own quirks. */
+export function isAppleMobile(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  return /iP(hone|ad|od)/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+}

@@ -21,6 +21,13 @@ export async function transcribeSnippet(blob: Blob, filename: string): Promise<s
 /** Past this, give up and treat the service as unreachable rather than wait forever. */
 const TIMEOUT_MS = 20_000;
 
+/** A refusal from the service, with its HTTP status: 400 means the audio itself was refused. */
+export class TranscribeError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+  }
+}
+
 async function send(formData: FormData): Promise<string> {
   const res = await fetch('/api/transcribe', {
     method: 'POST',
@@ -29,6 +36,6 @@ async function send(formData: FormData): Promise<string> {
   });
   const data = await res.json();
 
-  if (!res.ok) throw new Error(data.error || 'Transcription failed.');
+  if (!res.ok) throw new TranscribeError(data.error || 'Transcription failed.', res.status);
   return data.transcript || '';
 }
