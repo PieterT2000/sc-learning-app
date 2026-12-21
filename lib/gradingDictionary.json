@@ -639,83 +639,75 @@
       "id": 46,
       "question": "What is required in the first commandment?",
       "answer": "The first commandment requireth us to know and acknowledge God to be the only true God, and our God, and to worship and glorify him accordingly.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "knowing and acknowledging God", "words": [["know"], ["acknowledge", "recognise"]] },
-        { "idea": "his being the only true God and our God", "words": [["only true God", "one true God"], ["our God"]] },
-        { "idea": "worshipping and glorifying him", "words": [["worship"], ["glorify", "honour", "praise"]] }
+        { "idea": "knowing and acknowledging God", "words": [["know", "acknowledge", "recognise"], ["God", "true God", "our God"]] },
+        { "idea": "worshipping and glorifying him", "words": [["worship", "glorify", "honour", "praise"]] }
       ]
     },
     {
       "id": 47,
       "question": "What is forbidden in the first commandment?",
       "answer": "The first commandment forbiddeth the denying, or not worshipping and glorifying, the true God as God, and our God; and the giving of that worship and glory to any other, which is due to him alone.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "denying God", "words": [["denying", "deny", "denial"]] },
-        { "idea": "failing to worship and glorify him", "words": [["not"], ["worshipping", "worship"], ["glorifying", "glorify"]] },
-        { "idea": "his being the true God and our God", "words": [["true God"], ["our God"]] },
-        { "idea": "giving his worship to another", "words": [["any other", "another", "anyone else", "anything else"], ["due", "belongs"], ["him alone", "him only", "God alone"]] }
+        { "idea": "failing to worship and glorify God", "words": [["not"], ["worshipping", "worship", "glorifying", "glorify", "honouring", "honour", "praising", "praise"], ["God", "true God", "our God"]] },
+        { "idea": "giving his worship to another", "words": [["giving", "worshipping", "worship", "glorifying", "glorify", "honouring", "honour", "praising", "praise"], ["any other", "another", "anyone else", "anything else"]] }
       ]
     },
     {
       "id": 48,
       "question": "What are we specially taught by these words, \"before me,\" in the first commandment?",
       "answer": "These words, \"before me,\" in the first commandment teach us, that God, who seeth all things, taketh notice of, and is much displeased with, the sin of having any other God.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "God seeing all things", "words": [["seeth"], ["all things", "everything"]] },
-        { "idea": "God taking notice", "words": [["taketh notice", "notices"]] },
-        { "idea": "God being much displeased", "words": [["displeased", "angry", "offended"]] },
-        { "idea": "the sin of having any other god", "words": [["sin"], ["other God", "another God", "other gods"]] }
+        { "idea": "God being much displeased", "words": [["God"], ["displeased", "angry", "offended"]] },
+        { "idea": "having any other god", "words": [["other god", "another god", "other gods", "worshipping something else"]] }
       ]
     },
     {
       "id": 49,
       "question": "Which is the second commandment?",
       "answer": "The second commandment is, Thou shalt not make unto thee any graven image, or any likeness of anything that is in heaven above, or that is in the earth beneath, or that is in the water under the earth; thou shalt not bow down thyself to them, nor serve them; for I the Lord thy God am a jealous God, visiting the iniquity of the fathers upon the children unto the third and fourth generation of them that hate me: and showing mercy unto thousands of them that love me, and keep my commandments.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "making no graven image or likeness", "words": [["not", "no"], ["graven image", "carved image", "idol", "idols"], ["likeness"]] },
-        { "idea": "anything in heaven, earth or water", "words": [["heaven"], ["earth"], ["water"]] },
-        { "idea": "not bowing down to images or serving them", "words": [["bow"], ["serve"]] },
-        { "idea": "God being a jealous God", "words": [["jealous"]] },
-        { "idea": "iniquity being visited on the children", "words": [["iniquity", "sin", "sins"], ["fathers", "parents"], ["children"]] },
-        { "idea": "the third and fourth generation of those who hate him", "words": [["third"], ["fourth"], ["generation"], ["hate"]] },
-        { "idea": "mercy to thousands who love him and keep his commandments", "words": [["mercy"], ["thousands"], ["love"], ["keep", "obey"], ["commandments"]] }
+        { "idea": "making no graven image or likeness", "words": [["not", "no", "don't"], ["graven image", "carved image", "image", "images", "idol", "idols", "statue", "anything"]] },
+        { "idea": "not bowing down to images or serving them", "words": [["bow", "serve", "worship", "glorify", "honour", "praise", "respect"]] },
+        { "idea": "God being a jealous God", "words": [["jealous", "zealous"]] },
+        { "idea": "iniquity being visited on the children", "words": [["visiting", "showing", "punishing", "judging"], ["iniquity", "sin", "sins"], ["fathers", "parents"], ["children"]] },
+        { "idea": "mercy to who love him", "words": [["mercy", "love", "compassion"], ["love", "honour", "obey", "keep", "praise", "glorify"]] }
       ]
     },
     {
       "id": 50,
       "question": "What is required in the second commandment?",
       "answer": "The second commandment requireth the receiving, observing, and keeping pure and entire, all such religious worship and ordinances as God hath appointed in his Word.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "receiving, observing and keeping", "words": [["receiving"], ["observing", "following"], ["keeping"]] },
-        { "idea": "keeping it pure and entire", "words": [["pure"], ["entire", "whole", "complete"]] },
-        { "idea": "all religious worship and ordinances", "words": [["worship"], ["ordinances"]] },
-        { "idea": "what God has appointed in his Word", "words": [["appointed", "commanded"], ["Word"]] }
+        { "idea": "keeping pure and entire", "words": [["receiving", "receive", "observing", "observe", "following", "follow"], ["pure", "keeping pure", "unadulterated", "holy", "clean", "entire", "whole", "complete"]] },
+        { "idea": "all religious worship and ordinances", "words": [["worship", "ordinances"]] },
+        { "idea": "that God has appointed in his Word", "words": [["appointed", "commanded", "Word"]] }
       ]
     },
     {
       "id": 51,
       "question": "What is forbidden in the second commandment?",
       "answer": "The second commandment forbiddeth the worshipping of God by images, or any other way not appointed in his Word.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "worshipping God by images", "words": [["worshipping", "worship"], ["God"], ["images", "idols"]] },
-        { "idea": "worship in any way not appointed in his Word", "words": [["other way", "another way"], ["not appointed", "not commanded"], ["Word"]] }
+        { "idea": "worshipping God by images", "words": [["worshipping", "worship"], ["images", "idols", "idolatry", "statues"]] },
+        { "idea": "in any way not appointed in his Word", "words": [["any other way", "another way", "any way", "other way"], ["not"], ["appointed", "commanded", "written", "shown", "said", "Word", "Bible", "Scripture"]] }
       ]
     },
     {
       "id": 52,
       "question": "What are the reasons annexed to the second commandment?",
       "answer": "The reasons annexed to the second commandment are, God's sovereignty over us, his propriety in us, and the zeal he hath to his own worship.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "God's sovereignty over us", "words": [["sovereignty", "rule", "authority"]] },
+        { "idea": "God's sovereignty over us", "words": [["sovereignty", "rule", "authority", "command", "power"]] },
         { "idea": "God's ownership of us", "words": [["propriety", "ownership", "owns"]] },
-        { "idea": "God's zeal for his own worship", "words": [["zeal", "jealousy"], ["worship"]] }
+        { "idea": "God's zeal for his own worship", "words": [["zeal", "jealousy"]] }
       ]
     },
     {
@@ -1007,32 +999,30 @@
       "id": 79,
       "question": "Which is the tenth commandment?",
       "answer": "The tenth commandment is, Thou shalt not covet thy neighbour's house, thou shalt not covet thy neighbour's wife, nor his man-servant, nor his maid-servant, nor his ox, nor his ass, nor anything that is thy neighbour's.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "not coveting our neighbour's house or wife", "words": [["not"], ["covet"], ["neighbour's"], ["house"], ["wife"]] },
-        { "idea": "not coveting anything that is our neighbour's", "words": [["man-servant", "servant"], ["maid-servant", "servant"], ["ox"], ["ass", "donkey"], ["anything"]] }
+        { "idea": "not coveting anything that is our neighbour's", "words": [["not"], ["covet", "desire"], ["neighbour's", "neighbours"]] }
       ]
     },
     {
       "id": 80,
       "question": "What is required in the tenth commandment?",
       "answer": "The tenth commandment requireth full contentment with our own condition, with a right and charitable frame of spirit toward our neighbour, and all that is his.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "full contentment with our own condition", "words": [["contentment", "content"], ["condition", "situation", "circumstances"]] },
-        { "idea": "a right and charitable frame of spirit", "words": [["right"], ["charitable", "loving", "generous"], ["spirit", "attitude"]] },
-        { "idea": "charity toward our neighbour and all that is his", "words": [["neighbour", "others"], ["all that is his", "everything that is his", "what is his"]] }
+        { "idea": "contentment with our condition", "words": [["contentment", "content", "satisfaction"], ["condition", "estate", "situation", "circumstances"]] },
+        { "idea": "charitable spirit toward our neighbour", "words": [["right", "pleasant", "kind", "caring", "correct", "charitable", "loving", "generous"], ["spirit", "attitude", "manner"], ["neighbour", "others"]] }
       ]
     },
     {
       "id": 81,
       "question": "What is forbidden in the tenth commandment?",
       "answer": "The tenth commandment forbiddeth all discontentment with our own estate, envying or grieving at the good of our neighbour, and all inordinate motions and affections to anything that is his.",
-      "reviewed": false,
+      "reviewed": true,
       "ideas": [
-        { "idea": "discontentment with our own estate", "words": [["discontentment", "discontent"], ["estate"]] },
-        { "idea": "envying or grieving at our neighbour's good", "words": [["envying", "envy"], ["grieving", "grief"], ["neighbour", "others"]] },
-        { "idea": "inordinate desires for what is his", "words": [["inordinate", "excessive"], ["motions", "desires"], ["affections", "feelings"], ["his"]] }
+        { "idea": "discontentment with our estate", "words": [["discontentment", "discontent", "dissatisfaction"], ["estate", "condition", "situation", "circumstances"]] },
+        { "idea": "envying our neighbour's good", "words": [["envying", "envy", "grieving", "grief"], ["neighbour", "others"]] },
+        { "idea": "inordinate desires for what is his", "words": [["inordinate", "excessive", "strong"], ["motions", "desires", "affections", "feelings"]] }
       ]
     },
     {
