@@ -147,6 +147,8 @@ export function HandsFreeMode({
   const [typing, setTyping] = useState(false); // the keyboard is up on the edit screen
   // Persistent (session-long) fallback, shown as the text box's placeholder.
   const [degraded, setDegraded] = useState<'' | 'no-mic' | 'stt-down'>('');
+  // Why the first transcription failed, shown under the text box so a phone's failure can be read off its screen.
+  const [sttDetail, setSttDetail] = useState('');
   const [typeFallback, setTypeFallback] = useState(false); // two misses in a row: typing instead
   // The ring: fills during silence while listening, counts down to the next question on a result.
   const [ring, setRing] = useState(0);
@@ -613,12 +615,15 @@ export function HandsFreeMode({
     const turn = turnRef.current;
     setPhase('transcribing');
     let heard: string;
+    const mimeType = mimeTypeRef.current || 'audio/webm';
+    const blob = new Blob(chunksRef.current, { type: mimeType });
     try {
-      const mimeType = mimeTypeRef.current || 'audio/webm';
-      const blob = new Blob(chunksRef.current, { type: mimeType });
       heard = await transcribeAudio(blob, `answer.${extensionForMimeType(mimeType)}`, q.id);
     } catch (err) {
       console.error(err);
+      setSttDetail(
+        `${err instanceof Error ? err.message : String(err)} (${blob.size} bytes in ${chunksRef.current.length} pieces, ${mimeType})`
+      );
       if (!activeRef.current || turn !== turnRef.current) return;
       // Transcription service unreachable (rate limit / outage). Stop recording
       // for the rest of the session and let them type - the diff and scoring
@@ -1165,6 +1170,9 @@ export function HandsFreeMode({
                   onSubmit={() => void submitDraft()}
                   placeholder={placeholder}
                 />
+                {degraded === 'stt-down' && sttDetail && (
+                  <p className="mt-2 break-words text-xs text-muted">Reason: {sttDetail}</p>
+                )}
                 {typeFallback && !typing && (
                   <button
                     onClick={(e) => {
