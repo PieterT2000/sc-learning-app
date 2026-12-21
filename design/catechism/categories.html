@@ -1,0 +1,113 @@
+<!doctype html><meta charset="utf-8"><title>Catechism · Category outlines</title>
+<script src="data.js"></script><script src="common.js"></script>
+<style>
+:root{--accent:#3d5a80}
+body{flex-direction:column}
+.row{display:flex;gap:32px;align-items:flex-start;flex-wrap:wrap}
+.opt{display:flex;flex-direction:column;gap:12px;width:375px}
+.opt .notes{max-width:375px}
+.stage{position:absolute;inset:0;overflow:hidden;touch-action:none}
+.grid{position:absolute;left:6px;top:74px;transform-origin:0 0;transition:transform .35s ease-out}
+.grid.drag{transition:none}
+.grid svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.grid path{fill:none;stroke:var(--accent);stroke-opacity:.55;stroke-width:1;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.sq{position:absolute;border-radius:3px;overflow:hidden;cursor:pointer}
+.sq .n{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--accent);transition:all .35s}
+.sq .t{position:absolute;left:1.5px;right:1.5px;top:6px;font-size:3.2px;line-height:1.2;color:var(--ink);opacity:0;transition:opacity .3s;display:-webkit-box;-webkit-line-clamp:9;-webkit-box-orient:vertical;overflow:hidden}
+.zoom .sq .n{inset:1.5px auto auto 1.5px;font-size:3.8px;display:block;font-weight:600}
+.zoom .sq .t{opacity:1}
+/* the title breaks the outline, with a soft white fade round it rather than a hard-edged block */
+.lg{position:absolute;font-size:8.5px;line-height:14px;height:14px;padding:0 10px;font-style:italic;color:var(--accent);background:linear-gradient(90deg,rgba(255,255,255,0),#fff 9px,#fff calc(100% - 9px),rgba(255,255,255,0));white-space:nowrap;cursor:pointer;transform:translateY(calc(-50% - 1.5px))}
+.sq{z-index:1}  /* squares sit over the fade, so their tops stay crisp */
+.phone .head{position:absolute;top:0;left:0;right:0;z-index:15;background:linear-gradient(#fff 55%,rgba(255,255,255,0));padding-bottom:16px}
+.phone .head .ib{color:var(--accent)}
+.phone .body{position:absolute;inset:0}
+</style>
+
+<div class="notes" style="max-width:none"><h1>Catechism · a thin outline round each category</h1>
+<p>Each category has a thin blue line round it. A category still starts mid-row, so its outline steps in at the start and out at the end, like highlighted text. The gaps are wider to make room for the lines, so the squares are smaller. All 107 squares show at once and every row is the same distance apart. Tap the grid to zoom, drag to look around, ‹ to zoom out; tap a heading to zoom onto its category.</p></div>
+
+<div class="row">
+  <div class="opt"><div class="phone" id="B"></div><div class="notes"><h1>Heading on the line</h1>
+  <p>The heading sits on the top edge of the outline, breaking the line, with a soft fade round the words. No squares are given up for headings, so the grid is a plain run of 1 to 107. Shades alternate between a lighter and a darker blue.</p></div></div>
+</div>
+
+<script>
+const CAT = CATS.map(c => ({ name: c[1], from: c[2], to: c[3] }));
+const catIx = id => CAT.findIndex(c => id >= c.from && id <= c.to);
+const COLS = 9, WIDTH = 343, G = 10, P = 2;   // G: gap between squares, P: how far the outline sits outside them
+const W = (WIDTH - (COLS - 1) * G) / COLS, SLOT = W + G;
+const blue = t => `hsl(214, 52%, ${Math.round(96 - t * 40)}%)`;
+const shade = i => blue(i % 2 ? .5 : .05);
+
+// each category as a run of grid positions [s, e]
+const cats = CAT.map((c, i) => ({ i, s: c.from - 1, e: c.to - 1 })), rows = Math.ceil(107 / COLS);
+
+// outline round grid positions s..e, stepping in on the first row and out on the last
+function outline(s, e, H) {
+  const RH = H + G, r1 = Math.floor(s / COLS), c1 = s % COLS, r2 = Math.floor(e / COLS), c2 = e % COLS;
+  const L = c => c * SLOT - P, R = c => c * SLOT + W + P, T = r => r * RH - P, B = r => r * RH + H + P;
+  const rect = (x1, y1, x2, y2) => rounded([[x1, y1], [x2, y1], [x2, y2], [x1, y2]]);
+  if (r1 === r2) return rect(L(c1), T(r1), R(c2), B(r1));
+  if (r2 === r1 + 1 && c2 < c1) return rect(L(c1), T(r1), R(COLS - 1), B(r1)) + rect(L(0), T(r2), R(c2), B(r2));
+  return rounded([[L(c1), T(r1)], [R(COLS - 1), T(r1)], [R(COLS - 1), B(r2 - 1)], [R(c2), B(r2 - 1)], [R(c2), B(r2)], [L(0), B(r2)], [L(0), T(r1 + 1)], [L(c1), T(r1 + 1)]]);
+}
+
+// a closed path through the corners, each corner rounded (inward steps too)
+function rounded(pts, rad = 5) {
+  pts = pts.filter((p, i) => { const a = pts[(i + pts.length - 1) % pts.length], b = pts[(i + 1) % pts.length];
+    return !(a[0] === p[0] && p[0] === b[0]) && !(a[1] === p[1] && p[1] === b[1]); });   // drop corners that are not corners
+  const n = pts.length, toward = (p, q, d) => { const l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [p[0] + (q[0] - p[0]) * d / l, p[1] + (q[1] - p[1]) * d / l]; };
+  let d = '';
+  pts.forEach((p, i) => {
+    const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+    const r = Math.min(rad, Math.hypot(a[0] - p[0], a[1] - p[1]) / 2, Math.hypot(b[0] - p[0], b[1] - p[1]) / 2);
+    const s = toward(p, a, r), e = toward(p, b, r);
+    d += `${i ? 'L' : 'M'}${s[0]},${s[1]}Q${p[0]},${p[1]} ${e[0]},${e[1]}`;
+  });
+  return d + 'Z';
+}
+
+function build() {
+  const phone = document.getElementById('B');
+  const H = W, RH = H + G, at = k => ({ x: (k % COLS) * SLOT, y: Math.floor(k / COLS) * RH });
+  phone.innerHTML = `<div class="head"><button class="ib back">‹</button><h1>Catechism</h1><button class="ib">⌕</button></div>
+    <div class="body"><div class="stage"><div class="grid"></div></div></div>`;
+  const grid = phone.querySelector('.grid'), stage = phone.querySelector('.stage');
+  let html = `<svg width="${WIDTH}" height="${rows * RH}">${cats.map(c => `<path d="${outline(c.s, c.e, H)}"/>`).join('')}</svg>`;
+  html += QS.map(q => { const p = at(q[0] - 1); return `<div class="sq" data-id="${q[0]}" style="left:${p.x}px;top:${p.y}px;width:${W}px;height:${H}px;background:${shade(catIx(q[0]))}"><span class="n">${q[0]}</span><span class="t">${q[1]}</span></div>`; }).join('');
+  cats.forEach(c => {
+    const name = CAT[c.i].name;
+    // on the line: the top edge of the first row, or of the step below it if that edge is longer
+    const r1 = Math.floor(c.s / COLS), c1 = c.s % COLS, multi = Math.floor(c.e / COLS) > r1;
+    const onStep = multi && c1 > COLS - c1, x = onStep ? 0 : c1 * SLOT, y = (onStep ? r1 + 1 : r1) * RH - P;
+    html += `<div class="lg" data-c="${c.i}" style="left:${x - 4}px;top:${y}px">${name}</div>`;
+  });
+  grid.innerHTML = html;
+  grid.style.width = WIDTH + 'px'; grid.style.height = rows * RH + 'px';
+
+  const Z = 3, TOP = 74; let zoomed = false, tx = 0, ty = 0;
+  function clamp() {
+    const SW = stage.clientWidth, SH = stage.clientHeight, Lf = grid.offsetLeft, Tp = grid.offsetTop;
+    tx = Math.min(6 - Lf, Math.max(SW - 6 - Lf - grid.offsetWidth * Z, tx)); ty = Math.min(TOP - Tp, Math.max(SH - 60 - Tp - grid.offsetHeight * Z, ty));
+  }
+  function place() { grid.style.transform = zoomed ? `translate(${tx}px,${ty}px) scale(${Z})` : ''; phone.classList.toggle('zoomed', zoomed); grid.classList.toggle('zoom', zoomed); }
+  function goCat(i) { const p = at(cats[i].s); zoomed = true; tx = 12 - grid.offsetLeft - p.x * Z; ty = TOP + 30 - grid.offsetTop - p.y * Z; clamp(); place(); }
+  let down = null, moved = false;
+  stage.onpointerdown = e => { down = { x: e.clientX, y: e.clientY, tx, ty }; moved = false; };
+  stage.onpointermove = e => {
+    if (!down || !zoomed) return;
+    const dx = e.clientX - down.x, dy = e.clientY - down.y;
+    if (Math.abs(dx) + Math.abs(dy) > 6) { moved = true; grid.classList.add('drag'); tx = down.tx + dx; ty = down.ty + dy; clamp(); place(); }
+  };
+  stage.onpointerup = e => {
+    grid.classList.remove('drag'); const was = moved; down = null; if (was) return;
+    const h = e.target.closest('[data-c]'); if (h) return goCat(+h.dataset.c);
+    if (zoomed) return;
+    const r = stage.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+    zoomed = true; tx = r.width / 2 - grid.offsetLeft - (x - grid.offsetLeft) * Z; ty = r.height / 2 - grid.offsetTop - (y - grid.offsetTop) * Z; clamp(); place();
+  };
+  phone.querySelector('.back').onclick = () => { zoomed = false; place(); };
+}
+build();
+</script>

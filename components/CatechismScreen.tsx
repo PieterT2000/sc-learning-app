@@ -14,6 +14,7 @@ import {
 } from 'react';
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Search, X } from 'lucide-react';
 import { getAllQuestions } from '@/lib/progressStore';
+import { QUESTION_SETS } from '@/lib/questionSets';
 import { startFromButton } from '@/lib/startFromButton';
 import { useBackLayer } from '@/lib/useBackLayer';
 import {
@@ -25,6 +26,7 @@ import {
   easeOut,
   layout,
   mix,
+  outlinePath,
   settle,
   smooth,
   stretch,
@@ -33,6 +35,12 @@ import {
 } from '@/lib/gridCamera';
 
 const questions = getAllQuestions();
+
+// Each category has a thin outline round it and its name on the line (design/catechism/categories.html).
+const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
+const categoryOf = (id: number) => CATEGORIES.findIndex((c) => id >= c.from && id <= c.to);
+/** Neighbouring categories alternate between a near-white and a mid tint of the accent blue. */
+const shade = (id: number) => (categoryOf(id) % 2 ? 'hsl(214 52% 76%)' : 'hsl(214 52% 94%)');
 
 const TAP_ZOOM = 3.6;
 const OPEN_TOP = 70; // the open question's box starts under the title
@@ -112,18 +120,16 @@ export function CatechismScreen({
     const { x, y, s, p } = cam.current;
     grid.style.transform = `translate(${x}px,${y}px) scale(${s / F})`;
     grid.style.setProperty('--z', String(smooth(1.3, 2.6, s)));
-    // The dots sit where the gaps cross and move with the grid.
-    const dx = (g.cw + GAP) * s;
-    const dy = (g.ch + GAP) * s;
-    stage.style.backgroundSize = `${dx}px ${dy}px`;
-    stage.style.backgroundPosition = `${PAD_X + x - (GAP / 2) * s - dx / 2}px ${PAD_TOP + y - (GAP / 2) * s - dy / 2}px`;
+    grid.style.setProperty('--line', String(F / s)); // the outlines stay 1px wide at any zoom
     const d = detailNow.current;
+    const l = leavingNow.current;
+    // The outlines fade while a question is open, as the rows round it move apart.
+    grid.style.setProperty('--open', String(Math.max(d ? p : 0, l ? (l.keep ? 1 : 1 - p) : 0)));
     const box = d && (grid.children[d.id - 1] as HTMLElement | undefined);
     if (d && box) {
       box.style.height = `${mix(g.ch, d.h, p) * F}px`;
       box.style.setProperty('--p', String(p));
     }
-    const l = leavingNow.current;
     const lbox = l && (grid.children[l.id - 1] as HTMLElement | undefined);
     if (l && lbox) {
       const lp = l.keep ? 1 : 1 - p;
@@ -178,7 +184,7 @@ export function CatechismScreen({
   // A new size closes every box, including one paint() left open mid-move.
   useLayoutEffect(() => {
     if (!g) return;
-    for (const box of gridRef.current?.children ?? []) {
+    for (const box of gridRef.current?.querySelectorAll('.sq') ?? []) {
       (box as HTMLElement).style.removeProperty('--p');
       (box as HTMLElement).style.height = `${g.ch * F}px`;
     }
@@ -369,6 +375,14 @@ export function CatechismScreen({
 
   const tap = (e: PointerEvent) => {
     if (!size || !g) return;
+    const name = (e.target as HTMLElement).closest<HTMLElement>('[data-cat]');
+    if (name) {
+      // Zoom onto the category, its first question near the top left.
+      const { left, top } = boxAt(g, CATEGORIES[Number(name.dataset.cat)].from);
+      const s = TAP_ZOOM;
+      animate(settle(g, size.w, size.h, { s, p: 0, x: 12 - PAD_X - left * s, y: OPEN_TOP + 30 - PAD_TOP - top * s }), 500);
+      return;
+    }
     if (!zoomedNow.current) {
       // Zoom in, bringing the spot tapped to the middle of the page.
       const { x, y } = local(e);
@@ -418,7 +432,6 @@ export function CatechismScreen({
       <div
         ref={stageRef}
         className={`absolute inset-0 select-none overflow-hidden ${open !== null ? 'touch-pan-y' : 'touch-none'}`}
-        style={{ backgroundImage: 'radial-gradient(circle, #c9c4b8 1.3px, transparent 1.8px)' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
@@ -445,7 +458,7 @@ export function CatechismScreen({
               const refs = scripture[q.id] ?? [];
               const shown = detail?.id === q.id || leaving?.id === q.id;
               return (
-                <div key={q.id} data-id={q.id} className="sq" style={{ height: g.ch * F }}>
+                <div key={q.id} data-id={q.id} className="sq" style={{ height: g.ch * F, '--bg': shade(q.id) } as CSSProperties}>
                   <span className="n">
                     {q.id}
                     <span className="dot">.</span>
@@ -511,6 +524,24 @@ export function CatechismScreen({
                     </div>
                   )}
                 </div>
+              );
+            })}
+            {/* After the questions, so grid.children[id - 1] is still question id. */}
+            <svg className="cat-lines" width={g.gw * F} height={g.gh * F} aria-hidden>
+              {CATEGORIES.map((c) => (
+                <path key={c.id} d={outlinePath(g, c.from, c.to, 2, 5, F)} />
+              ))}
+            </svg>
+            {CATEGORIES.map((c, i) => {
+              // On the top edge of the first row, or of the step below it when that edge is longer.
+              const s = c.from - 1, col = s % g.cols, row = Math.floor(s / g.cols);
+              const onStep = Math.floor((c.to - 1) / g.cols) > row && col > g.cols - col;
+              const left = onStep ? 0 : col * (g.cw + GAP);
+              const top = (onStep ? row + 1 : row) * (g.ch + GAP) - 2;
+              return (
+                <span key={c.id} data-cat={i} className="cat-name" style={{ left: left * F, top: top * F }}>
+                  {c.label}
+                </span>
               );
             })}
           </div>
