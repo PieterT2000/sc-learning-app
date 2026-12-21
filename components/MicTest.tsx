@@ -52,6 +52,14 @@ const STEP_LABELS: Record<StepId, string> = {
   again: 'Hears you after reopening the microphone',
   words: 'Understands what you say',
 };
+/** What a step that did not pass means, for the line saying how the last test went. */
+const STEP_FAILURE: Record<StepId, string> = {
+  mic: "can't open the microphone",
+  before: "can't hear you speak",
+  after: "can't hear you after the question is read aloud",
+  again: "can't hear you after reopening the microphone",
+  words: "can't understand what you say",
+};
 const STEP_ORDER = Object.keys(STEP_LABELS) as StepId[];
 const freshSteps = (): Step[] => STEP_ORDER.map((id) => ({ id, label: STEP_LABELS[id], status: 'wait' }));
 
@@ -288,7 +296,7 @@ export function MicTest() {
       const result: MicTestResult = {
         at: new Date().toISOString(),
         passed: advice.length === 0,
-        failed: STEP_ORDER.filter((id) => outcome[id]?.startsWith('problem')).map((id) => STEP_LABELS[id]),
+        failed: STEP_ORDER.filter((id) => outcome[id]?.startsWith('problem')),
       };
       saveMicTest(result);
       setLast(result);
@@ -339,7 +347,7 @@ export function MicTest() {
               <span className="text-ink">
                 Last test {describeWhen(last.at)}:{' '}
                 <strong className={`font-semibold ${last.passed ? 'text-diff-ok' : 'text-diff-bad'}`}>{last.passed ? 'passed' : 'not passed'}</strong>
-                {!started && !last.passed && last.failed.length > 0 && <span className="text-muted"> ({last.failed.join('; ').toLowerCase()})</span>}
+                {!started && !last.passed && last.failed.length > 0 && <span className="text-muted"> ({last.failed.filter((id): id is StepId => id in STEP_FAILURE).map((id) => STEP_FAILURE[id]).join('; ')})</span>}
               </span>
             </>
           ) : (

@@ -9,7 +9,7 @@ export interface MicTestResult {
   /** When the test finished, as an ISO date. */
   at: string;
   passed: boolean;
-  /** The checks that did not pass, as the test words them. */
+  /** The ids of the checks that did not pass (the step ids in components/MicTest.tsx). */
   failed: string[];
 }
 
