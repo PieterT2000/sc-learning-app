@@ -413,10 +413,11 @@ export function CatechismScreen({
   const lines = g ? Math.max(1, Math.floor(((g.ch * F) / u - 8) / (3.5 * 1.25))) : 1;
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-page">
+    // Clear of the notch when the phone is on its side.
+    <div className="fixed inset-y-0 left-[env(safe-area-inset-left)] right-[env(safe-area-inset-right)] overflow-hidden bg-page">
       <div
         ref={stageRef}
-        className="absolute inset-0 touch-none select-none overflow-hidden"
+        className={`absolute inset-0 select-none overflow-hidden ${open !== null ? 'touch-pan-y' : 'touch-none'}`}
         style={{ backgroundImage: 'radial-gradient(circle, #c9c4b8 1.3px, transparent 1.8px)' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

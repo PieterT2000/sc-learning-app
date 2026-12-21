@@ -46,7 +46,7 @@ export function startTriggerListener(
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunks.push(e.data);
     };
-    recorder.onstop = () => void check(new Blob(chunks, { type: mimeType || 'audio/webm' }));
+    recorder.onstop = () => void check(new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/webm' }));
     recorder.start();
     return recorder;
   };

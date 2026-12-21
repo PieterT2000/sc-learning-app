@@ -5,7 +5,7 @@ import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from 
 import { resultUtterances } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
 import { transcribeAudio } from '@/lib/transcribeAudio';
-import { speak, abortSpeech, setSpeechMuted, prefetchSpeech } from '@/lib/tts';
+import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, unlockAfterInterruption } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
@@ -191,6 +191,7 @@ export function HandsFreeMode({
   const mutedRef = useRef(false);
   const pausedRef = useRef(false);
   const sheetOpenRef = useRef(false);
+  const hiddenRef = useRef(false); // the app is in the background or the phone is locked
   const heldSinceRef = useRef<number | null>(null); // when listening was last put on hold
   const resultTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const resultAtRef = useRef(0); // when the result appeared
@@ -215,6 +216,13 @@ export function HandsFreeMode({
     );
   }, []);
 
+  // Lets go of the mic between listens: on an iPhone an open mic turns down (or moves to the earpiece) whatever is
+  // read aloud, and keeps the "mic in use" light on.
+  const releaseMic = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
+
   const teardownAudio = useCallback(() => {
     stopListener();
     vadRef.current?.stop();
@@ -225,7 +233,8 @@ export function HandsFreeMode({
       if (recorderRef.current.state !== 'inactive') recorderRef.current.stop();
     }
     recorderRef.current = null;
-  }, [stopListener]);
+    releaseMic();
+  }, [stopListener, releaseMic]);
 
   /**
    * Muting, or opening Settings, puts listening on hold: the recording pauses
@@ -233,7 +242,7 @@ export function HandsFreeMode({
    * silence clock stops. Picking up again carries on where it left off.
    */
   const syncHold = useCallback(() => {
-    const held = mutedRef.current || sheetOpenRef.current;
+    const held = mutedRef.current || sheetOpenRef.current || hiddenRef.current;
     const recorder = recorderRef.current;
     if (!recorder || captureFinishedRef.current) return;
     const now = performance.now();
@@ -299,7 +308,7 @@ export function HandsFreeMode({
       let last = performance.now();
       const tick = () => {
         const now = performance.now();
-        if (!pausedRef.current && !sheetOpenRef.current) elapsed += now - last;
+        if (!pausedRef.current && !sheetOpenRef.current && !hiddenRef.current) elapsed += now - last;
         last = now;
         if (ms !== null) setRing(Math.min(1, elapsed / ms));
         if (!activeRef.current || skipRequestedRef.current || (ms !== null && elapsed >= ms)) {
@@ -320,8 +329,6 @@ export function HandsFreeMode({
     releaseWakeLock();
     teardownAudio();
     clearTimeout(resultTimerRef.current);
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
     setPhase('off');
     setMicLevel(0);
     onExit(answers(), completed);
@@ -353,9 +360,10 @@ export function HandsFreeMode({
     setRing(0);
 
     const recorder = recorderRef.current;
-    if (!recorder || recorder.state === 'inactive') return;
+    if (!recorder || recorder.state === 'inactive') return releaseMic();
 
     recorder.onstop = () => {
+      releaseMic();
       if (!activeRef.current) return;
       if (outcome === 'no-answer') void handleNoAnswer();
       else void handleAnswer();
@@ -364,28 +372,51 @@ export function HandsFreeMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The edit screen, empty: for typing when there's no mic or no transcription, or answers are typed.
+  // Tapping the box brings up the keyboard (it can't be opened outside a tap on iOS).
+  const startTyping = useCallback(() => {
+    setDraft('');
+    setTyping(false);
+    setPhase('editing');
+  }, []);
+
   const startCapture = useCallback(async () => {
-    if (!streamRef.current) return;
-    // On an iPhone, playing the question's audio leaves the open mic recording silence while
-    // it still reports itself live; a new stream hears again. So each listen opens a new one.
     const turn = turnRef.current;
-    const fresh = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-    if (!activeRef.current || turn !== turnRef.current || !streamRef.current) {
-      fresh?.getTracks().forEach((t) => t.stop());
+    // Not while the app is in the background: wait until it's back.
+    if (document.hidden) {
+      await new Promise<void>((resolve) => {
+        const back = () => {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', back);
+          resolve();
+        };
+        document.addEventListener('visibilitychange', back);
+      });
+      if (!activeRef.current || turn !== turnRef.current) return;
+    }
+    // Each listen opens its own stream, released once it ends (releaseMic). On an iPhone a stream left open while
+    // the question is played records silence while still reporting itself live, and turns the playback down.
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    if (!activeRef.current || turn !== turnRef.current) {
+      stream?.getTracks().forEach((t) => t.stop());
       return;
     }
-    if (fresh) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = fresh;
+    if (!stream) {
+      micAvailableRef.current = false;
+      setDegraded('no-mic');
+      startTyping();
+      return;
     }
-    const stream = streamRef.current;
+    releaseMic();
+    streamRef.current = stream;
 
     const mimeType = getSupportedMimeType();
-    mimeTypeRef.current = mimeType;
     const recorder = new MediaRecorder(stream, {
       ...(mimeType ? { mimeType } : {}),
       audioBitsPerSecond: CFG.audioBitsPerSecond,
     });
+    // What it actually records in (MP4 on an iPhone), which may differ from what was asked for.
+    mimeTypeRef.current = recorder.mimeType || mimeType;
     chunksRef.current = [];
     captureFinishedRef.current = false;
     saidDoneRef.current = false;
@@ -447,18 +478,14 @@ export function HandsFreeMode({
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishCapture, startListener, syncHold]);
+  }, [finishCapture, startListener, syncHold, releaseMic]);
 
-  // Opens the session's mic. A refusal is remembered: the session carries on typed and doesn't ask again.
-  const openMic = useCallback(async () => {
+  // Asks for the mic as the session opens, so any permission prompt comes before the first question, then lets go
+  // of it until the first listen. A refusal is remembered: the session carries on typed and doesn't ask again.
+  const checkMic = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!activeRef.current) {
-        // Ended while the permission prompt was up.
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      streamRef.current = stream;
+      stream.getTracks().forEach((t) => t.stop());
       micAvailableRef.current = true;
     } catch (err) {
       console.error(err);
@@ -467,15 +494,6 @@ export function HandsFreeMode({
       micAvailableRef.current = false;
       setDegraded('no-mic');
     }
-  }, []);
-
-  // The edit screen, empty: for typing when there's no mic or no transcription, or answers are typed.
-
-  // Tapping the box brings up the keyboard (it can't be opened outside a tap on iOS).
-  const startTyping = useCallback(() => {
-    setDraft('');
-    setTyping(false);
-    setPhase('editing');
   }, []);
 
   const goToQuestion = useCallback(
@@ -507,18 +525,11 @@ export function HandsFreeMode({
       prefetchSpeech(questions[qIndex + 1]?.question);
       await speak(questions[qIndex].question);
       if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
-      // Answer by can change mid-session: Type lets go of the mic, Speak opens it again.
-      if (appliedRef.current.answerStyle === 'type') {
-        streamRef.current?.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      } else if (!streamRef.current && micAvailableRef.current && !sttDownRef.current) {
-        await openMic();
-        if (!activeRef.current || turn !== turnRef.current) return;
-      }
-      if (micAvailableRef.current && streamRef.current && !sttDownRef.current) void startCapture();
+      // Answer by can change mid-session (startCapture opens the mic for each listen).
+      if (appliedRef.current.answerStyle !== 'type' && micAvailableRef.current && !sttDownRef.current) void startCapture();
       else startTyping(); // typed answers, no mic, or STT is down - type the answer
     },
-    [startCapture, startTyping, openMic, questions]
+    [startCapture, startTyping, questions]
   );
 
   const handleNoAnswer = useCallback(async () => {
@@ -625,10 +636,8 @@ export function HandsFreeMode({
       // are identical either way.
       sttDownRef.current = true;
       setDegraded((d) => d || 'stt-down');
-      // Nothing is recorded from here on, so let go of the mic (the phone's "in use" light).
+      // Nothing is recorded from here on.
       teardownAudio();
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
       startTyping();
       return;
     }
@@ -655,11 +664,28 @@ export function HandsFreeMode({
   const startSession = useCallback(async () => {
     activeRef.current = true;
     // Typed answers never open the mic.
-    if (loadSettings().answerStyle !== 'type') await openMic();
+    if (loadSettings().answerStyle !== 'type') await checkMic();
     if (!activeRef.current) return;
     void acquireWakeLock(); // keep the screen on for the whole session
     await goToQuestion(0);
-  }, [goToQuestion, acquireWakeLock, openMic]);
+  }, [goToQuestion, acquireWakeLock, checkMic]);
+
+  // In the background, or with the phone locked, listening is on hold and the countdown after a result stops. On an
+  // iPhone a call or Siri can also leave the mic and its sound meter dead, so a listen under way starts again on
+  // return, without asking the question again.
+  useEffect(() => {
+    const onVisibility = () => {
+      hiddenRef.current = document.hidden;
+      syncHold();
+      if (document.hidden || !activeRef.current) return;
+      if (recorderRef.current && !captureFinishedRef.current) {
+        teardownAudio();
+        void startCapture();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [syncHold, teardownAudio, startCapture]);
 
   // The first question's audio is fetched while the session opens.
   useEffect(() => prefetchSpeech(questions[0]?.question), [questions]);
@@ -1086,7 +1112,7 @@ export function HandsFreeMode({
         : 'Type your answer…';
 
   return (
-    <div className="fixed inset-0 z-10 bg-page">
+    <div className="fixed inset-0 z-10 bg-page" onPointerDown={unlockAfterInterruption}>
       <div className="relative mx-auto flex h-full max-w-[420px] flex-col">
         {/* Top: section, count and one bar segment per question */}
         <div className="flex-none px-[22px] pt-4">

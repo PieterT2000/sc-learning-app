@@ -38,7 +38,9 @@ function speakWithWebSpeech(text: string, rate: number): Promise<void> {
   if (!isSpeechSynthesisSupported()) return Promise.resolve();
 
   return new Promise((resolve) => {
-    window.speechSynthesis.cancel(); // clear any stuck/queued utterance first
+    // Clear any stuck or queued utterance first, but only if there is one: on iOS a cancel() straight before
+    // speak() can drop the new utterance.
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(commasAroundQuotes(text));
     utterance.rate = rate;
@@ -76,6 +78,9 @@ let serverTtsDisabled = false;
 // that was first played from a user gesture keeps iOS Safari happy for the
 // rest of the session (see primeVoices).
 let sharedAudio: HTMLAudioElement | null = null;
+
+// Set when iOS paused a clip partway (a call, Siri, the phone locked); it may then refuse play() until the next tap.
+let interrupted = false;
 
 // Muted speech still plays, with the same timing, just without sound.
 let speechMuted = false;
@@ -167,9 +172,11 @@ let currentPlaybackFinish: ((ok: boolean) => void) | null = null;
 function playUrl(url: string): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
     const finish = (ok: boolean) => {
       if (settled) return;
       settled = true;
+      clearTimeout(watchdog);
       currentPlaybackFinish = null;
       resolve(ok);
     };
@@ -178,10 +185,21 @@ function playUrl(url: string): Promise<boolean> {
       const audio = getSharedAudio();
       audio.onended = () => finish(true);
       audio.onerror = () => finish(false);
+      audio.onpause = null;
       audio.src = url;
       audio.muted = speechMuted;
       const p = audio.play();
-      if (p && typeof p.catch === 'function') p.catch(() => finish(false));
+      if (p && typeof p.then === 'function')
+        p.then(() => {
+          // iOS pauses the audio, firing neither `ended` nor `error`, when the phone locks, a call comes in or the
+          // app is left; without this the session would wait for good. Set once playing, so a pause left over from
+          // the previous clip can't end this one.
+          audio.onpause = () => {
+            if (!audio.ended) interrupted = true;
+            finish(true);
+          };
+          if (Number.isFinite(audio.duration)) watchdog = setTimeout(() => finish(true), audio.duration * 1000 + 3000);
+        }, () => finish(false));
     } catch {
       finish(false);
     }
@@ -221,9 +239,14 @@ function silentWavUrl(): string {
 }
 
 function primeAudioUnlock(): void {
-  if (typeof window === 'undefined' || sharedAudio) return;
+  if (typeof window === 'undefined') return;
+  // Already unlocked and playing a clip: leave it. Paused (between clips, or after a call, when iOS may refuse
+  // play() again until the next tap): play the silence again from this tap.
+  if (sharedAudio && !sharedAudio.paused) return;
+  interrupted = false;
   try {
-    const audio = new Audio();
+    const audio = sharedAudio ?? new Audio();
+    audio.onended = audio.onerror = audio.onpause = null;
     audio.src = silentWavUrl();
     const p = audio.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -234,6 +257,11 @@ function primeAudioUnlock(): void {
 }
 
 // --- public API ------------------------------------------------
+
+/** From any tap in the session: unlocks audio again if iOS interrupted it. */
+export function unlockAfterInterruption(): void {
+  if (interrupted) primeAudioUnlock();
+}
 
 /**
  * Warm both TTS paths from a user-gesture handler (the "Start" button), once
@@ -247,6 +275,12 @@ function primeAudioUnlock(): void {
 export function primeVoices(): void {
   primeAudioUnlock();
   if (!isSpeechSynthesisSupported()) return;
+  // iOS keeps the browser voice silent unless its first speak() comes from a tap.
+  if (!window.speechSynthesis.speaking) {
+    const unlock = new SpeechSynthesisUtterance(' ');
+    unlock.volume = 0;
+    window.speechSynthesis.speak(unlock);
+  }
   cachedVoice = pickVoice();
   window.speechSynthesis.onvoiceschanged = () => {
     cachedVoice = pickVoice();
@@ -261,6 +295,7 @@ export function primeVoices(): void {
 export function abortSpeech(): void {
   speakGeneration++;
   try {
+    if (sharedAudio) sharedAudio.onpause = null; // a pause asked for here is not an interruption
     sharedAudio?.pause();
   } catch {
     /* ignore */
