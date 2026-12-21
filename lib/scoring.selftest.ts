@@ -36,7 +36,7 @@ const is = (name: string, id: number, said: string, level: string) => {
 console.log('gold: every word');
 is('Q1 "forever", punctuation and apostrophes ignored', 1, 'Mans chief end is to glorify God and to enjoy him forever', 'gold');
 is('Q6 digits for numbers', 6, 'There are 3 persons in the Godhead, the Father, the Son, and the Holy Ghost, and these 3 are one God, the same in substance, equal in power and glory', 'gold');
-is('American spelling and joined words', 63, 'The fifth commandment is, Honour thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee', 'gold');
+is('American spelling and joined words', 63, 'The fifth commandment is, Honor thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee', 'gold');
 is('"um" and a stutter are ignored', 1, "Um, man's chief end is is to glorify God, and to, er, enjoy him for ever", 'gold');
 is('a one-letter slip in a hard word is forgiven', 33, "Justification is an act of God's free grace, wherein he pardoneth all our sins, and accepteth us as righteous in his sight, only for the righteousness of Christ inputed to us, and received by faith alone", 'gold');
 {

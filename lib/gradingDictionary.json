@@ -20,13 +20,14 @@
     ["shown", "showed", "shewed"],
     ["honour", "honor"],
     ["neighbour", "neighbor"],
-    ["neighbours", "neighbor's", "neighbors"],
+    ["neighbour's", "neighbor's", "neighbours", "neighbors"],
     ["behaviour", "behavior"],
     ["labour", "labor"],
     ["endeavour", "endeavor"],
     ["endeavours", "endeavors"],
     ["saviour", "savior"],
     ["practise", "practice"],
+    ["recognise", "recognize"],
     ["baptize", "baptise"],
     ["baptized", "baptised"],
     ["baptizing", "baptising"],
@@ -596,12 +597,12 @@
     {
       "id": 42,
       "question": "What is the sum of the ten commandments?",
-      "answer": "The sum of the ten commandments is, to love the Lord our God, with all our heart, with all our soul, with all our strength, and with all our mind; and our neighbor as ourselves.",
+      "answer": "The sum of the ten commandments is, to love the Lord our God, with all our heart, with all our soul, with all our strength, and with all our mind; and our neighbour as ourselves.",
       "reviewed": true,
       "ideas": [
         { "idea": "loving the Lord our God", "words": [["love"], ["God"]] },
         { "idea": "loving with all our heart, soul, strength and mind", "words": [["heart"], ["soul"], ["strength", "might"], ["mind"]] },
-        { "idea": "loving our neighbour as ourselves", "words": [["neighbor", "others"], ["ourselves"]] }
+        { "idea": "loving our neighbour as ourselves", "words": [["neighbour", "others"], ["ourselves"]] }
       ]
     },
     {
@@ -640,7 +641,7 @@
       "answer": "The first commandment requireth us to know and acknowledge God to be the only true God, and our God, and to worship and glorify him accordingly.",
       "reviewed": false,
       "ideas": [
-        { "idea": "knowing and acknowledging God", "words": [["know"], ["acknowledge", "recognise", "recognize"]] },
+        { "idea": "knowing and acknowledging God", "words": [["know"], ["acknowledge", "recognise"]] },
         { "idea": "his being the only true God and our God", "words": [["only true God", "one true God"], ["our God"]] },
         { "idea": "worshipping and glorifying him", "words": [["worship"], ["glorify", "honour", "praise"]] }
       ]
@@ -761,11 +762,11 @@
     {
       "id": 57,
       "question": "Which is the fourth commandment?",
-      "answer": "The fourth commandment is, Remember the Sabbath day, to keep it holy. Six days shalt thou labor, and do all thy work: but the seventh day is the Sabbath of the Lord thy God: in it thou shalt not do any work, thou, nor thy son, nor thy daughter, thy man-servant, nor thy maid-servant, nor thy cattle, nor thy stranger that is within thy gates: for in six days the Lord made heaven and earth, the sea, and all that in them is, and rested the seventh day: wherefore the Lord blessed the Sabbath-day, and hallowed it.",
+      "answer": "The fourth commandment is, Remember the Sabbath day, to keep it holy. Six days shalt thou labour, and do all thy work: but the seventh day is the Sabbath of the Lord thy God: in it thou shalt not do any work, thou, nor thy son, nor thy daughter, thy man-servant, nor thy maid-servant, nor thy cattle, nor thy stranger that is within thy gates: for in six days the Lord made heaven and earth, the sea, and all that in them is, and rested the seventh day: wherefore the Lord blessed the Sabbath-day, and hallowed it.",
       "reviewed": false,
       "ideas": [
         { "idea": "remembering the Sabbath day to keep it holy", "words": [["remember"], ["Sabbath"], ["holy"]] },
-        { "idea": "six days of labour and work", "words": [["six days"], ["labor"], ["work"]] },
+        { "idea": "six days of labour and work", "words": [["six days"], ["labour"], ["work"]] },
         { "idea": "the seventh day being the Sabbath of the Lord", "words": [["seventh day"], ["Sabbath"], ["Lord"]] },
         { "idea": "doing no work on the Sabbath", "words": [["not"], ["work"]] },
         { "idea": "the rest applying to family, servants, cattle and strangers", "words": [["son"], ["daughter"], ["man-servant", "servant"], ["maid-servant", "servant"], ["cattle", "animals", "livestock"], ["stranger", "foreigner", "visitor"]] },
@@ -837,10 +838,10 @@
     {
       "id": 63,
       "question": "Which is the fifth commandment?",
-      "answer": "The fifth commandment is, Honor thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee.",
+      "answer": "The fifth commandment is, Honour thy father and thy mother: that thy days may be long upon the land which the Lord thy God giveth thee.",
       "reviewed": false,
       "ideas": [
-        { "idea": "honouring our father and mother", "words": [["honor", "respect"], ["father"], ["mother"]] },
+        { "idea": "honouring our father and mother", "words": [["honour", "respect"], ["father"], ["mother"]] },
         { "idea": "long life", "words": [["days"], ["long"]] },
         { "idea": "the land the Lord gives", "words": [["land"], ["Lord"], ["God"], ["giveth"]] }
       ]
@@ -848,10 +849,10 @@
     {
       "id": 64,
       "question": "What is required in the fifth commandment?",
-      "answer": "The fifth commandment requireth the preserving the honor, and performing the duties, belonging to every one in their several places and relations, as superiors, inferiors, or equals.",
+      "answer": "The fifth commandment requireth the preserving the honour, and performing the duties, belonging to every one in their several places and relations, as superiors, inferiors, or equals.",
       "reviewed": false,
       "ideas": [
-        { "idea": "preserving the honour", "words": [["preserving"], ["honor", "respect"]] },
+        { "idea": "preserving the honour", "words": [["preserving"], ["honour", "respect"]] },
         { "idea": "performing the duties", "words": [["performing"], ["duties"]] },
         { "idea": "everyone's places and relations", "words": [["every one", "each person"], ["places", "positions"], ["relations", "relationships"]] },
         { "idea": "superiors, inferiors and equals", "words": [["superiors"], ["inferiors"], ["equals"]] }
@@ -860,11 +861,11 @@
     {
       "id": 65,
       "question": "What is forbidden in the fifth commandment?",
-      "answer": "The fifth commandment forbiddeth the neglecting of, or doing anything against, the honor and duty which belongeth to every one in their several places and relations.",
+      "answer": "The fifth commandment forbiddeth the neglecting of, or doing anything against, the honour and duty which belongeth to every one in their several places and relations.",
       "reviewed": false,
       "ideas": [
         { "idea": "neglecting or acting against our duties", "words": [["neglecting", "neglect"], ["against"]] },
-        { "idea": "the honour and duty owed", "words": [["honor", "respect"], ["duty", "duties"]] },
+        { "idea": "the honour and duty owed", "words": [["honour", "respect"], ["duty", "duties"]] },
         { "idea": "everyone's places and relations", "words": [["every one", "each person"], ["places", "positions"], ["relations", "relationships"]] }
       ]
     },
@@ -903,11 +904,11 @@
     {
       "id": 69,
       "question": "What is forbidden in the sixth commandment?",
-      "answer": "The sixth commandment forbiddeth the taking away of our own life, or the life of our neighbor unjustly, or whatsoever tendeth thereunto.",
+      "answer": "The sixth commandment forbiddeth the taking away of our own life, or the life of our neighbour unjustly, or whatsoever tendeth thereunto.",
       "reviewed": false,
       "ideas": [
         { "idea": "taking our own life", "words": [["taking away", "taking"], ["own life"]] },
-        { "idea": "taking our neighbour's life unjustly", "words": [["neighbor", "others"], ["unjustly"]] },
+        { "idea": "taking our neighbour's life unjustly", "words": [["neighbour", "others"], ["unjustly"]] },
         { "idea": "whatever tends towards it", "words": [["whatsoever", "whatever", "anything"], ["tendeth thereunto", "tends to it", "leads to it", "tends towards it"]] }
       ]
     },
@@ -923,10 +924,10 @@
     {
       "id": 71,
       "question": "What is required in the seventh commandment?",
-      "answer": "The seventh commandment requireth the preservation of our own and our neighbor's chastity, in heart, speech, and behaviour.",
+      "answer": "The seventh commandment requireth the preservation of our own and our neighbour's chastity, in heart, speech, and behaviour.",
       "reviewed": false,
       "ideas": [
-        { "idea": "preserving our own and our neighbour's chastity", "words": [["preservation", "preserving"], ["own"], ["neighbor's", "neighbors", "others"], ["chastity", "purity"]] },
+        { "idea": "preserving our own and our neighbour's chastity", "words": [["preservation", "preserving"], ["own"], ["neighbour's", "others"], ["chastity", "purity"]] },
         { "idea": "chastity in heart, speech and behaviour", "words": [["heart"], ["speech"], ["behaviour", "conduct", "actions"]] }
       ]
     },
@@ -963,74 +964,74 @@
     {
       "id": 75,
       "question": "What is forbidden in the eighth commandment?",
-      "answer": "The eighth commandment forbiddeth whatsoever doth, or may, unjustly hinder our own, or our neighbor's, wealth, or outward estate.",
+      "answer": "The eighth commandment forbiddeth whatsoever doth, or may, unjustly hinder our own, or our neighbour's, wealth, or outward estate.",
       "reviewed": false,
       "ideas": [
         { "idea": "whatever does or may do harm", "words": [["whatsoever", "whatever", "anything"]] },
         { "idea": "unjust hindrance", "words": [["unjustly"], ["hinder", "harm", "damage"]] },
-        { "idea": "our own or our neighbour's wealth", "words": [["own"], ["neighbor's", "neighbors", "others"], ["wealth"], ["outward estate", "possessions"]] }
+        { "idea": "our own or our neighbour's wealth", "words": [["own"], ["neighbour's", "others"], ["wealth"], ["outward estate", "possessions"]] }
       ]
     },
     {
       "id": 76,
       "question": "Which is the ninth commandment?",
-      "answer": "The ninth commandment is, Thou shalt not bear false witness against thy neighbor.",
+      "answer": "The ninth commandment is, Thou shalt not bear false witness against thy neighbour.",
       "reviewed": false,
       "ideas": [
-        { "idea": "not bearing false witness against our neighbour", "words": [["not"], ["false witness", "false testimony", "lie"], ["neighbor"]] }
+        { "idea": "not bearing false witness against our neighbour", "words": [["not"], ["false witness", "false testimony", "lie"], ["neighbour"]] }
       ]
     },
     {
       "id": 77,
       "question": "What is required in the ninth commandment?",
-      "answer": "The ninth commandment requireth the maintaining and promoting of truth between man and man, and of our own and our neighbor's good name, especially in witness bearing.",
+      "answer": "The ninth commandment requireth the maintaining and promoting of truth between man and man, and of our own and our neighbour's good name, especially in witness bearing.",
       "reviewed": false,
       "ideas": [
         { "idea": "maintaining and promoting truth", "words": [["maintaining", "keeping", "upholding"], ["promoting"], ["truth"]] },
         { "idea": "truth between man and man", "words": [["man and man", "people", "one another"]] },
-        { "idea": "our own and our neighbour's good name", "words": [["own"], ["neighbor's", "neighbors", "others"], ["good name", "reputation"]] },
+        { "idea": "our own and our neighbour's good name", "words": [["own"], ["neighbour's", "others"], ["good name", "reputation"]] },
         { "idea": "witness bearing", "words": [["especially"], ["witness bearing", "bearing witness", "testimony"]] }
       ]
     },
     {
       "id": 78,
       "question": "What is forbidden in the ninth commandment?",
-      "answer": "The ninth commandment forbiddeth whatsoever is prejudicial to truth, or injurious to our own or our neighbor's good name.",
+      "answer": "The ninth commandment forbiddeth whatsoever is prejudicial to truth, or injurious to our own or our neighbour's good name.",
       "reviewed": false,
       "ideas": [
         { "idea": "whatever is prejudicial to truth", "words": [["whatsoever", "whatever", "anything"], ["prejudicial", "harmful"], ["truth"]] },
-        { "idea": "injury to a good name", "words": [["injurious", "harmful", "damaging"], ["neighbor's", "neighbors", "others"], ["good name", "reputation"]] }
+        { "idea": "injury to a good name", "words": [["injurious", "harmful", "damaging"], ["neighbour's", "others"], ["good name", "reputation"]] }
       ]
     },
     {
       "id": 79,
       "question": "Which is the tenth commandment?",
-      "answer": "The tenth commandment is, Thou shalt not covet thy neighbor's house, thou shalt not covet thy neighbor's wife, nor his man-servant, nor his maid-servant, nor his ox, nor his ass, nor anything that is thy neighbor's.",
+      "answer": "The tenth commandment is, Thou shalt not covet thy neighbour's house, thou shalt not covet thy neighbour's wife, nor his man-servant, nor his maid-servant, nor his ox, nor his ass, nor anything that is thy neighbour's.",
       "reviewed": false,
       "ideas": [
-        { "idea": "not coveting our neighbour's house or wife", "words": [["not"], ["covet"], ["neighbor's", "neighbors"], ["house"], ["wife"]] },
+        { "idea": "not coveting our neighbour's house or wife", "words": [["not"], ["covet"], ["neighbour's"], ["house"], ["wife"]] },
         { "idea": "not coveting anything that is our neighbour's", "words": [["man-servant", "servant"], ["maid-servant", "servant"], ["ox"], ["ass", "donkey"], ["anything"]] }
       ]
     },
     {
       "id": 80,
       "question": "What is required in the tenth commandment?",
-      "answer": "The tenth commandment requireth full contentment with our own condition, with a right and charitable frame of spirit toward our neighbor, and all that is his.",
+      "answer": "The tenth commandment requireth full contentment with our own condition, with a right and charitable frame of spirit toward our neighbour, and all that is his.",
       "reviewed": false,
       "ideas": [
         { "idea": "full contentment with our own condition", "words": [["contentment", "content"], ["condition", "situation", "circumstances"]] },
         { "idea": "a right and charitable frame of spirit", "words": [["right"], ["charitable", "loving", "generous"], ["spirit", "attitude"]] },
-        { "idea": "charity toward our neighbour and all that is his", "words": [["neighbor", "others"], ["all that is his", "everything that is his", "what is his"]] }
+        { "idea": "charity toward our neighbour and all that is his", "words": [["neighbour", "others"], ["all that is his", "everything that is his", "what is his"]] }
       ]
     },
     {
       "id": 81,
       "question": "What is forbidden in the tenth commandment?",
-      "answer": "The tenth commandment forbiddeth all discontentment with our own estate, envying or grieving at the good of our neighbor, and all inordinate motions and affections to anything that is his.",
+      "answer": "The tenth commandment forbiddeth all discontentment with our own estate, envying or grieving at the good of our neighbour, and all inordinate motions and affections to anything that is his.",
       "reviewed": false,
       "ideas": [
         { "idea": "discontentment with our own estate", "words": [["discontentment", "discontent"], ["estate"]] },
-        { "idea": "envying or grieving at our neighbour's good", "words": [["envying", "envy"], ["grieving", "grief"], ["neighbor", "others"]] },
+        { "idea": "envying or grieving at our neighbour's good", "words": [["envying", "envy"], ["grieving", "grief"], ["neighbour", "others"]] },
         { "idea": "inordinate desires for what is his", "words": [["inordinate", "excessive"], ["motions", "desires"], ["affections", "feelings"], ["his"]] }
       ]
     },
@@ -1095,7 +1096,7 @@
     {
       "id": 87,
       "question": "What is repentance unto life?",
-      "answer": "Repentance unto life is a saving grace, whereby a sinner, out of a true sense of his sin, and apprehension of the mercy of God in Christ, doth, with grief and hatred of his sin, turn from it unto God, with full purpose of, and endeavor after, new obedience.",
+      "answer": "Repentance unto life is a saving grace, whereby a sinner, out of a true sense of his sin, and apprehension of the mercy of God in Christ, doth, with grief and hatred of his sin, turn from it unto God, with full purpose of, and endeavour after, new obedience.",
       "reviewed": false,
       "ideas": [
         { "idea": "a saving grace", "words": [["saving grace"]] },
@@ -1103,7 +1104,7 @@
         { "idea": "apprehending God's mercy in Christ", "words": [["apprehension", "grasp", "understanding"], ["mercy"], ["Christ"]] },
         { "idea": "grief and hatred of sin", "words": [["grief", "sorrow"], ["hatred", "hate"]] },
         { "idea": "turning from sin to God", "words": [["turn", "turns"], ["God"]] },
-        { "idea": "a full purpose of new obedience", "words": [["purpose", "intention"], ["endeavor", "striving", "effort"], ["new obedience"]] }
+        { "idea": "a full purpose of new obedience", "words": [["purpose", "intention"], ["endeavour", "striving", "effort"], ["new obedience"]] }
       ]
     },
     {
