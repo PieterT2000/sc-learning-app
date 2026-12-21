@@ -1,10 +1,9 @@
 /**
- * Listens for voice commands ("done", "skip", "restart", "end session") while
- * an answer is being recorded.
+ * Listens for voice commands while an answer is being recorded: the bottom
+ * buttons' labels, "Submit", "Skip", "Restart" and "End session".
  *
  * Each time the speaker pauses, what was said since the last pause is sent to
- * speech-to-text; if it is a command (or ends with "I'm done"), `onHeard` is
- * called and listening stops. A second
+ * speech-to-text; if it is a command, `onHeard` is called and listening stops. A second
  * recorder on the same microphone stream cuts those pieces out, so the answer's
  * own recording is untouched.
  *

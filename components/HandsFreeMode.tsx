@@ -11,7 +11,7 @@ import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { ArrowRight, Check, ChevronsRight, Ellipsis, MicOff, RotateCcw, X } from 'lucide-react';
 
-import { stripTriggerPhrase, type VoiceCommand } from '@/lib/triggerPhrase';
+import { stripSubmit, type VoiceCommand } from '@/lib/triggerPhrase';
 import { startTriggerListener, type TriggerListener } from '@/lib/triggerListener';
 import {
   loadSettings,
@@ -180,7 +180,7 @@ export function HandsFreeMode({
 
   const listenerRef = useRef<TriggerListener | null>(null);
   const commandRef = useRef<(command: VoiceCommand) => void>(() => {});
-  const saidDoneRef = useRef(false); // the answer was finished by saying "done" on its own
+  const saidSubmitRef = useRef(false); // the answer was finished by saying "Submit"
 
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
@@ -216,7 +216,7 @@ export function HandsFreeMode({
 
   const startListener = useCallback(() => {
     const stream = streamRef.current;
-    // Voice commands ("done", "skip", ...) can be switched off in Options.
+    // Voice commands ("Submit", "Skip", ...) can be switched off in Options.
     // On an iPhone a second recorder on the same stream is the suspect for answers coming back empty, so no voice commands there.
     if (!appliedRef.current.sayDone || !stream || listenerRef.current || isAppleMobile()) return;
     listenerRef.current = startTriggerListener(stream, mimeTypeRef.current, (command) =>
@@ -431,7 +431,7 @@ export function HandsFreeMode({
     });
     chunksRef.current = [];
     captureFinishedRef.current = false;
-    saidDoneRef.current = false;
+    saidSubmitRef.current = false;
     hasSpokenRef.current = false;
     silenceStartRef.current = null;
     heldSinceRef.current = null;
@@ -671,11 +671,11 @@ export function HandsFreeMode({
       return;
     }
     if (!activeRef.current || turn !== turnRef.current) return; // skipped or restarted meanwhile
-    const { text, found: saidDone } = stripTriggerPhrase(heard, { bare: saidDoneRef.current });
+    const { text, found: saidSubmit } = saidSubmitRef.current ? stripSubmit(heard) : { text: heard, found: false };
 
-    // Groq reached but returned nothing usable - treat as a miss. Just "I'm
-    // done" is different: they don't know it, so grade it and move on.
-    if (!text.trim() && !saidDone) {
+    // Groq reached but returned nothing usable - treat as a miss. Just
+    // "Submit" is different: they don't know it, so grade it and move on.
+    if (!text.trim() && !saidSubmit) {
       await handleNoAnswer();
       return;
     }
@@ -742,7 +742,7 @@ export function HandsFreeMode({
     await presentResult(gradeAnswer(questions[currentIndexRef.current], text), text, true);
   }, [draft, questions, presentResult]);
 
-  // Throws the current answer away and asks the question again (voice command "restart").
+  // Throws the current answer away and asks the question again (voice command "Restart").
   const repeatQuestion = useCallback(() => {
     logEvent({ kind: 'restart', q: questions[currentIndexRef.current].id });
     abortSpeech();
@@ -766,8 +766,8 @@ export function HandsFreeMode({
 
   commandRef.current = (command) => {
     if (!activeRef.current) return;
-    if (command === 'done') {
-      saidDoneRef.current = true;
+    if (command === 'submit') {
+      saidSubmitRef.current = true;
       finishCapture('answered');
     } else if (command === 'skip') skipQuestion();
     else if (command === 'restart') repeatQuestion();

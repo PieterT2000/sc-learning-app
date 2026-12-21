@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     // accept common containers (webm, mp4, m4a, ogg, wav, mp3).
     const filename = (audio as File).name || 'audio.webm';
 
-    // Listening for voice commands ("done", "skip"...) uses the small, cheap models, which also
+    // Listening for voice commands ("Submit", "Skip"...) uses the small, cheap models, which also
     // have their own limits, so those checks can't use up what answers are graded with. They get
     // no hints, so they aren't nudged into hearing things. Answers get the old words of that
     // question (only those words, never the answer itself, or it would "hear" a right answer).
