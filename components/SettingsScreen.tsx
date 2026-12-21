@@ -9,8 +9,9 @@ import { MARK_STYLE } from './markStyles';
 import { Sheet, SettingsSheet } from './SettingsSheet';
 import { WordChips } from './WordChips';
 import { MicTest } from './MicTest';
+import { PrivacyPolicy } from './PrivacyPolicy';
 
-type Open = 'options' | 'grading' | 'mic' | 'reset' | null;
+type Open = 'options' | 'grading' | 'mic' | 'privacy' | 'reset' | null;
 
 // The grading guide's examples, Gold to no grade, all answers to Q1 ("Man's chief end is to glorify God, and to enjoy
 // him for ever."). Graded by the real grader, so the chips and feedback always match the app's.
@@ -37,10 +38,9 @@ const GRADING_EXAMPLES = [
 });
 
 // Groups of rows, as in design/home/home-v2.html.
-// A row with an `href` opens a page of its own instead of a sheet; one with `page` opens a page drawn over Settings.
+// A row with `page` opens a page drawn over Settings instead of a sheet.
 type Row =
   | { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean }
-  | { href: string; label: string; icon: LucideIcon }
   | { page: 'history'; label: string; icon: LucideIcon };
 const GROUPS: [string, Row[]][] = [
   [
@@ -52,7 +52,7 @@ const GROUPS: [string, Row[]][] = [
     ],
   ],
   ['Help', [{ id: 'mic', label: 'Microphone test', icon: Mic }]],
-  ['About', [{ href: '/privacy', label: 'Privacy policy', icon: ShieldCheck }]],
+  ['About', [{ id: 'privacy', label: 'Privacy policy', icon: ShieldCheck }]],
   ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
 ];
 
@@ -101,11 +101,7 @@ export function SettingsScreen({ onBack, onOpenHistory }: { onBack: () => void; 
                 <ChevronRight size={18} strokeWidth={2.25} className="ml-auto text-accent" aria-hidden />
               </>
             );
-            return 'href' in row ? (
-              <a key={row.href} href={row.href} className={className}>
-                {inner}
-              </a>
-            ) : 'page' in row ? (
+            return 'page' in row ? (
               <button key={row.page} onClick={onOpenHistory} className={className}>
                 {inner}
               </button>
@@ -148,6 +144,12 @@ export function SettingsScreen({ onBack, onOpenHistory }: { onBack: () => void; 
 
         <Sheet open={open === 'mic'} onClose={close} title="Microphone test">
           {open === 'mic' && <MicTest />}
+        </Sheet>
+
+        <Sheet open={open === 'privacy'} onClose={close} title="Privacy policy">
+          <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">
+            <PrivacyPolicy />
+          </div>
         </Sheet>
 
         <Sheet open={open === 'reset'} onClose={close} title="Reset progress">
