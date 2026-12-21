@@ -375,17 +375,25 @@ export function HandsFreeMode({
     if (!streamRef.current) return;
     // On an iPhone, playing the question's audio leaves the open mic recording silence while
     // it still reports itself live; a new stream hears again. So each listen opens a new one.
+    // The old one is let go first: opened beside it, the new stream shares its capture and goes
+    // silent too once the old one is stopped (the mic test opens them in this order, and hears).
     const turn = turnRef.current;
+    streamRef.current.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
     const fresh = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-    if (!activeRef.current || turn !== turnRef.current || !streamRef.current) {
+    if (!activeRef.current || turn !== turnRef.current) {
       fresh?.getTracks().forEach((t) => t.stop());
       return;
     }
-    if (fresh) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = fresh;
+    if (!fresh) {
+      // The mic can't be opened again (permission taken back, or in use elsewhere): carry on typed.
+      micAvailableRef.current = false;
+      setDegraded('no-mic');
+      startTyping();
+      return;
     }
-    const stream = streamRef.current;
+    streamRef.current = fresh;
+    const stream = fresh;
 
     const mimeType = getSupportedMimeType();
     mimeTypeRef.current = mimeType;
