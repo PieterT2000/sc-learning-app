@@ -9,8 +9,17 @@ import { useBackLayer } from '@/lib/useBackLayer';
 import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { idsForQuestionSet, questionSetById } from '@/lib/questionSets';
+import { beginRun, beginSession, endRun, endSession as closeSessionRecord, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
 
 type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'picker' | 'catechism';
+
+type Layer = { kind: 'catechism' | 'details'; id: number } | { kind: 'history'; focus?: string };
+
+/** The phone's back gesture closes this layer (lib/useBackLayer.ts). */
+function BackLayer({ close }: { close: () => void }) {
+  useBackLayer(true, close);
+  return null;
+}
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
@@ -32,10 +41,12 @@ export default function Home() {
   useEffect(() => {
     if (glint) setGlint(null);
   }, [glint]);
-  // A question's answer history, drawn over the Catechism page.
-  const [detailsId, setDetailsId] = useState<number | null>(null);
-  // The Catechism page opened at a question from the window's page, drawn over it so Back returns there.
-  const [catechismAt, setCatechismAt] = useState<number | null>(null);
+  // Pages drawn over the view, each over the one before, so Back returns to the page below:
+  // the Catechism page at one question, a question's answer history, and session history
+  // (`focus` opens one session). Each can open the others.
+  const [layers, setLayers] = useState<Layer[]>([]);
+  // Areas chosen as Categories opens, from a session's link.
+  const [pickerChosen, setPickerChosen] = useState<string[]>([]);
   // The other screens, fetched once Home is drawn; a screen opened before they arrive shows when they do.
   const [screens, setScreens] = useState<typeof import('@/components/screens') | null>(null);
   useEffect(() => {
@@ -55,8 +66,10 @@ export default function Home() {
 
   // The phone's back gesture closes the top one of these, instead of leaving the app.
   useBackLayer(view !== 'home', () => backHome());
-  useBackLayer(catechismAt !== null, () => closeCatechismAt());
-  useBackLayer(detailsId !== null, () => closeDetails());
+  // A session lasts until the practice screens are left for Home.
+  useEffect(() => {
+    if (view === 'home') closeSessionRecord();
+  }, [view]);
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
   // Start buttons prime audio themselves in their tap, as they call this after their
@@ -70,36 +83,43 @@ export default function Home() {
     setView('session');
   };
 
-  const startIds = (title: string, ids: number[], from?: DOMRect) => {
+  const startIds = (origin: SessionOrigin, title: string, ids: number[], from?: DOMRect, rerunOf?: string) => {
+    const questions = getSessionQuestions(ids);
+    beginSession(origin, title, questions.map((q) => q.id), rerunOf);
     setEarlier([]);
     setSessionTitle(title);
-    startSession(getSessionQuestions(ids), from);
+    startSession(questions, from);
   };
 
   const startSet = (setId: string, from?: DOMRect) =>
-    startIds(questionSetById(setId).label, idsForQuestionSet(setId), from);
+    startIds('jump-in', questionSetById(setId).label, idsForQuestionSet(setId), from);
 
   const backHome = () => goTo(() => setView('home'), 'back');
-  // A single question's Catechism page, and its answer history, slide in over the page below.
-  const openCatechismAt = (id: number) => goTo(() => setCatechismAt(id), 'forward');
-  const closeCatechismAt = () => goTo(() => setCatechismAt(null), 'back');
-  const openDetails = (id: number) => goTo(() => setDetailsId(id), 'forward');
-  const closeDetails = () => goTo(() => setDetailsId(null), 'back');
+  // Layers slide in over the page below, and out again.
+  const push = (layer: Layer) => goTo(() => setLayers((l) => [...l, layer]), 'forward');
+  const pop = () => goTo(() => setLayers((l) => l.slice(0, -1)), 'back');
+  const openCatechismAt = (id: number) => push({ kind: 'catechism', id });
+  const openDetails = (id: number) => push({ kind: 'details', id });
+  const openHistory = (focus?: string) => push({ kind: 'history', focus });
 
   // Every session ends on the review page, even with nothing answered.
   const answeredIds = () => [...earlier, ...summaryAnswers.map((a) => a.question.id)];
-  const continueSession = (ids: number[], from: DOMRect) => {
+  // Retry and Next on the review page carry on the same session.
+  const continueSession = (via: RunVia, title: string, ids: number[], from: DOMRect) => {
+    const questions = getSessionQuestions(ids);
+    beginRun(via, title, questions.map((q) => q.id));
     setEarlier(answeredIds());
-    startSession(getSessionQuestions(ids), from, true);
+    startSession(questions, from, true);
   };
 
   const endSession = (answers: SessionAnswer[], completed = false) => {
+    endRun(completed);
     setSummaryAnswers(answers);
     setCompleted(completed);
     setView('summary');
   };
 
-  const { HandsFreeMode, SettingsScreen, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails } = screens ?? {};
+  const { HandsFreeMode, SettingsScreen, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails, SessionHistory } = screens ?? {};
 
   return (
     <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 py-10">
@@ -113,20 +133,25 @@ export default function Home() {
           // ponytail: Jump in always runs the first category, God (Q1-12), until it
           // recommends a set.
           onStart={(from) => startSet('c1', from)}
-          onStartQuestions={startIds}
-          onOpenCategories={() => goTo(() => setView('picker'), 'forward')}
+          onStartQuestions={(title, ids, from) => startIds('window', title, ids, from)}
+          onOpenCategories={() => goTo(() => {
+            setPickerChosen([]);
+            setView('picker');
+          }, 'forward')}
           onOpenCatechism={() => goTo(() => setView('catechism'), 'forward')}
           onOpenSettings={() => goTo(() => setView('settings'), 'forward')}
           onOpenQuestion={openCatechismAt}
         />
       )}
 
-      {view === 'settings' && SettingsScreen && <SettingsScreen onBack={backHome} />}
+      {view === 'settings' && SettingsScreen && <SettingsScreen onBack={backHome} onOpenHistory={() => openHistory()} />}
 
       {view === 'picker' && QuestionSetPicker && (
         <QuestionSetPicker
+          key={pickerChosen.join()}
+          chooseFirst={pickerChosen}
           onBack={backHome}
-          onStart={(ids, title, from) => startIds(title, ids, from)}
+          onStart={(ids, title, from) => startIds('categories', title, ids, from)}
           onOpenQuestion={openCatechismAt}
         />
       )}
@@ -134,7 +159,7 @@ export default function Home() {
       {view === 'catechism' && CatechismScreen && (
         <CatechismScreen
           onBack={backHome}
-          onStart={(id, from) => startIds(`Question ${id}`, [id], from)}
+          onStart={(id, from) => startIds('catechism', `Question ${id}`, [id], from)}
           onOpenDetails={openDetails}
         />
       )}
@@ -150,10 +175,10 @@ export default function Home() {
           answers={summaryAnswers}
           startedAt={startedAt}
           completed={completed}
-          onPractiseAgain={continueSession}
+          onPractiseAgain={(ids, from, via) => continueSession(via, sessionTitle, ids, from)}
           onNext={(title, ids, from) => {
             setSessionTitle(title);
-            continueSession(ids, from);
+            continueSession('next', title, ids, from);
           }}
           onDone={() => {
             setGlint([...new Set(answeredIds())]);
@@ -162,21 +187,41 @@ export default function Home() {
           }}
         />
       )}
-      {catechismAt !== null && CatechismScreen && (
-        <div className="relative z-40">
-          <CatechismScreen
-            openAt={catechismAt}
-            onBack={closeCatechismAt}
-            onStart={(id, from) => {
-              setCatechismAt(null);
-              startIds(`Question ${id}`, [id], from);
-            }}
-            onOpenDetails={openDetails}
-          />
+      {layers.map((layer, i) => (
+        <div key={i} className="relative z-40">
+          <BackLayer close={pop} />
+          {layer.kind === 'catechism' && CatechismScreen && (
+            <CatechismScreen
+              openAt={layer.id}
+              onBack={pop}
+              onStart={(id, from) => {
+                setLayers([]);
+                startIds('catechism', `Question ${id}`, [id], from);
+              }}
+              onOpenDetails={openDetails}
+            />
+          )}
+          {layer.kind === 'details' && QuestionDetails && <QuestionDetails id={layer.id} onBack={pop} onOpenSession={openHistory} />}
+          {layer.kind === 'history' && SessionHistory && (
+            <SessionHistory
+              focus={layer.focus}
+              onBack={pop}
+              onOpenSets={(ids) =>
+                goTo(() => {
+                  setLayers([]);
+                  setPickerChosen(ids);
+                  setView('picker');
+                }, 'forward')
+              }
+              onOpenQuestion={openCatechismAt}
+              onRerun={(s) => {
+                setLayers([]);
+                startIds('rerun', s.runs[0].title, s.runs[0].ids, undefined, s.id);
+              }}
+            />
+          )}
         </div>
-      )}
-
-      {detailsId !== null && QuestionDetails && <QuestionDetails id={detailsId} onBack={closeDetails} />}
+      ))}
     </main>
   );
 }

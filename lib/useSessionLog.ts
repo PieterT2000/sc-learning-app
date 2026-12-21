@@ -12,6 +12,7 @@ import {
   type CatechismQuestion,
   type Mark,
 } from './progressStore';
+import { activeSessionId, logEvent } from './sessionStore';
 
 export interface SessionAnswer {
   question: CatechismQuestion;
@@ -25,8 +26,10 @@ export interface SessionAnswer {
 export function useSessionLog() {
   const answersRef = useRef<SessionAnswer[]>([]);
 
-  const record = useCallback((question: CatechismQuestion, result: Grade, transcript: string) => {
-    const { before, after } = recordAnswer(question.id, result.level, result.diffs);
+  /** `box`: the answer was typed or edited in the text box, not graded as heard. */
+  const record = useCallback((question: CatechismQuestion, result: Grade, transcript: string, box = false) => {
+    const { before, after } = recordAnswer(question.id, result.level, result.diffs, activeSessionId());
+    logEvent({ kind: 'answer', q: question.id, level: result.level, ...(box && { box }) });
     const earlier = answersRef.current.find((a) => a.question.id === question.id);
     // A repeated question keeps its latest answer and its starting mark.
     answersRef.current = [

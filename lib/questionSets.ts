@@ -134,3 +134,25 @@ export function nextSession(title: string, ids: number[]): { title: string; ids:
   const next = Array.from({ length: to - max }, (_, i) => max + 1 + i);
   return { title: next.length === 1 ? `Question ${next[0]}` : `Questions ${next[0]}–${to}`, ids: next };
 }
+
+/**
+ * The areas that make up these questions, for opening them on Categories: the
+ * largest whole areas they contain, and for any question left over, its section.
+ */
+export function setsCovering(ids: number[]): QuestionSet[] {
+  const have = new Set(ids);
+  const out: QuestionSet[] = [];
+  const within = (id: number) => out.some((s) => id >= s.from && id <= s.to);
+  // QUESTION_SETS runs from the largest level down, so a larger area is taken first.
+  for (const s of QUESTION_SETS) {
+    if (within(s.from)) continue;
+    let whole = true;
+    for (let i = s.from; i <= s.to && whole; i++) whole = have.has(i);
+    if (whole) out.push(s);
+  }
+  for (const id of ids) {
+    const section = QUESTION_SETS.find((s) => s.level === 3 && id >= s.from && id <= s.to);
+    if (section && !within(id)) out.push(section);
+  }
+  return out.sort((a, b) => a.from - b.from);
+}

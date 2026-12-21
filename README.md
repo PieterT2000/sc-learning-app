@@ -13,6 +13,7 @@ Learn completely hands-free by a tool specifically trained on the nuances and de
 - [docs/scope.md](docs/scope.md): the aim, what's in v1, what comes after
 - [docs/roadmap.md](docs/roadmap.md): open work
 - [docs/ideas.md](docs/ideas.md): possible features not yet planned
+- [docs/session-history.md](docs/session-history.md): what each session saves, and the questions it answers
 - [design/README.md](design/README.md): the approved screens of the UI redesign
 - [docs/pr-conventions.md](docs/pr-conventions.md): branch names, PR titles and commit messages
 - [docs/deployment.md](docs/deployment.md): how the live site is deployed

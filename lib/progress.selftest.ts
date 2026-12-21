@@ -18,7 +18,8 @@ import {
   recordAnswer,
   recordSessionComplete,
 } from './progressStore';
-import { nextSession } from './questionSets';
+import { nextSession, setsCovering } from './questionSets';
+import { activeSessionId, beginRun, beginSession, endRun, endSession, firstAnswers, loadSessions, logEvent, unreached } from './sessionStore';
 
 // progressStore only touches window.localStorage, so a Map stands in for it.
 const store = new Map<string, string>();
@@ -152,6 +153,35 @@ console.log('\nnext session (questionSets.ts)');
   next('Prayer', [100], null, 'nothing after the last category');
   next('3 questions', [4, 9, 2], { title: 'Questions 10–12', ids: [10, 11, 12] }, 'loose questions lead to as many after them');
   next('3 questions', [104, 105, 2], { title: 'Questions 106–107', ids: [106, 107] }, 'stopping at the end of the catechism');
+}
+
+console.log('\nsession history (sessionStore.ts)');
+{
+  const t = (s: number) => new Date(Date.UTC(2026, 0, 2, 10, 0, s));
+  const id = beginSession('categories', 'The First Commandment', [45, 46, 47, 48], undefined, t(0));
+  recordAnswer(45, 'gold', undefined, activeSessionId());
+  logEvent({ kind: 'answer', q: 45, level: 'gold' }, t(10));
+  logEvent({ kind: 'restart', q: 46 }, t(20));
+  logEvent({ kind: 'answer', q: 46, level: 'silver' }, t(30));
+  logEvent({ kind: 'cut-short', q: 46 }, t(31));
+  logEvent({ kind: 'skip', q: 47 }, t(40));
+  endRun(false, t(50));
+  beginRun('next', 'The Second Commandment', [49, 50], t(60));
+  logEvent({ kind: 'answer', q: 49, level: 'bronze', box: true }, t(70));
+  endSession(t(80));
+  const [s] = loadSessions();
+  check('a session keeps where it started and each run', s.id === id && s.from === 'categories' && s.runs.length === 2 && s.runs[1].via === 'next', s);
+  check('Next carries on the same session', loadSessions().length === 1);
+  check('the answer is tied to its session', loadProgress().questions[45].history!.at(-1)!.session === id);
+  check('first answers per question', JSON.stringify([...firstAnswers(s.runs[0])]) === JSON.stringify([[45, 'gold'], [46, 'silver']]));
+  check('unreached leaves out skipped questions', JSON.stringify(unreached(s.runs[0])) === '[48]', unreached(s.runs[0]));
+  check('ending closes the open run and the session', s.endedAt === t(80).toISOString() && s.runs[1].endedAt === s.endedAt && activeSessionId() === null);
+  logEvent({ kind: 'skip', q: 1 });
+  check('nothing is logged outside a session', JSON.stringify(loadSessions()[0]) === JSON.stringify(s));
+  const ids = (xs: number[]) => setsCovering(xs).map((x) => x.id).join();
+  check('areas: a whole category', ids(Array.from({ length: 37 }, (_, i) => 45 + i)) === 'c6');
+  check('areas: a lone question gives its section', ids([46]) === 's14');
+  check('areas: two sections', ids([45, 46, 47, 48, 49, 50, 51, 52]) === 's14,s15');
 }
 
 console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
