@@ -864,15 +864,23 @@ export function HandsFreeMode({
     // Submit becomes Next in place: a double tap on Submit shouldn't skip the result.
     else if (phase === 'result' && performance.now() - resultAtRef.current > 600) requestSkip();
   };
-  // On a computer, Enter does the same, unless a button, box or the Options sheet has the keyboard.
-  const primaryRef = useRef(primary);
-  primaryRef.current = primary;
+  // On a computer, Enter does the same, Space pauses, R restarts, S skips and Escape ends the session,
+  // unless a button, box or the Options sheet has the keyboard.
+  const keysRef = useRef<Record<string, () => void>>({});
+  keysRef.current = {
+    Enter: primary,
+    ' ': () => tapStage(),
+    r: () => phase !== 'transcribing' && phase !== 'off' && repeatQuestion(),
+    s: skipQuestion,
+    Escape: () => endSession(),
+  };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || e.repeat || sheetOpenRef.current) return;
+      const act = keysRef.current[e.key.length === 1 ? e.key.toLowerCase() : e.key];
+      if (!act || e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || sheetOpenRef.current) return;
       if ((e.target as HTMLElement).closest?.('button, a, input, textarea, select, [role=button], [role=textbox], [role=dialog]')) return;
       e.preventDefault();
-      primaryRef.current();
+      act();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
