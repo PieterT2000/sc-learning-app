@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
+import { SUPPORT_EMAIL } from '@/lib/support';
 
 const REPO = 'https://github.com/PieterT2000/sc-learning-app';
-// An email address to show as well, set in the hosting settings (not stored in the code).
-const CONTACT_EMAIL = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
 
 const link = 'text-accent underline underline-offset-2';
 
@@ -62,13 +61,13 @@ export function PrivacyPolicy() {
 
       <Section title="Questions">
         <p>
-          Open an issue at <a className={link} href={`${REPO}/issues`}>github.com/PieterT2000/sc-learning-app</a>
-          {CONTACT_EMAIL ? (
-            <>
-              , or write to <a className={link} href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
-            </>
-          ) : null}
-          .
+          Write to <a className={link} href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, or open an issue at{' '}
+          <a className={link} href={`${REPO}/issues`}>github.com/PieterT2000/sc-learning-app</a>.
+        </p>
+        <p>
+          The microphone test in Settings can prepare an email to that address with a report of what your device did: your browser and device
+          details, your microphone&rsquo;s name, how loud each recording was, and what the speech service heard from the test line. It opens in your own
+          email app and is only sent if you press Send.
         </p>
       </Section>
     </>
