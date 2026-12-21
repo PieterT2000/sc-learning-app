@@ -5,7 +5,7 @@ import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from 
 import { resultUtterances } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType, labelAudio, isAppleMobile } from '@/lib/audioFormat';
 import { transcribeAudio, TranscribeError } from '@/lib/transcribeAudio';
-import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, unlockAfterInterruption } from '@/lib/tts';
+import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, speechLevel, unlockAfterInterruption } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
@@ -159,6 +159,7 @@ export function HandsFreeMode({
   const [paused, setPaused] = useState(false); // result: tapped to pause the countdown
   const [sheetOpen, setSheetOpen] = useState(false);
   const [resultView, setResultView] = useState<'mid' | 'compact'>('mid');
+  const [typedTurn, setTypedTurn] = useState(0); // bumped when a question opens straight on the answer box
   // Settings in force for the current question; the sheet's changes apply from the next.
   const [applied, setApplied] = useState<Settings>(loadSettings);
   const appliedRef = useRef(applied);
@@ -533,15 +534,24 @@ export function HandsFreeMode({
       setSpeechMuted(false);
       skipRequestedRef.current = false;
       if (!retry) noAnswerCountRef.current = 0;
-      setPhase('asking');
 
       // The next question's audio is fetched while this one is asked and answered.
       prefetchSpeech(questions[qIndex + 1]?.question);
+
+      // Typed answers (Type, no mic, or STT down) don't wait for the question to be read:
+      // the answer box opens at once and the question is read over it.
+      if (appliedRef.current.answerStyle === 'type' || !micAvailableRef.current || sttDownRef.current) {
+        startTyping();
+        setTypedTurn((n) => n + 1);
+        void speak(questions[qIndex].question);
+        return;
+      }
+
+      setPhase('asking');
       await speak(questions[qIndex].question);
       if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
-      // Answer by can change mid-session (startCapture opens the mic for each listen).
-      if (appliedRef.current.answerStyle !== 'type' && micAvailableRef.current && !sttDownRef.current) void startCapture();
-      else startTyping(); // typed answers, no mic, or STT is down - type the answer
+      // The mic opens now, and the circle grows into the listening circle once it has.
+      void startCapture();
     },
     [startCapture, startTyping, questions]
   );
@@ -738,6 +748,7 @@ export function HandsFreeMode({
   const submitDraft = useCallback(async () => {
     const text = draft.trim();
     if (!text) return;
+    abortSpeech(); // the question may still be being read
     noAnswerCountRef.current = 0;
     await presentResult(gradeAnswer(questions[currentIndexRef.current], text), text, true);
   }, [draft, questions, presentResult]);
@@ -831,7 +842,8 @@ export function HandsFreeMode({
   // --- opening animation (from Jump in) ---------------------------------------
   // The dot the button became glides to the middle and opens into a loader ring
   // under the set's name. The ring fills once, the name lifts into the top bar, and
-  // the ring grows into the listening circle. Times are in ms from the session opening.
+  // the ring glides down to where it reads the question (it grows into the listening
+  // circle only once the question has been read). Times are in ms from the session opening.
   const titleRef = useRef<HTMLSpanElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
   const segsRef = useRef<HTMLDivElement>(null);
@@ -888,7 +900,7 @@ export function HandsFreeMode({
     run(name, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 360, 460);
     run(sub, [{ opacity: 0 }, { opacity: 1 }], 360, 540);
     run(fill, [{ strokeDashoffset: 176 }, { strokeDashoffset: 0 }], 900, 560, 'both', 'cubic-bezier(.4,0,.6,1)');
-    // 1460–1980: the name lifts into the top bar; the ring grows into the listening circle.
+    // 1460–1980: the name lifts into the top bar; the ring glides down to the narrator's place.
     const dx = t.left - n.left;
     const dy = t.top + t.height / 2 - (n.top + n.height / 2);
     run(name, [
@@ -899,7 +911,7 @@ export function HandsFreeMode({
     hide(loader, 1460);
     run(ring, [
       { ...loaderBox, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
-      { ...orbBox, opacity: 1, boxShadow: 'inset 0 0 0 6px #e4e1da' },
+      { ...orbBox, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
     ], 520, 1460, 'forwards', glide);
     show(title, 1900, 'both'); // nothing else hides it before then
     hide(name, 1900);
@@ -1049,6 +1061,61 @@ export function HandsFreeMode({
     });
   }, [phase]);
 
+  // While the question is read, the narrator's ring swells and settles with the voice.
+  const voiceRef = useRef<HTMLDivElement>(null);
+  const narrating = phase === 'off' || phase === 'asking' || phase === 'no-answer';
+  useEffect(() => {
+    const el = voiceRef.current;
+    if (!narrating || !el || reduced()) return;
+    let level = 0;
+    let frame = 0;
+    const tick = () => {
+      level += ((mutedRef.current ? 0 : speechLevel()) - level) * 0.35;
+      el.style.transform = `scale(${1 + level * 0.22})`;
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      cancelAnimationFrame(frame);
+      el.style.transform = '';
+    };
+  }, [narrating, measured]);
+
+  // Typed answers (Type, or no mic): the mic isn't needed, so as the question opens the
+  // narrator's ring folds into a dot that flies into the answer box and becomes its caret.
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const field = qBlockRef.current?.querySelector('[role="textbox"]');
+    if (!typedTurn || !stage || !field || reduced()) return;
+    const st = stage.getBoundingClientRect();
+    const a = new DOMRect(st.left + narrate.cx - narrate.s / 2, st.top + narrate.cy - narrate.s / 2, narrate.s, narrate.s);
+    const f = field.getBoundingClientRect();
+    const at = (left: number, top: number, w: number, h: number) => ({
+      left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px`,
+    });
+    const cx = a.left + a.width / 2;
+    const cy = a.top + a.height / 2;
+    field.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 380, delay: 320, easing: 'ease-out', fill: 'backwards' });
+    const fly = document.createElement('div');
+    fly.className = 'pointer-events-none fixed z-[30]';
+    document.body.appendChild(fly);
+    fly
+      .animate(
+        [
+          { ...at(a.left, a.top, a.width, a.height), borderRadius: '50%', background: 'rgba(61,90,128,0)', boxShadow: 'inset 0 0 0 4px #3d5a80' },
+          { ...at(cx - 7, cy - 7, 14, 14), borderRadius: '50%', background: '#3d5a80', boxShadow: 'inset 0 0 0 7px #3d5a80', offset: 0.35 },
+          // The caret's spot: the box's border and padding, on its first line.
+          { ...at(f.left + 17.5, f.top + 19, 2, 21), borderRadius: '1px', background: '#3d5a80', boxShadow: 'inset 0 0 0 1px #3d5a80' },
+        ],
+        { duration: 720, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' }
+      )
+      .finished.then(() =>
+        fly.animate([{ opacity: 1 }, { opacity: 0, offset: 0.25 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: 1000, fill: 'forwards' }).finished
+      )
+      .finally(() => fly.remove());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typedTurn]);
+
   // The grade: as the medal settles, sparks in its colours burst out from it and the
   // grade's name springs up into focus. No grade gets no sparks and drops in quietly.
   const gradeLevel = phase === 'result' ? result?.level : undefined;
@@ -1110,7 +1177,10 @@ export function HandsFreeMode({
     mid: { cx: box.w / 2, cy: Math.max(box.h * 0.45, resultEnd + 40 + 75), s: 150, rw: 6, gap: 10 },
     compact: { cx: 60, cy: resultEnd + 22 + 34, s: 68, rw: 4, gap: 6 },
   };
-  const orb = phase === 'result' ? orbs[resultView] : orbs.listen;
+  // Reading the question: the loader ring's size, in the listening circle's place.
+  const narrate: Orb = { ...orbs.listen, s: 60, rw: 4 };
+  const orb =
+    phase === 'result' ? orbs[resultView] : isListening || phase === 'transcribing' ? orbs.listen : narrate;
   const small = phase === 'result' || typing; // the question shrinks to the top
   const grey = ((isListening || phase === 'asking') && muted) || (phase === 'result' && paused);
 
@@ -1254,19 +1324,26 @@ export function HandsFreeMode({
                 : undefined
               }
             >
-              <div
-                className={`absolute inset-0 rounded-full transition-opacity ${
-                  phase === 'result' && !applied.handsFree ? 'opacity-0' : ''
-                }`}
-                style={{
-                  background: `conic-gradient(${grey ? '#a3a3a3' : '#3d5a80'} 0 ${ring * 100}%, #e4e1da ${ring * 100}% 100%)`,
-                }}
-              >
-                <div className={`absolute rounded-full bg-page transition-all ${MOVE}`} style={{ inset: orb.rw }} />
+              <div ref={voiceRef} className="absolute inset-0">
+                <div
+                  className={`absolute inset-0 rounded-full transition-opacity ${
+                    phase === 'result' && !applied.handsFree ? 'opacity-0' : ''
+                  }`}
+                  style={{
+                    background: `conic-gradient(${grey ? '#a3a3a3' : '#3d5a80'} 0 ${ring * 100}%, #e4e1da ${ring * 100}% 100%)`,
+                  }}
+                >
+                  <div className={`absolute rounded-full bg-page transition-all ${MOVE}`} style={{ inset: orb.rw }} />
+                </div>
+                {/* The narrator's ring is solid; it fades to the listening ring's track as it grows. */}
+                <div
+                  className={`absolute inset-0 rounded-full transition-all ${MOVE} ${narrating ? '' : 'opacity-0'}`}
+                  style={{ boxShadow: `inset 0 0 0 ${orb.rw}px ${grey ? '#a3a3a3' : '#3d5a80'}` }}
+                />
               </div>
               <div
                 className={`absolute flex items-center justify-center rounded-full transition-all ${MOVE} ${
-                  phase === 'result' ? 'opacity-0' : ''
+                  phase === 'result' || narrating ? 'opacity-0' : ''
                 } ${grey ? 'bg-[#e4e1da]' : 'bg-accent-soft'} ${phase === 'transcribing' ? 'animate-pulse motion-reduce:animate-none' : ''}`}
                 style={{ inset: orb.gap }}
               >

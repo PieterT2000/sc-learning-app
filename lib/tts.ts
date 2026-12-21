@@ -102,6 +102,33 @@ function getSharedAudio(): HTMLAudioElement {
 const audioCache = new Map<string, string>(); // key -> object URL
 const AUDIO_CACHE_MAX = 40;
 
+// How loud each clip is over time (0-1, per ENVELOPE_STEP seconds), keyed by its URL,
+// so the narrator's circle can move with the voice. Measured from the clip itself, so
+// playback never goes through Web Audio (a suspended AudioContext would silence it).
+const envelopes = new Map<string, Float32Array>();
+const ENVELOPE_STEP = 0.03;
+
+async function measureLoudness(url: string, buf: ArrayBuffer): Promise<void> {
+  try {
+    const clip = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(buf);
+    const data = clip.getChannelData(0);
+    const step = Math.round(clip.sampleRate * ENVELOPE_STEP);
+    const env = new Float32Array(Math.ceil(data.length / step));
+    let max = 0;
+    for (let i = 0; i < env.length; i++) {
+      const end = Math.min(data.length, (i + 1) * step);
+      let sum = 0;
+      for (let j = i * step; j < end; j++) sum += data[j] * data[j];
+      env[i] = Math.sqrt(sum / (end - i * step));
+      max = Math.max(max, env[i]);
+    }
+    if (max) for (let i = 0; i < env.length; i++) env[i] /= max;
+    envelopes.set(url, env);
+  } catch {
+    /* no envelope: speechLevel() wobbles instead */
+  }
+}
+
 function cacheKey(text: string, rate: number): string {
   return `${rate.toFixed(2)}|${text}`;
 }
@@ -148,11 +175,15 @@ async function renderClip(text: string, rate: number, key: string): Promise<stri
 
     const url = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
     audioCache.set(key, url);
+    void measureLoudness(url, buf); // the Blob has its own copy, so decoding may detach buf
     if (audioCache.size > AUDIO_CACHE_MAX) {
       const oldest = audioCache.keys().next().value as string | undefined;
       if (oldest !== undefined) {
         const stale = audioCache.get(oldest);
-        if (stale) URL.revokeObjectURL(stale);
+        if (stale) {
+          URL.revokeObjectURL(stale);
+          envelopes.delete(stale);
+        }
         audioCache.delete(oldest);
       }
     }
@@ -308,6 +339,22 @@ export function abortSpeech(): void {
       /* ignore */
     }
   }
+}
+
+/**
+ * How loud the narrator is right now, 0-1 (0 when nothing is being read). Follows the
+ * clip's own loudness; the browser voice, which can't be measured, gets a steady wobble.
+ */
+export function speechLevel(): number {
+  const audio = sharedAudio;
+  const playing = !!audio && !audio.paused && !audio.ended;
+  const env = playing ? envelopes.get(audio.src) : undefined;
+  if (env) return env[Math.floor(audio!.currentTime / ENVELOPE_STEP)] ?? 0;
+  if (playing || (isSpeechSynthesisSupported() && window.speechSynthesis.speaking)) {
+    const t = performance.now();
+    return 0.3 + 0.7 * Math.abs(Math.sin(t / 90) * Math.sin(t / 37));
+  }
+  return 0;
 }
 
 /**
