@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
-import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
+import { getSupportedMimeType, extensionForMimeType, labelAudio } from '@/lib/audioFormat';
 import { transcribeAudio } from '@/lib/transcribeAudio';
 import { speak, abortSpeech, setSpeechMuted, prefetchSpeech } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
@@ -616,13 +616,14 @@ export function HandsFreeMode({
     setPhase('transcribing');
     let heard: string;
     const mimeType = mimeTypeRef.current || 'audio/webm';
-    const blob = new Blob(chunksRef.current, { type: mimeType });
+    const recorded = new Blob(chunksRef.current, { type: chunksRef.current[0]?.type || mimeType });
+    const { blob, head } = await labelAudio(recorded);
     try {
-      heard = await transcribeAudio(blob, `answer.${extensionForMimeType(mimeType)}`, q.id);
+      heard = await transcribeAudio(blob, `answer.${extensionForMimeType(blob.type || mimeType)}`, q.id);
     } catch (err) {
       console.error(err);
       setSttDetail(
-        `${err instanceof Error ? err.message : String(err)} (${blob.size} bytes in ${chunksRef.current.length} pieces, ${mimeType})`
+        `${err instanceof Error ? err.message : String(err)} (${blob.size} bytes in ${chunksRef.current.length} pieces; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'})`
       );
       if (!activeRef.current || turn !== turnRef.current) return;
       // Transcription service unreachable (rate limit / outage). Stop recording

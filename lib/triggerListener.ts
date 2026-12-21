@@ -13,7 +13,7 @@
  */
 import { createPhraseDetector, parseVoiceCommand, type VoiceCommand } from './triggerPhrase';
 import { transcribeSnippet } from './transcribeAudio';
-import { extensionForMimeType } from './audioFormat';
+import { extensionForMimeType, labelAudio } from './audioFormat';
 
 export interface TriggerListener {
   /** Feed every voice-activity sample: is the speaker talking at time `now` (ms)? */
@@ -69,8 +69,8 @@ export function startTriggerListener(
     }
     checking = true;
     try {
-      const ext = extensionForMimeType(phrase.type);
-      const text = await transcribeSnippet(phrase, `phrase.${ext}`);
+      const { blob } = await labelAudio(phrase);
+      const text = await transcribeSnippet(blob, `phrase.${extensionForMimeType(blob.type)}`);
       const command = parseVoiceCommand(text);
       if (!stopped && command) {
         stop();
