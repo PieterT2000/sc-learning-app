@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Download, Share2 } from 'lucide-react';
 import { getMarkCounts, getTotalQuestions, type ProgressState } from '@/lib/progressStore';
 import { windowImage } from '@/lib/windowGlass';
+import { saveFile } from '@/lib/saveFile';
 import { RoseWindow } from './RoseWindow';
 import { Sheet } from './SettingsSheet';
 
@@ -44,14 +45,6 @@ async function cardImage(progress: ProgressState, line: string): Promise<Blob> {
   return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('No image'))), 'image/png'));
 }
 
-function download(file: File) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file);
-  a.download = file.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-}
-
 export function ShareSheet({
   open,
   progress,
@@ -76,7 +69,7 @@ export function ShareSheet({
       if (how === 'share' && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: 'Catechesis', text: `My window: ${line}` });
       } else {
-        download(file);
+        await saveFile(file);
       }
     } catch (e) {
       // Closing the phone's share menu is not an error.

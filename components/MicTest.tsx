@@ -181,7 +181,7 @@ export function MicTest() {
   };
 
   return (
-    <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">
+    <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">
       <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
         Checks each step the app uses to hear an answer. Tap Run, then say the line each of the three times you are asked. Each step waits until you have finished. Send the report to whoever asked.
       </p>
