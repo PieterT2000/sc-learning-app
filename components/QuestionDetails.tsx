@@ -105,7 +105,7 @@ export function QuestionDetails({
   const q = questions.find((x) => x.id === id)!;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-page">
+    <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-page">
       {/* On a wide screen: the question and its answer on the left, your answers to it on the right. */}
       <div className="mx-auto max-w-[420px] px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4 lg:grid lg:max-w-[1280px] lg:grid-cols-2 lg:items-start lg:gap-x-16 lg:px-10 lg:pt-10">
         <div>

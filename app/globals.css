@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* No double-tap zoom: on an iPhone two quick taps on a button would otherwise zoom the page. Pinch zoom still works. */
+html {
+  touch-action: manipulation;
+}
+
 /*
  * Tailwind's preflight sets `font-family: inherit` on form controls and resets
  * margins, so the old hand-rolled rules for those are gone. The mic pulse ring

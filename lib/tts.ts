@@ -38,7 +38,9 @@ function speakWithWebSpeech(text: string, rate: number): Promise<void> {
   if (!isSpeechSynthesisSupported()) return Promise.resolve();
 
   return new Promise((resolve) => {
-    window.speechSynthesis.cancel(); // clear any stuck/queued utterance first
+    // Clear any stuck or queued utterance first, but only if there is one: on iOS a cancel() straight before
+    // speak() can drop the new utterance.
+    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) window.speechSynthesis.cancel();
 
     const utterance = new SpeechSynthesisUtterance(commasAroundQuotes(text));
     utterance.rate = rate;
@@ -77,6 +79,9 @@ let serverTtsDisabled = false;
 // rest of the session (see primeVoices).
 let sharedAudio: HTMLAudioElement | null = null;
 
+// Set when iOS paused a clip partway (a call, Siri, the phone locked); it may then refuse play() until the next tap.
+let interrupted = false;
+
 // Muted speech still plays, with the same timing, just without sound.
 let speechMuted = false;
 
@@ -96,6 +101,33 @@ function getSharedAudio(): HTMLAudioElement {
 // then cost nothing after the first render.
 const audioCache = new Map<string, string>(); // key -> object URL
 const AUDIO_CACHE_MAX = 40;
+
+// How loud each clip is over time (0-1, per ENVELOPE_STEP seconds), keyed by its URL,
+// so the narrator's circle can move with the voice. Measured from the clip itself, so
+// playback never goes through Web Audio (a suspended AudioContext would silence it).
+const envelopes = new Map<string, Float32Array>();
+const ENVELOPE_STEP = 0.03;
+
+async function measureLoudness(url: string, buf: ArrayBuffer): Promise<void> {
+  try {
+    const clip = await new OfflineAudioContext(1, 1, 44100).decodeAudioData(buf);
+    const data = clip.getChannelData(0);
+    const step = Math.round(clip.sampleRate * ENVELOPE_STEP);
+    const env = new Float32Array(Math.ceil(data.length / step));
+    let max = 0;
+    for (let i = 0; i < env.length; i++) {
+      const end = Math.min(data.length, (i + 1) * step);
+      let sum = 0;
+      for (let j = i * step; j < end; j++) sum += data[j] * data[j];
+      env[i] = Math.sqrt(sum / (end - i * step));
+      max = Math.max(max, env[i]);
+    }
+    if (max) for (let i = 0; i < env.length; i++) env[i] /= max;
+    envelopes.set(url, env);
+  } catch {
+    /* no envelope: speechLevel() wobbles instead */
+  }
+}
 
 function cacheKey(text: string, rate: number): string {
   return `${rate.toFixed(2)}|${text}`;
@@ -143,11 +175,15 @@ async function renderClip(text: string, rate: number, key: string): Promise<stri
 
     const url = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
     audioCache.set(key, url);
+    void measureLoudness(url, buf); // the Blob has its own copy, so decoding may detach buf
     if (audioCache.size > AUDIO_CACHE_MAX) {
       const oldest = audioCache.keys().next().value as string | undefined;
       if (oldest !== undefined) {
         const stale = audioCache.get(oldest);
-        if (stale) URL.revokeObjectURL(stale);
+        if (stale) {
+          URL.revokeObjectURL(stale);
+          envelopes.delete(stale);
+        }
         audioCache.delete(oldest);
       }
     }
@@ -167,9 +203,11 @@ let currentPlaybackFinish: ((ok: boolean) => void) | null = null;
 function playUrl(url: string): Promise<boolean> {
   return new Promise((resolve) => {
     let settled = false;
+    let watchdog: ReturnType<typeof setTimeout> | undefined;
     const finish = (ok: boolean) => {
       if (settled) return;
       settled = true;
+      clearTimeout(watchdog);
       currentPlaybackFinish = null;
       resolve(ok);
     };
@@ -178,10 +216,21 @@ function playUrl(url: string): Promise<boolean> {
       const audio = getSharedAudio();
       audio.onended = () => finish(true);
       audio.onerror = () => finish(false);
+      audio.onpause = null;
       audio.src = url;
       audio.muted = speechMuted;
       const p = audio.play();
-      if (p && typeof p.catch === 'function') p.catch(() => finish(false));
+      if (p && typeof p.then === 'function')
+        p.then(() => {
+          // iOS pauses the audio, firing neither `ended` nor `error`, when the phone locks, a call comes in or the
+          // app is left; without this the session would wait for good. Set once playing, so a pause left over from
+          // the previous clip can't end this one.
+          audio.onpause = () => {
+            if (!audio.ended) interrupted = true;
+            finish(true);
+          };
+          if (Number.isFinite(audio.duration)) watchdog = setTimeout(() => finish(true), audio.duration * 1000 + 3000);
+        }, () => finish(false));
     } catch {
       finish(false);
     }
@@ -221,9 +270,14 @@ function silentWavUrl(): string {
 }
 
 function primeAudioUnlock(): void {
-  if (typeof window === 'undefined' || sharedAudio) return;
+  if (typeof window === 'undefined') return;
+  // Already unlocked and playing a clip: leave it. Paused (between clips, or after a call, when iOS may refuse
+  // play() again until the next tap): play the silence again from this tap.
+  if (sharedAudio && !sharedAudio.paused) return;
+  interrupted = false;
   try {
-    const audio = new Audio();
+    const audio = sharedAudio ?? new Audio();
+    audio.onended = audio.onerror = audio.onpause = null;
     audio.src = silentWavUrl();
     const p = audio.play();
     if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -234,6 +288,11 @@ function primeAudioUnlock(): void {
 }
 
 // --- public API ------------------------------------------------
+
+/** From any tap in the session: unlocks audio again if iOS interrupted it. */
+export function unlockAfterInterruption(): void {
+  if (interrupted) primeAudioUnlock();
+}
 
 /**
  * Warm both TTS paths from a user-gesture handler (the "Start" button), once
@@ -247,6 +306,12 @@ function primeAudioUnlock(): void {
 export function primeVoices(): void {
   primeAudioUnlock();
   if (!isSpeechSynthesisSupported()) return;
+  // iOS keeps the browser voice silent unless its first speak() comes from a tap.
+  if (!window.speechSynthesis.speaking) {
+    const unlock = new SpeechSynthesisUtterance(' ');
+    unlock.volume = 0;
+    window.speechSynthesis.speak(unlock);
+  }
   cachedVoice = pickVoice();
   window.speechSynthesis.onvoiceschanged = () => {
     cachedVoice = pickVoice();
@@ -261,6 +326,7 @@ export function primeVoices(): void {
 export function abortSpeech(): void {
   speakGeneration++;
   try {
+    if (sharedAudio) sharedAudio.onpause = null; // a pause asked for here is not an interruption
     sharedAudio?.pause();
   } catch {
     /* ignore */
@@ -273,6 +339,22 @@ export function abortSpeech(): void {
       /* ignore */
     }
   }
+}
+
+/**
+ * How loud the narrator is right now, 0-1 (0 when nothing is being read). Follows the
+ * clip's own loudness; the browser voice, which can't be measured, gets a steady wobble.
+ */
+export function speechLevel(): number {
+  const audio = sharedAudio;
+  const playing = !!audio && !audio.paused && !audio.ended;
+  const env = playing ? envelopes.get(audio.src) : undefined;
+  if (env) return env[Math.floor(audio!.currentTime / ENVELOPE_STEP)] ?? 0;
+  if (playing || (isSpeechSynthesisSupported() && window.speechSynthesis.speaking)) {
+    const t = performance.now();
+    return 0.3 + 0.7 * Math.abs(Math.sin(t / 90) * Math.sin(t / 37));
+  }
+  return 0;
 }
 
 /**

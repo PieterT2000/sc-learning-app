@@ -72,7 +72,7 @@ function SessionDetail({
   const count = (l: Level) => answers.filter((a) => a === l).length;
   const finished = s.runs.at(-1)?.completed;
   return (
-    <div className={inline ? '' : '-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]'}>
+    <div className={inline ? '' : '-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]'}>
       <p className="text-[13px] text-muted">
         {day(s.startedAt)}, {time(s.startedAt)}
         {duration(s) && ` · ${duration(s)}`}
@@ -185,7 +185,7 @@ export function SessionHistory({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] overflow-y-auto bg-page">
+    <div className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-page">
     {/* On a wide screen: the list on the left, the session picked beside it. */}
     <div className="mx-auto max-w-[420px] px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4 lg:grid lg:max-w-[1280px] lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-x-16 lg:px-10 lg:pt-10">
       <div className="lg:sticky lg:top-10">

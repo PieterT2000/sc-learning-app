@@ -5,13 +5,13 @@ import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from 
 import { resultUtterances } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType, labelAudio, isAppleMobile } from '@/lib/audioFormat';
 import { transcribeAudio, TranscribeError } from '@/lib/transcribeAudio';
-import { speak, abortSpeech, setSpeechMuted, prefetchSpeech } from '@/lib/tts';
+import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, speechLevel, unlockAfterInterruption } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { ArrowRight, Check, ChevronsRight, Ellipsis, MicOff, RotateCcw, X } from 'lucide-react';
 
-import { stripTriggerPhrase, type VoiceCommand } from '@/lib/triggerPhrase';
+import { stripSubmit, type VoiceCommand } from '@/lib/triggerPhrase';
 import { startTriggerListener, type TriggerListener } from '@/lib/triggerListener';
 import {
   loadSettings,
@@ -228,6 +228,7 @@ export function HandsFreeMode({
   const [paused, setPaused] = useState(false); // result: tapped to pause the countdown
   const [sheetOpen, setSheetOpen] = useState(false);
   const [resultView, setResultView] = useState<'mid' | 'compact'>('mid');
+  const [typedTurn, setTypedTurn] = useState(0); // bumped when a question opens straight on the answer box
   // Settings in force for the current question; the sheet's changes apply from the next.
   const [applied, setApplied] = useState<Settings>(loadSettings);
   const appliedRef = useRef(applied);
@@ -249,11 +250,12 @@ export function HandsFreeMode({
 
   const listenerRef = useRef<TriggerListener | null>(null);
   const commandRef = useRef<(command: VoiceCommand) => void>(() => {});
-  const saidDoneRef = useRef(false); // the answer was finished by saying "done" on its own
+  const saidSubmitRef = useRef(false); // the answer was finished by saying "Submit"
 
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
+  const micStateRef = useRef('closed'); // the mic's state as the last listen ended, for the failure report
   const loudestRef = useRef(0); // the loudest the mic got while listening to this answer
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
   const currentIndexRef = useRef(0);
@@ -266,6 +268,7 @@ export function HandsFreeMode({
   const mutedRef = useRef(false);
   const pausedRef = useRef(false);
   const sheetOpenRef = useRef(false);
+  const hiddenRef = useRef(false); // the app is in the background or the phone is locked
   const heldSinceRef = useRef<number | null>(null); // when listening was last put on hold
   const resultTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const resultAtRef = useRef(0); // when the result appeared
@@ -283,12 +286,19 @@ export function HandsFreeMode({
 
   const startListener = useCallback(() => {
     const stream = streamRef.current;
-    // Voice commands ("done", "skip", ...) can be switched off in Options.
+    // Voice commands ("Submit", "Skip", ...) can be switched off in Options.
     // On an iPhone a second recorder on the same stream is the suspect for answers coming back empty, so no voice commands there.
     if (!appliedRef.current.sayDone || !stream || listenerRef.current || isAppleMobile()) return;
     listenerRef.current = startTriggerListener(stream, mimeTypeRef.current, (command) =>
       commandRef.current(command)
     );
+  }, []);
+
+  // Lets go of the mic between listens: on an iPhone an open mic turns down (or moves to the earpiece) whatever is
+  // read aloud, and keeps the "mic in use" light on.
+  const releaseMic = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
   }, []);
 
   const teardownAudio = useCallback(() => {
@@ -301,7 +311,8 @@ export function HandsFreeMode({
       if (recorderRef.current.state !== 'inactive') recorderRef.current.stop();
     }
     recorderRef.current = null;
-  }, [stopListener]);
+    releaseMic();
+  }, [stopListener, releaseMic]);
 
   /**
    * Muting, or opening Settings, puts listening on hold: the recording pauses
@@ -309,7 +320,7 @@ export function HandsFreeMode({
    * silence clock stops. Picking up again carries on where it left off.
    */
   const syncHold = useCallback(() => {
-    const held = mutedRef.current || sheetOpenRef.current;
+    const held = mutedRef.current || sheetOpenRef.current || hiddenRef.current;
     const recorder = recorderRef.current;
     if (!recorder || captureFinishedRef.current) return;
     const now = performance.now();
@@ -377,7 +388,7 @@ export function HandsFreeMode({
       let last = performance.now();
       const tick = () => {
         const now = performance.now();
-        if (!pausedRef.current && !sheetOpenRef.current) elapsed += now - last;
+        if (!pausedRef.current && !sheetOpenRef.current && !hiddenRef.current) elapsed += now - last;
         last = now;
         if (ms !== null) setRing(Math.min(1, elapsed / ms));
         if (!activeRef.current || skipRequestedRef.current || (ms !== null && elapsed >= ms)) {
@@ -398,8 +409,6 @@ export function HandsFreeMode({
     releaseWakeLock();
     teardownAudio();
     clearTimeout(resultTimerRef.current);
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
     setPhase('off');
     setMicLevel(0);
     onExit(answers(), completed);
@@ -431,9 +440,13 @@ export function HandsFreeMode({
     setRing(0);
 
     const recorder = recorderRef.current;
-    if (!recorder || recorder.state === 'inactive') return;
+    if (!recorder || recorder.state === 'inactive') return releaseMic();
 
     recorder.onstop = () => {
+      // For the failure report (handleAnswer), read before the mic is let go.
+      const track = streamRef.current?.getAudioTracks()[0];
+      micStateRef.current = track ? `${track.readyState}${track.muted ? ', muted' : ''}` : 'closed';
+      releaseMic();
       if (!activeRef.current) return;
       if (outcome === 'no-answer') void handleNoAnswer();
       else void handleAnswer();
@@ -442,29 +455,46 @@ export function HandsFreeMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // The edit screen, empty: for typing when there's no mic or no transcription, or answers are typed.
+  // On a phone, tapping the box brings up the keyboard (it can't be opened outside a tap on iOS).
+  // With a mouse the box is ready to type in straight away, unless `focus` is false.
+  const startTyping = useCallback((focus = hasMouse()) => {
+    setDraft('');
+    setTyping(focus);
+    setPhase('editing');
+  }, []);
+
   const startCapture = useCallback(async () => {
-    if (!streamRef.current) return;
-    // On an iPhone, playing the question's audio leaves the open mic recording silence while
-    // it still reports itself live; a new stream hears again. So each listen opens a new one.
-    // The old one is let go first: opened beside it, the new stream shares its capture and goes
-    // silent too once the old one is stopped (the mic test opens them in this order, and hears).
     const turn = turnRef.current;
-    streamRef.current.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
-    const fresh = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
+    // Not while the app is in the background: wait until it's back.
+    if (document.hidden) {
+      await new Promise<void>((resolve) => {
+        const back = () => {
+          if (document.hidden) return;
+          document.removeEventListener('visibilitychange', back);
+          resolve();
+        };
+        document.addEventListener('visibilitychange', back);
+      });
+      if (!activeRef.current || turn !== turnRef.current) return;
+    }
+    // Each listen opens its own stream, released once it ends (releaseMic). On an iPhone a stream left open while
+    // the question is played records silence while still reporting itself live, and turns the playback down. Any
+    // old one is let go first: opened beside it, the new stream shares its capture and goes silent once it stops.
+    releaseMic();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
     if (!activeRef.current || turn !== turnRef.current) {
-      fresh?.getTracks().forEach((t) => t.stop());
+      stream?.getTracks().forEach((t) => t.stop());
       return;
     }
-    if (!fresh) {
-      // The mic can't be opened again (permission taken back, or in use elsewhere): carry on typed.
+    if (!stream) {
+      // The mic can't be opened (permission taken back, or in use elsewhere): carry on typed.
       micAvailableRef.current = false;
       setDegraded('no-mic');
       startTyping();
       return;
     }
-    streamRef.current = fresh;
-    const stream = fresh;
+    streamRef.current = stream;
 
     const mimeType = getSupportedMimeType();
     mimeTypeRef.current = mimeType;
@@ -474,7 +504,7 @@ export function HandsFreeMode({
     });
     chunksRef.current = [];
     captureFinishedRef.current = false;
-    saidDoneRef.current = false;
+    saidSubmitRef.current = false;
     hasSpokenRef.current = false;
     silenceStartRef.current = null;
     heldSinceRef.current = null;
@@ -535,18 +565,14 @@ export function HandsFreeMode({
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishCapture, startListener, syncHold]);
+  }, [finishCapture, startListener, syncHold, releaseMic]);
 
-  // Opens the session's mic. A refusal is remembered: the session carries on typed and doesn't ask again.
-  const openMic = useCallback(async () => {
+  // Asks for the mic as the session opens, so any permission prompt comes before the first question, then lets go
+  // of it until the first listen. A refusal is remembered: the session carries on typed and doesn't ask again.
+  const checkMic = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!activeRef.current) {
-        // Ended while the permission prompt was up.
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      streamRef.current = stream;
+      stream.getTracks().forEach((t) => t.stop());
       micAvailableRef.current = true;
     } catch (err) {
       console.error(err);
@@ -555,16 +581,6 @@ export function HandsFreeMode({
       micAvailableRef.current = false;
       setDegraded('no-mic');
     }
-  }, []);
-
-  // The edit screen, empty: for typing when there's no mic or no transcription, or answers are typed.
-
-  // On a phone, tapping the box brings up the keyboard (it can't be opened outside a tap on iOS).
-  // With a mouse the box is ready to type in straight away, unless `focus` is false.
-  const startTyping = useCallback((focus = hasMouse()) => {
-    setDraft('');
-    setTyping(focus);
-    setPhase('editing');
   }, []);
 
   const goToQuestion = useCallback(
@@ -590,24 +606,26 @@ export function HandsFreeMode({
       setSpeechMuted(false);
       skipRequestedRef.current = false;
       if (!retry) noAnswerCountRef.current = 0;
-      setPhase('asking');
 
       // The next question's audio is fetched while this one is asked and answered.
       prefetchSpeech(questions[qIndex + 1]?.question);
+
+      // Typed answers (Type, no mic, or STT down) don't wait for the question to be read:
+      // the answer box opens at once and the question is read over it.
+      if (appliedRef.current.answerStyle === 'type' || !micAvailableRef.current || sttDownRef.current) {
+        startTyping();
+        setTypedTurn((n) => n + 1);
+        void speak(questions[qIndex].question);
+        return;
+      }
+
+      setPhase('asking');
       await speak(questions[qIndex].question);
       if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
-      // Answer by can change mid-session: Type lets go of the mic, Speak opens it again.
-      if (appliedRef.current.answerStyle === 'type') {
-        streamRef.current?.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-      } else if (!streamRef.current && micAvailableRef.current && !sttDownRef.current) {
-        await openMic();
-        if (!activeRef.current || turn !== turnRef.current) return;
-      }
-      if (micAvailableRef.current && streamRef.current && !sttDownRef.current) void startCapture();
-      else startTyping(); // typed answers, no mic, or STT is down - type the answer
+      // The mic opens now, and the circle grows into the listening circle once it has.
+      void startCapture();
     },
-    [startCapture, startTyping, openMic, questions]
+    [startCapture, startTyping, questions]
   );
 
   const handleNoAnswer = useCallback(async () => {
@@ -705,8 +723,7 @@ export function HandsFreeMode({
     const mimeType = mimeTypeRef.current || 'audio/webm';
     const recorded = new Blob(chunksRef.current, { type: chunksRef.current[0]?.type || mimeType });
     const { blob, head } = await labelAudio(recorded);
-    const track = streamRef.current?.getAudioTracks()[0];
-    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${track ? `${track.readyState}${track.muted ? ', muted' : ''}` : 'closed'}, voice commands ${listenerRef.current ? 'on' : 'off'}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
+    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${micStateRef.current}, voice commands ${listenerRef.current ? 'on' : 'off'}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
     // A recording with no sound in it (a few bytes of file ending) isn't the service being down:
     // ask again, and after a second miss offer typing, as for any answer not heard.
     if (blob.size < MIN_RECORDING_BYTES) {
@@ -730,19 +747,17 @@ export function HandsFreeMode({
       // are identical either way.
       sttDownRef.current = true;
       setDegraded((d) => d || 'stt-down');
-      // Nothing is recorded from here on, so let go of the mic (the phone's "in use" light).
+      // Nothing is recorded from here on.
       teardownAudio();
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
       startTyping();
       return;
     }
     if (!activeRef.current || turn !== turnRef.current) return; // skipped or restarted meanwhile
-    const { text, found: saidDone } = stripTriggerPhrase(heard, { bare: saidDoneRef.current });
+    const { text, found: saidSubmit } = saidSubmitRef.current ? stripSubmit(heard) : { text: heard, found: false };
 
-    // Groq reached but returned nothing usable - treat as a miss. Just "I'm
-    // done" is different: they don't know it, so grade it and move on.
-    if (!text.trim() && !saidDone) {
+    // Groq reached but returned nothing usable - treat as a miss. Just
+    // "Submit" is different: they don't know it, so grade it and move on.
+    if (!text.trim() && !saidSubmit) {
       await handleNoAnswer();
       return;
     }
@@ -760,11 +775,28 @@ export function HandsFreeMode({
   const startSession = useCallback(async () => {
     activeRef.current = true;
     // Typed answers never open the mic.
-    if (loadSettings().answerStyle !== 'type') await openMic();
+    if (loadSettings().answerStyle !== 'type') await checkMic();
     if (!activeRef.current) return;
     void acquireWakeLock(); // keep the screen on for the whole session
     await goToQuestion(0);
-  }, [goToQuestion, acquireWakeLock, openMic]);
+  }, [goToQuestion, acquireWakeLock, checkMic]);
+
+  // In the background, or with the phone locked, listening is on hold and the countdown after a result stops. On an
+  // iPhone a call or Siri can also leave the mic and its sound meter dead, so a listen under way starts again on
+  // return, without asking the question again.
+  useEffect(() => {
+    const onVisibility = () => {
+      hiddenRef.current = document.hidden;
+      syncHold();
+      if (document.hidden || !activeRef.current) return;
+      if (recorderRef.current && !captureFinishedRef.current) {
+        teardownAudio();
+        void startCapture();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [syncHold, teardownAudio, startCapture]);
 
   // The first question's audio is fetched while the session opens.
   useEffect(() => prefetchSpeech(questions[0]?.question), [questions]);
@@ -788,11 +820,12 @@ export function HandsFreeMode({
   const submitDraft = useCallback(async () => {
     const text = draft.trim();
     if (!text) return;
+    abortSpeech(); // the question may still be being read
     noAnswerCountRef.current = 0;
     await presentResult(gradeAnswer(questions[currentIndexRef.current], text), text, true);
   }, [draft, questions, presentResult]);
 
-  // Throws the current answer away and asks the question again (voice command "restart").
+  // Throws the current answer away and asks the question again (voice command "Restart").
   const repeatQuestion = useCallback(() => {
     logEvent({ kind: 'restart', q: questions[currentIndexRef.current].id });
     abortSpeech();
@@ -816,8 +849,8 @@ export function HandsFreeMode({
 
   commandRef.current = (command) => {
     if (!activeRef.current) return;
-    if (command === 'done') {
-      saidDoneRef.current = true;
+    if (command === 'submit') {
+      saidSubmitRef.current = true;
       finishCapture('answered');
     } else if (command === 'skip') skipQuestion();
     else if (command === 'restart') repeatQuestion();
@@ -894,7 +927,8 @@ export function HandsFreeMode({
   // --- opening animation (from Jump in) ---------------------------------------
   // The dot the button became glides to the middle and opens into a loader ring
   // under the set's name. The ring fills once, the name lifts into the top bar, and
-  // the ring grows into the listening circle. Times are in ms from the session opening.
+  // the ring glides down to where it reads the question (it grows into the listening
+  // circle only once the question has been read). Times are in ms from the session opening.
   const titleRef = useRef<HTMLSpanElement>(null);
   const countRef = useRef<HTMLSpanElement>(null);
   const segsRef = useRef<HTMLDivElement>(null);
@@ -951,7 +985,7 @@ export function HandsFreeMode({
     run(name, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], 360, 460);
     run(sub, [{ opacity: 0 }, { opacity: 1 }], 360, 540);
     run(fill, [{ strokeDashoffset: 176 }, { strokeDashoffset: 0 }], 900, 560, 'both', 'cubic-bezier(.4,0,.6,1)');
-    // 1460–1980: the name lifts into the top bar; the ring grows into the listening circle.
+    // 1460–1980: the name lifts into the top bar; the ring glides down to the narrator's place.
     const dx = t.left - n.left;
     const dy = t.top + t.height / 2 - (n.top + n.height / 2);
     run(name, [
@@ -962,7 +996,7 @@ export function HandsFreeMode({
     hide(loader, 1460);
     run(ring, [
       { ...loaderBox, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
-      { ...orbBox, opacity: 1, boxShadow: 'inset 0 0 0 6px #e4e1da' },
+      { ...orbBox, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
     ], 520, 1460, 'forwards', glide);
     show(title, 1900, 'both'); // nothing else hides it before then
     hide(name, 1900);
@@ -1112,6 +1146,61 @@ export function HandsFreeMode({
     });
   }, [phase]);
 
+  // While the question is read, the narrator's ring swells and settles with the voice.
+  const voiceRef = useRef<HTMLDivElement>(null);
+  const narrating = phase === 'off' || phase === 'asking' || phase === 'no-answer';
+  useEffect(() => {
+    const el = voiceRef.current;
+    if (!narrating || !el || reduced()) return;
+    let level = 0;
+    let frame = 0;
+    const tick = () => {
+      level += ((mutedRef.current ? 0 : speechLevel()) - level) * 0.35;
+      el.style.transform = `scale(${1 + level * 0.22})`;
+      frame = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => {
+      cancelAnimationFrame(frame);
+      el.style.transform = '';
+    };
+  }, [narrating, measured]);
+
+  // Typed answers (Type, or no mic): the mic isn't needed, so as the question opens the
+  // narrator's ring folds into a dot that flies into the answer box and becomes its caret.
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    const field = qBlockRef.current?.querySelector('[role="textbox"]');
+    if (!typedTurn || !stage || !field || reduced()) return;
+    const st = stage.getBoundingClientRect();
+    const a = new DOMRect(st.left + narrate.cx - narrate.s / 2, st.top + narrate.cy - narrate.s / 2, narrate.s, narrate.s);
+    const f = field.getBoundingClientRect();
+    const at = (left: number, top: number, w: number, h: number) => ({
+      left: `${left}px`, top: `${top}px`, width: `${w}px`, height: `${h}px`,
+    });
+    const cx = a.left + a.width / 2;
+    const cy = a.top + a.height / 2;
+    field.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 380, delay: 320, easing: 'ease-out', fill: 'backwards' });
+    const fly = document.createElement('div');
+    fly.className = 'pointer-events-none fixed z-[30]';
+    document.body.appendChild(fly);
+    fly
+      .animate(
+        [
+          { ...at(a.left, a.top, a.width, a.height), borderRadius: '50%', background: 'rgba(61,90,128,0)', boxShadow: 'inset 0 0 0 4px #3d5a80' },
+          { ...at(cx - 7, cy - 7, 14, 14), borderRadius: '50%', background: '#3d5a80', boxShadow: 'inset 0 0 0 7px #3d5a80', offset: 0.35 },
+          // The caret's spot: the box's border and padding, on its first line.
+          { ...at(f.left + 17.5, f.top + 19, 2, 21), borderRadius: '1px', background: '#3d5a80', boxShadow: 'inset 0 0 0 1px #3d5a80' },
+        ],
+        { duration: 720, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' }
+      )
+      .finished.then(() =>
+        fly.animate([{ opacity: 1 }, { opacity: 0, offset: 0.25 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }], { duration: 1000, fill: 'forwards' }).finished
+      )
+      .finally(() => fly.remove());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typedTurn]);
+
   // The grade: as the medal settles, sparks in its colours burst out from it and the
   // grade's name springs up into focus. No grade gets no sparks and drops in quietly.
   const gradeLevel = phase === 'result' ? result?.level : undefined;
@@ -1173,7 +1262,10 @@ export function HandsFreeMode({
     mid: { cx: box.w / 2, cy: Math.max(box.h * 0.45, resultEnd + 40 + 75), s: 150, rw: 6, gap: 10 },
     compact: { cx: 60, cy: resultEnd + 22 + 34, s: 68, rw: 4, gap: 6 },
   };
-  const orb = phase === 'result' ? orbs[resultView] : orbs.listen;
+  // Reading the question: the loader ring's size, in the listening circle's place.
+  const narrate: Orb = { ...orbs.listen, s: 60, rw: 4 };
+  const orb =
+    phase === 'result' ? orbs[resultView] : isListening || phase === 'transcribing' ? orbs.listen : narrate;
   // The question shrinks to the top; with a mouse it stays small while answering, rather than jumping as the box gains and loses focus.
   const small = phase === 'result' || typing || (phase === 'editing' && hasMouse());
   const grey = ((isListening || phase === 'asking') && muted) || (phase === 'result' && paused);
@@ -1206,7 +1298,7 @@ export function HandsFreeMode({
 
   return (
     // On a wide screen the session's questions are listed beside it (SessionRail).
-    <div className="fixed inset-0 z-10 bg-page lg:flex lg:justify-center lg:gap-12 lg:px-10">
+    <div onPointerDown={unlockAfterInterruption} className="fixed inset-0 z-10 bg-page lg:flex lg:justify-center lg:gap-12 lg:px-10">
       {questions.length > 1 && <SessionRail questions={questions} given={given} current={index} />}
       <div className="relative mx-auto flex h-full max-w-[420px] flex-col lg:mx-0 lg:max-w-[640px] lg:flex-1">
         {/* Top: section, count and one bar segment per question */}
@@ -1320,19 +1412,26 @@ export function HandsFreeMode({
                 : undefined
               }
             >
-              <div
-                className={`absolute inset-0 rounded-full transition-opacity ${
-                  phase === 'result' && !applied.handsFree ? 'opacity-0' : ''
-                }`}
-                style={{
-                  background: `conic-gradient(${grey ? '#a3a3a3' : '#3d5a80'} 0 ${ring * 100}%, #e4e1da ${ring * 100}% 100%)`,
-                }}
-              >
-                <div className={`absolute rounded-full bg-page transition-all ${MOVE}`} style={{ inset: orb.rw }} />
+              <div ref={voiceRef} className="absolute inset-0">
+                <div
+                  className={`absolute inset-0 rounded-full transition-opacity ${
+                    phase === 'result' && !applied.handsFree ? 'opacity-0' : ''
+                  }`}
+                  style={{
+                    background: `conic-gradient(${grey ? '#a3a3a3' : '#3d5a80'} 0 ${ring * 100}%, #e4e1da ${ring * 100}% 100%)`,
+                  }}
+                >
+                  <div className={`absolute rounded-full bg-page transition-all ${MOVE}`} style={{ inset: orb.rw }} />
+                </div>
+                {/* The narrator's ring is solid; it fades to the listening ring's track as it grows. */}
+                <div
+                  className={`absolute inset-0 rounded-full transition-all ${MOVE} ${narrating ? '' : 'opacity-0'}`}
+                  style={{ boxShadow: `inset 0 0 0 ${orb.rw}px ${grey ? '#a3a3a3' : '#3d5a80'}` }}
+                />
               </div>
               <div
                 className={`absolute flex items-center justify-center rounded-full transition-all ${MOVE} ${
-                  phase === 'result' ? 'opacity-0' : ''
+                  phase === 'result' || narrating ? 'opacity-0' : ''
                 } ${grey ? 'bg-[#e4e1da]' : 'bg-accent-soft'} ${phase === 'transcribing' ? 'animate-pulse motion-reduce:animate-none' : ''}`}
                 style={{ inset: orb.gap }}
               >

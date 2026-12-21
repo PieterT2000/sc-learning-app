@@ -44,7 +44,7 @@ Progress is stored on the device only.
 
 ## Key choices
 
-- **OpenAI `gpt-transcribe` for speech-to-text, with Groq Whisper large-v3 behind it.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. If one service is rate limited or down, the next is tried; if none answers, the app falls back to typing, not to the browser's speech recognition. Hearing voice commands (“done”, “skip”, “restart”, “end session”) in Hands-Free uses the small, cheap models (Groq's Whisper turbo, then OpenAI's mini model): the words since the last pause are checked.
+- **OpenAI `gpt-transcribe` for speech-to-text, with Groq Whisper large-v3 behind it.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. If one service is rate limited or down, the next is tried; if none answers, the app falls back to typing, not to the browser's speech recognition. Hearing voice commands (“Submit”, “Skip”, “Restart”, “End session”, the bottom buttons’ labels) in Hands-Free uses the small, cheap models (Groq's Whisper turbo, then OpenAI's mini model): the words since the last pause are checked.
 - **Grading is done by code, not by an AI model.** The same answer always gets the same grade. Feedback is in fixed sentences. A Groq language model can phrase the feedback for an answer with no grade, but is switched off while testers try the fixed wording.
 - **Azure neural voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
 - **A web app, not an app-store app.** Shared by link, installed from the browser.

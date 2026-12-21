@@ -216,7 +216,7 @@ export function SettingsScreen({
         <div className={`fixed inset-0 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
           {(Object.keys(TITLES) as Panel[]).map((id) => (
             <Sheet key={id} open={open === id} onClose={close} title={TITLES[id]}>
-              {scrolls(id) ? <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">{panel(id, open === id)}</div> : panel(id, open === id)}
+              {scrolls(id) ? <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">{panel(id, open === id)}</div> : panel(id, open === id)}
             </Sheet>
           ))}
         </div>

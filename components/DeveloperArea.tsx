@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useBackLayer } from '@/lib/useBackLayer';
+import { saveFile } from '@/lib/saveFile';
 import { gradeAnswer, LEVEL_LABELS, type Level } from '@/lib/scoring';
 import seed from '@/lib/seed.json';
 import samplesJson from '@/lib/gradingSamples.json';
@@ -54,12 +55,8 @@ function exportReviews(saved: Saved) {
       };
     });
   const file = { reviewer: saved.reviewer, exportedAt: new Date().toISOString(), reviewed: results.length, total: samples.length, results };
-  const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2)], { type: 'application/json' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `grading-review-${saved.reviewer.trim().replace(/\s+/g, '-').toLowerCase() || 'reviewer'}-${new Date().toISOString().slice(0, 10)}.json`;
-  a.click();
-  URL.revokeObjectURL(url);
+  const name = `grading-review-${saved.reviewer.trim().replace(/\s+/g, '-').toLowerCase() || 'reviewer'}-${new Date().toISOString().slice(0, 10)}.json`;
+  saveFile(new File([JSON.stringify(file, null, 2)], name, { type: 'application/json' })).catch(() => {}); // closing the share menu is not an error
 }
 
 /** A back arrow and title, as on the Settings page. */
@@ -329,7 +326,8 @@ export function DeveloperArea({ onBack }: { onBack: () => void }) {
         value={note}
         onChange={(e) => setNote(e.target.value)}
         rows={2}
-        className="mt-1.5 w-full rounded-xl border border-line bg-white p-3 text-[15px] text-ink"
+        // 16px: smaller, and an iPhone zooms the page in when the box is tapped.
+        className="mt-1.5 w-full rounded-xl border border-line bg-white p-3 text-base text-ink"
       />
       <button onClick={submit} disabled={!grade} className={`${primary} mt-3`}>
         Submit
