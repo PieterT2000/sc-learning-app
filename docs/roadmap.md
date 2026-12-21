@@ -15,7 +15,6 @@ Still to design:
 Still to build:
 
 - [ ] **Settings rows.** Reading voice, Test microphone, Text size, Sky, Share your window, Back up progress and About. Only Learning options and Reset progress are built.
-- [ ] **What Jump in starts.** It starts the first category; what it should recommend for each user is not decided.
 
 ## v1: public launch
 

@@ -361,7 +361,7 @@ export function getAllQuestions(): CatechismQuestion[] {
  * `allowedIds`, when given, restricts the pool to those question ids (the
  * user's chosen question set - see lib/questionSets.ts).
  */
-export function getSessionQuestions(allowedIds?: number[]): CatechismQuestion[] {
+export function getSessionQuestions(allowedIds?: number[], inOrder = false): CatechismQuestion[] {
   const state = loadProgress();
   const allow = allowedIds && allowedIds.length > 0 ? new Set(allowedIds) : null;
   const pool = allow ? allQuestions.filter((q) => allow.has(q.id)) : allQuestions;
@@ -369,7 +369,9 @@ export function getSessionQuestions(allowedIds?: number[]): CatechismQuestion[] 
   if (total === 0) return [];
 
   const rank = (q: CatechismQuestion) => MARK_RANK[questionMark(state, q.id)];
-  let start = pool.findIndex((q) => rank(q) < LEVEL_RANK.bronze);
+  // By default a session opens at the first question short of Bronze, then goes round; `inOrder`
+  // keeps the questions as given (Jump in, which has chosen them and says where it starts).
+  let start = inOrder ? 0 : pool.findIndex((q) => rank(q) < LEVEL_RANK.bronze);
   if (start === -1) start = pool.findIndex((q) => rank(q) < LEVEL_RANK.gold);
   if (start === -1) start = 0;
 

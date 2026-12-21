@@ -27,7 +27,7 @@ Each question keeps the best grade it has reached.
 - Hands-Free sessions, with the option to edit the transcript before grading
 - Gold, Silver and Bronze grading, with a word-by-word comparison
 - Progress for every question, and a summary at the end of each session
-- Choosing which questions a session covers (all, divisions, sections)
+- Choosing which questions a session covers (all, divisions, sections), or Jump in, which recommends where to start from past sessions and gaps in what's known
 - Spoken feedback after each answer, at a level you choose
 - Typing the answer instead, when the mic or speech-to-text isn't available
 - Installable on a phone home screen (PWA)
