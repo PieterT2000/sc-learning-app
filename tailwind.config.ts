@@ -8,6 +8,8 @@ const config: Config = {
   content: ['./app/**/*.{ts,tsx}', './components/**/*.{ts,tsx}'],
   theme: {
     extend: {
+      // `mouse:` styles apply only with a mouse or trackpad, not a touchscreen.
+      screens: { mouse: { raw: '(hover: hover) and (pointer: fine)' } },
       colors: {
         accent: { DEFAULT: '#3d5a80', soft: '#f0f4f8' },
         page: '#f8f7f4',

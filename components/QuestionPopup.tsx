@@ -19,7 +19,11 @@ export function keepAbovePopup(el: Element | null | undefined) {
     requestAnimationFrame(() => {
       const card = document.querySelector('[data-popup]');
       if (!el || !card) return;
-      const over = el.getBoundingClientRect().bottom + 12 - card.getBoundingClientRect().top;
+      const line = el.getBoundingClientRect();
+      const box = card.getBoundingClientRect();
+      // On a wide screen the card sits beside the list, not over it.
+      if (box.left >= line.right || box.right <= line.left) return;
+      const over = line.bottom + 12 - box.top;
       if (over > 0) window.scrollBy({ top: over, behavior: 'smooth' });
     }),
   );
@@ -40,6 +44,7 @@ export function QuestionPopup({
   onClear,
   maxHeight = '38dvh',
   hidden = false,
+  inline = false,
 }: {
   ids: number[];
   progress: ProgressState;
@@ -49,11 +54,14 @@ export function QuestionPopup({
   maxHeight?: string;
   /** Out of sight and out of the way of a finger, but keeping its room on the page. */
   hidden?: boolean;
+  /** On a wide screen: part of the page, beside the list, instead of floating over it. */
+  inline?: boolean;
 }) {
   useBackLayer(true, onClear);
   const boxRef = useRef<HTMLDivElement>(null);
   const guard = useTapGuard();
   useEffect(() => {
+    if (inline) return;
     const box = boxRef.current!;
     const root = document.documentElement;
     const seen = new ResizeObserver(() => root.style.setProperty('--popup-h', `${box.offsetHeight}px`));
@@ -62,9 +70,14 @@ export function QuestionPopup({
       seen.disconnect();
       root.style.removeProperty('--popup-h');
     };
-  }, []);
+  }, [inline]);
   return (
-    <div ref={boxRef} data-popup {...guard} className={`fixed inset-x-0 bottom-[calc(104px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[420px] px-5 ${hidden ? 'invisible' : ''}`}>
+    <div
+      ref={boxRef}
+      data-popup
+      {...guard}
+      className={`${inline ? '' : 'fixed inset-x-0 bottom-[calc(104px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[420px] px-5'} ${hidden ? 'invisible' : ''}`}
+    >
       <div
         key={ids.join()}
         style={{ maxHeight }}

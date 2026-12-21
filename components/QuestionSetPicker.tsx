@@ -5,7 +5,9 @@ import { ChevronLeft } from 'lucide-react';
 import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
 import { loadProgress, type ProgressState } from '@/lib/progressStore';
 import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
+import { Tap } from './Tap';
 import { StartBar } from './StartBar';
+import { useWide } from '@/lib/useWide';
 import { HOLD_MS } from './WindowScreens';
 
 const range = (s: QuestionSet) => (s.from === s.to ? `Q${s.from}` : `Q${s.from}–${s.to}`);
@@ -20,7 +22,7 @@ const LINE = [
   'text-[17px] italic mb-1.5',
   'mt-4 text-xs uppercase tracking-[1.6px]',
   'mt-2 text-base font-semibold',
-  'pl-[22px] text-sm',
+  'pl-[22px] text-sm lg:text-[15px]',
 ] as const;
 
 /**
@@ -43,6 +45,7 @@ export function QuestionSetPicker({
   /** Areas chosen as the page opens (from session history). */
   chooseFirst?: string[];
 }) {
+  const wide = useWide();
   const [chosenIds, setChosenIds] = useState<string[]>(chooseFirst);
   const [progress, setProgress] = useState<ProgressState | null>(null);
   useEffect(() => setProgress(loadProgress()), []);
@@ -80,9 +83,20 @@ export function QuestionSetPicker({
   const ids = chosen.flatMap((s) => Array.from({ length: s.to - s.from + 1 }, (_, i) => s.from + i));
   const title = chosen.map((s) => s.label).join(', ');
 
+  const start = (inline: boolean) => (
+    <StartBar
+      show={chosen.length > 0}
+      label={chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}
+      detail={`${ids.length} question${ids.length === 1 ? '' : 's'} · ${chosen.length === 1 ? range(chosen[0]) : title}`}
+      onStart={(from) => onStart(ids, title, from)}
+      inline={inline}
+    />
+  );
+
   return (
-    <div className={`flex flex-col ${chosen.length ? POPUP_ROOM : 'pb-32'}`}>
-      <div className="-ml-2 flex h-11 items-center gap-1">
+    // On a wide screen the contents are on the left; the hint, then the chosen questions and Start, on the right.
+    <div className={`flex flex-col lg:grid lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-16 ${chosen.length && !wide ? POPUP_ROOM : 'pb-32'}`}>
+      <div className="-ml-2 flex h-11 items-center gap-1 lg:col-start-1 lg:row-start-1">
         <button
           onClick={onBack}
           aria-label="Back"
@@ -93,8 +107,26 @@ export function QuestionSetPicker({
         <h1 className="text-xl font-semibold text-ink">Categories</h1>
       </div>
 
-      <p className="mb-[18px] mt-1.5 text-center text-[15px] text-muted">Choose a category to practise, then tap start</p>
+      <p className="mb-[18px] mt-1.5 text-center text-[15px] text-muted lg:hidden">Choose a category to practise, then <Tap lower /> start</p>
 
+      {/* On a wide screen: the chosen questions and Start beside the contents, or a place waiting for them. */}
+      {wide && (
+        <div className="sticky top-10 col-start-2 row-start-1 row-end-3">
+          {progress && chosen.length > 0 ? (
+            <QuestionPopup ids={ids} progress={progress} onOpen={onOpenQuestion} onClear={() => setChosenIds([])} maxHeight="calc(100dvh - 200px)" inline />
+          ) : (
+            <div className="flex h-[240px] items-center justify-center rounded-[18px] border-[1.5px] border-dashed border-line px-10 text-center text-[15px] leading-relaxed text-muted">
+              <p>
+                Choose a category to practise, then <Tap lower /> start. <Tap /> one to choose it; Ctrl-<Tap lower /> or Shift-<Tap lower /> to choose several.
+              </p>
+            </div>
+          )}
+          {start(true)}
+        </div>
+      )}
+
+      {/* On a wide screen in two columns, so most of the contents fit on the screen. */}
+      <div className="lg:col-start-1 lg:row-start-2 lg:columns-2 lg:gap-10 lg:pl-3 lg:[&>button]:break-inside-avoid">
       {LINES.map((s, i) => {
         const sel = chosenIds.includes(s.id);
         const within = chosen.some((c) => inside(s, c));
@@ -131,7 +163,7 @@ export function QuestionSetPicker({
             }}
             aria-pressed={sel}
             style={picking && sel ? { animationDelay: `${-(i % 7) * 0.05}s` } : undefined}
-            className={`press-tint relative flex w-full cursor-pointer select-none items-baseline gap-1.5 rounded-lg [-webkit-touch-callout:none] ${picking && sel ? 'motion-safe:animate-wiggle-x' : ''} border-0 px-1.5 py-[5px] text-left text-ink ${LINE[s.level]} ${
+            className={`press-tint relative flex w-full cursor-pointer select-none items-baseline gap-1.5 rounded-lg [-webkit-touch-callout:none] ${picking && sel ? 'motion-safe:animate-wiggle-x' : ''} border-0 px-1.5 py-[5px] text-left text-ink ${LINE[s.level]} ${s.level === 1 && s.from > 1 ? 'lg:break-before-column lg:mt-0' : ''} ${
               sel ? 'bg-accent/15' : within ? 'bg-accent-soft' : 'bg-transparent'
             }`}
           >
@@ -142,14 +174,10 @@ export function QuestionSetPicker({
           </button>
         );
       })}
+      </div>
 
-      {progress && chosen.length > 0 && <QuestionPopup ids={ids} progress={progress} onOpen={onOpenQuestion} onClear={() => setChosenIds([])} />}
-      <StartBar
-        show={chosen.length > 0}
-        label={chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}
-        detail={`${ids.length} question${ids.length === 1 ? '' : 's'} · ${chosen.length === 1 ? range(chosen[0]) : title}`}
-        onStart={(from) => onStart(ids, title, from)}
-      />
+      {!wide && progress && chosen.length > 0 && <QuestionPopup ids={ids} progress={progress} onOpen={onOpenQuestion} onClear={() => setChosenIds([])} />}
+      {!wide && start(false)}
     </div>
   );
 }

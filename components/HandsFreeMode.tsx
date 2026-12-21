@@ -21,13 +21,18 @@ import {
 } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { logEvent } from '@/lib/sessionStore';
+import { hasMouse } from '@/lib/hasMouse';
 import { WordChips } from './WordChips';
+import { Medal } from './Medal';
 import { MARK_STYLE } from './markStyles';
 import { AnswerEditor } from './AnswerEditor';
 import { SettingsSheet } from './SettingsSheet';
 
 /** A recording smaller than this holds no sound: even a second of speech is several times larger. */
 const MIN_RECORDING_BYTES = 1000;
+
+// For labels a screen reader reads: "Tap" on a touchscreen, "Click" with a mouse (as the Tap component shows).
+const tapWord = () => (hasMouse() ? 'Click' : 'Tap');
 
 // Lucide icons, drawn a little thinner than their default 2 to sit with Noto Serif.
 const ICON = { strokeWidth: 2.25, 'aria-hidden': true } as const;
@@ -125,6 +130,68 @@ export const GradeBar = memo(function GradeBar({
   );
 });
 
+/**
+ * On a wide screen, beside the session: every question in it, the one being asked marked and each
+ * answered one with its medal's colour, so the screen's spare width shows where the session has got to.
+ * The review page (SessionSummary.tsx) keeps it in the same place.
+ */
+export const SessionRail = memo(function SessionRail({
+  questions,
+  given,
+  current,
+  onPick,
+}: {
+  questions: CatechismQuestion[];
+  given: Map<number, Level>;
+  /** The question being asked; none on the review page. */
+  current?: number;
+  /** On the review page, clicking a question shows its answer there. */
+  onPick?: (id: number) => void;
+}) {
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    if (current !== undefined) listRef.current?.children[current]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [current]);
+  return (
+    <aside aria-label="Questions in this session" className="hidden h-full w-[300px] flex-none flex-col pb-[130px] pt-6 lg:flex">
+      <h2 className="mb-2 px-3 text-[11px] uppercase tracking-[1.2px] text-muted">
+        Questions · {given.size} of {questions.length} answered
+      </h2>
+      <ol ref={listRef} className="min-h-0 flex-1 overflow-y-auto">
+        {questions.map((q, i) => {
+          const g = given.get(q.id);
+          return (
+            <li key={q.id} aria-current={i === current ? 'step' : undefined}>
+              <button
+                type="button"
+                onClick={onPick && (() => onPick(q.id))}
+                disabled={!onPick}
+                className={`flex w-full items-start gap-2.5 rounded-lg border-0 px-3 py-2 text-left text-sm leading-snug disabled:cursor-default ${
+                  onPick ? 'press-tint cursor-pointer' : ''
+                } ${i === current ? 'bg-accent/10 text-ink' : g ? 'bg-transparent text-ink' : 'bg-transparent text-muted'}`}
+              >
+                <span className="mt-px flex h-[18px] w-[18px] flex-none items-center justify-center">
+                  {g ? (
+                    <Medal level={g} size={18} />
+                  ) : (
+                    <span
+                      className={`h-2.5 w-2.5 rounded-full ${i === current ? 'bg-white shadow-[inset_0_0_0_2px_#3d5a80]' : 'bg-[#e4e1da]'}`}
+                      aria-hidden
+                    />
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="text-accent">{q.id}.</span> {q.question}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </aside>
+  );
+});
+
 export function HandsFreeMode({
   title,
   questions,
@@ -143,6 +210,8 @@ export function HandsFreeMode({
   onExit: (answers: SessionAnswer[], completed?: boolean) => void;
 }) {
   const [phase, setPhase] = useState<Phase>('off');
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
   const [index, setIndex] = useState(0);
   const [result, setResult] = useState<Grade | null>(null);
   const [micLevel, setMicLevel] = useState(0);
@@ -289,6 +358,8 @@ export function HandsFreeMode({
       sheetOpenRef.current = open;
       setSheetOpen(open);
       syncHold();
+      // With a mouse, typing carries on where it was once the sheet closes (after the sheet hands focus back to its button).
+      if (!open && hasMouse() && phaseRef.current === 'editing') setTimeout(() => setTyping(true), 80);
     },
     [syncHold]
   );
@@ -385,10 +456,11 @@ export function HandsFreeMode({
   }, []);
 
   // The edit screen, empty: for typing when there's no mic or no transcription, or answers are typed.
-  // Tapping the box brings up the keyboard (it can't be opened outside a tap on iOS).
-  const startTyping = useCallback(() => {
+  // On a phone, tapping the box brings up the keyboard (it can't be opened outside a tap on iOS).
+  // With a mouse the box is ready to type in straight away, unless `focus` is false.
+  const startTyping = useCallback((focus = hasMouse()) => {
     setDraft('');
-    setTyping(false);
+    setTyping(focus);
     setPhase('editing');
   }, []);
 
@@ -562,7 +634,7 @@ export function HandsFreeMode({
     // offer to type it instead.
     if (noAnswerCountRef.current >= 2) {
       setTypeFallback(true);
-      startTyping();
+      startTyping(false); // leaves "Try speaking again" in view
       await speak('Still not catching that. You can type the answer instead.');
       return;
     }
@@ -792,6 +864,19 @@ export function HandsFreeMode({
     // Submit becomes Next in place: a double tap on Submit shouldn't skip the result.
     else if (phase === 'result' && performance.now() - resultAtRef.current > 600) requestSkip();
   };
+  // On a computer, Enter does the same, unless a button, box or the Options sheet has the keyboard.
+  const primaryRef = useRef(primary);
+  primaryRef.current = primary;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || e.repeat || sheetOpenRef.current) return;
+      if ((e.target as HTMLElement).closest?.('button, a, input, textarea, select, [role=button], [role=textbox], [role=dialog]')) return;
+      e.preventDefault();
+      primaryRef.current();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   // The tapped dock button's icon acts out what it does (the circle turns back, the arrows dart on).
   const spin = (e: React.MouseEvent<HTMLButtonElement>, frames: Keyframe[], duration: number) => {
@@ -1181,7 +1266,8 @@ export function HandsFreeMode({
   const narrate: Orb = { ...orbs.listen, s: 60, rw: 4 };
   const orb =
     phase === 'result' ? orbs[resultView] : isListening || phase === 'transcribing' ? orbs.listen : narrate;
-  const small = phase === 'result' || typing; // the question shrinks to the top
+  // The question shrinks to the top; with a mouse it stays small while answering, rather than jumping as the box gains and loses focus.
+  const small = phase === 'result' || typing || (phase === 'editing' && hasMouse());
   const grey = ((isListening || phase === 'asking') && muted) || (phase === 'result' && paused);
 
   // One segment per question in session order, coloured by this session's grade.
@@ -1211,8 +1297,10 @@ export function HandsFreeMode({
         : 'Type your answer…';
 
   return (
-    <div className="fixed inset-0 z-10 bg-page" onPointerDown={unlockAfterInterruption}>
-      <div className="relative mx-auto flex h-full max-w-[420px] flex-col">
+    // On a wide screen the session's questions are listed beside it (SessionRail).
+    <div onPointerDown={unlockAfterInterruption} className="fixed inset-0 z-10 bg-page lg:flex lg:justify-center lg:gap-12 lg:px-10">
+      {questions.length > 1 && <SessionRail questions={questions} given={given} current={index} />}
+      <div className="relative mx-auto flex h-full max-w-[420px] flex-col lg:mx-0 lg:max-w-[640px] lg:flex-1">
         {/* Top: section, count and one bar segment per question */}
         <div className="flex-none px-[22px] pt-4">
           <div className="mb-3.5 flex items-center justify-between text-[13px] text-muted">
@@ -1256,10 +1344,10 @@ export function HandsFreeMode({
           )}
           {/* Hidden copies of the question at both sizes, to measure */}
           <div className="invisible absolute inset-x-7 top-0" aria-hidden>
-            <div ref={bigQRef} className="text-[34px] font-semibold leading-[1.2] tracking-[-0.3px]">
+            <div ref={bigQRef} className="text-[34px] font-semibold leading-[1.2] tracking-[-0.3px] lg:text-[40px]">
               {question.question}
             </div>
-            <div ref={smallQRef} className="text-xl font-semibold leading-[1.25]">
+            <div ref={smallQRef} className="text-xl font-semibold leading-[1.25] lg:text-2xl">
               {question.question}
             </div>
           </div>
@@ -1274,7 +1362,7 @@ export function HandsFreeMode({
             </div>
             <h1
               className={`font-semibold transition-all ${MOVE} ${
-                small ? 'text-xl leading-[1.25]' : 'text-[34px] leading-[1.2] tracking-[-0.3px]'
+                small ? 'text-xl leading-[1.25] lg:text-2xl' : 'text-[34px] leading-[1.2] tracking-[-0.3px] lg:text-[40px]'
               } ${grey ? 'text-[#6b6b6b]' : 'text-ink'}`}
             >
               {question.question}
@@ -1319,8 +1407,8 @@ export function HandsFreeMode({
               style={{ left: orb.cx - orb.s / 2, top: orb.cy - orb.s / 2, width: orb.s, height: orb.s }}
               role={isListening || phase === 'asking' ? 'img' : undefined}
               aria-label={
-                isListening ? (muted ? 'Muted. Tap to carry on.' : 'Listening. Tap to mute.')
-                : phase === 'asking' ? (muted ? 'Muted. Tap to unmute.' : 'Reading the question. Tap to mute.')
+                isListening ? (muted ? `Muted. ${tapWord()} to carry on.` : `Listening. ${tapWord()} to mute.`)
+                : phase === 'asking' ? (muted ? `Muted. ${tapWord()} to unmute.` : `Reading the question. ${tapWord()} to mute.`)
                 : undefined
               }
             >
@@ -1429,9 +1517,9 @@ export function HandsFreeMode({
           )}
         </div>
 
-        {/* Bottom controls */}
-        {!typing && (
-          <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-5">
+        {/* Bottom controls; on a phone the keyboard takes their place while typing */}
+        {(!typing || hasMouse()) && (
+          <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around px-[18px] pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-5 lg:px-20 before:absolute before:inset-y-0 before:-left-[100vw] before:-right-[100vw] before:-z-10 before:border-t before:border-line before:bg-card">
             <DockButton label="End session" onClick={() => endSession()}>
               <X size={22} {...ICON} />
             </DockButton>
@@ -1485,7 +1573,10 @@ export function HandsFreeMode({
         {intro && <div ref={dotRef} className="pointer-events-none fixed z-[7] rounded-full opacity-0" aria-hidden />}
         {intro && <div ref={ringRef} className="pointer-events-none fixed z-[7] rounded-full opacity-0" aria-hidden />}
 
-        <SettingsSheet open={sheetOpen} onClose={closeSheet} />
+        {/* Against the whole screen, so on a wide one it sits in the middle, not in the middle of the session's column. */}
+        <div className={`fixed inset-0 z-30 ${sheetOpen ? '' : 'pointer-events-none'}`}>
+          <SettingsSheet open={sheetOpen} onClose={closeSheet} />
+        </div>
       </div>
     </div>
   );

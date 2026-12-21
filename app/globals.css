@@ -14,6 +14,53 @@ html {
  */
 
 /*
+ * On a computer, the page's own scrollbar is hidden, as on a phone (it still scrolls): otherwise
+ * the page shifts sideways between pages that scroll and pages that don't, and a strip of it shows
+ * beside the screens laid over the page. Scrollbars inside the page are thin and pale.
+ */
+html {
+  scrollbar-width: none;
+}
+
+/*
+ * The window on its own page (components/WindowScreens.tsx), and the most the card of picked
+ * questions may grow to under it. On a wide screen the window sits beside the list, with the card under it.
+ */
+:root {
+  --open-size: min(100vw - 1.5rem, 360px);
+  --window-popup-max: clamp(120px, calc(100dvh - 180px - var(--open-size)), 38dvh);
+}
+@media (min-width: 1024px) {
+  :root {
+    /* No wider than its column (the page, up to 1280px, less its padding, the 520px list and the gap), and
+       short enough to leave room under it for the picked questions and Start. */
+    --open-size: min(680px, 100dvh - 350px, min(100vw, 1280px) - 664px);
+  }
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d0cec8 transparent;
+}
+
+/* With a mouse, a lighter version of the press looks below shows under the pointer. */
+@media (hover: hover) and (pointer: fine) {
+  :where(button:not(:disabled), [role='button']):hover {
+    filter: brightness(0.95);
+  }
+  .press-icon:hover {
+    filter: none;
+    background-color: #f0f4f8;
+  }
+  .press-tint:hover {
+    filter: none;
+    background-color: rgba(61, 90, 128, 0.06);
+  }
+  .press-glow:hover {
+    filter: brightness(1.04);
+  }
+}
+
+/*
  * Soft press: anything tappable shrinks a little and darkens under the finger,
  * then springs back. `:where` keeps this at zero specificity, so a control's own
  * transition or transform classes win over it. design/home/button-press.html, style A.
@@ -132,13 +179,15 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid .sq { position: relative; z-index: 1; overflow: hidden; cursor: pointer; border-radius: calc(4 * var(--u)); --p: 0;
   /* its category's shade, turning to the light shade as it opens so the text stays easy to read */
   --fill: color-mix(in srgb, var(--bg), hsl(214 52% 94%) calc(var(--p) * 100%)); background: var(--fill); }
+/* As a box opens its corners round no more than on a phone, however wide the screen. */
+.cat-grid .sq { border-radius: calc(4 * var(--u) * (1 - var(--p)) + min(4 * var(--u), 44px) * var(--p)); }
 /* Pressing a question darkens it slightly; it can't shrink, as the grid zooms with transforms. */
 .cat-grid .sq { transition: filter 0.2s; }
 .cat-grid .sq:not(:has(.d)):active { filter: brightness(0.92); transition-duration: 0.08s; } /* not on an open question */
 .cat-grid .n, .cat-grid .t { font-size: calc(3.5 * var(--u)); line-height: 1.25; }
 /* At --z 0 the number is centred at four times the size; at 1 it sits exactly on the hidden copy in front of the wording. */
 .cat-grid .n {
-  position: absolute; white-space: nowrap; font-weight: 600; color: #3d5a80; opacity: calc(1 - var(--p));
+  position: absolute; white-space: nowrap; font-weight: 600; color: #3d5a80; opacity: calc((1 - var(--p)) * var(--q, 1)); /* --q 0: hidden while moving between open questions */
   left: calc(50% * (1 - var(--z)) + 4 * var(--u) * var(--z));
   top: calc(50% * (1 - var(--z)) + 4 * var(--u) * var(--z));
   transform: translate(calc(-50% * (1 - var(--z))), calc(-50% * (1 - var(--z)))) scale(calc(4 - 3 * var(--z)));
@@ -147,7 +196,7 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid .dot { opacity: var(--z); }
 .cat-grid .t {
   position: absolute; inset: calc(4 * var(--u)) calc(4 * var(--u)) auto; max-height: calc(var(--lines) * 1.25em); overflow: hidden;
-  color: #2a2a2a; opacity: calc((var(--z) * 1.6 - 0.6) * (1 - var(--p))); /* comes in once the number is mostly out of the way */
+  color: #2a2a2a; opacity: calc((var(--z) * 1.6 - 0.6) * (1 - var(--p)) * var(--q, 1)); /* comes in once the number is mostly out of the way */
   display: -webkit-box; -webkit-line-clamp: var(--lines); -webkit-box-orient: vertical;
 }
 .cat-grid .ghost { visibility: hidden; font-weight: 600; }
@@ -156,7 +205,7 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid .cat-lines path { fill: none; stroke: #3d5a80; stroke-opacity: 0.55; stroke-width: var(--line, 1); }
 .cat-grid .cat-name {
   position: absolute; white-space: nowrap; cursor: pointer; opacity: calc(1 - var(--open, 0));
-  --k: calc(var(--u) * (1 - 0.65 * var(--z))); /* zoomed in, the name grows less than the grid */
+  --k: calc(var(--nu, var(--u)) * (1 - 0.65 * var(--z))); /* zoomed in, the name grows less than the grid */
   font-size: calc(8.5 * var(--k)); line-height: calc(14 * var(--k)); padding: 0 calc(12 * var(--k)); margin-left: calc(-6 * var(--k));
   font-style: italic; color: #3d5a80; transform: translateY(calc(-50% - 4 * var(--k))); /* centred in the gap between rows */
   /* breaks the outline, with a soft fade at each end rather than a hard-edged block */
@@ -168,16 +217,25 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid .d { padding-bottom: 80px; } /* room for Previous and Next */
 /* Hide answer: a shutter drops over everything below the question, so the page works as a flash card. */
 .cat-grid .shut { position: absolute; inset: -6px -8px; z-index: 1; border-radius: 12px; background: #d8d4ca; transform-origin: top; transform: scaleY(0); transition: transform 0.18s cubic-bezier(.2,.9,.3,1.15); pointer-events: none; }
-.cat-grid .shut span { display: block; padding-top: 2.2em; text-align: center; font-size: 0.85em; color: #6f6b62; opacity: 0; transition: opacity 0.12s; }
+.cat-grid .shut > span { display: block; padding-top: 2.2em; text-align: center; font-size: 0.85em; color: #6f6b62; opacity: 0; transition: opacity 0.12s; }
 .cat-grid .hid .shut { transform: none; pointer-events: auto; cursor: pointer; }
-.cat-grid .hid .shut span { opacity: 1; transition-delay: 0.1s; }
-@media (prefers-reduced-motion: reduce) { .cat-grid .shut, .cat-grid .shut span { transition: none; } }
+.cat-grid .hid .shut > span { opacity: 1; transition-delay: 0.1s; }
+@media (prefers-reduced-motion: reduce) { .cat-grid .shut, .cat-grid .shut > span { transition: none; } }
+/* On a wide screen the open box is wide too: about the same margin on every side, the text no wider than 1600px. */
+.cat-grid .d { padding-inline: max(20px, calc(50% - 800px)); }
+@media (min-width: 1024px) { .cat-grid .d { padding: 40px max(48px, calc(50% - 800px)) 96px; } }
 /* Previous and Next sit in the open box's bottom corners and stay put while the question scrolls. */
 .cat-grid .nav {
-  position: absolute; inset: auto 0 0; z-index: 2; display: flex; justify-content: space-between; padding: 40px 30px 16px;
+  position: absolute; inset: auto 0 0; z-index: 2; display: flex; justify-content: space-between; padding: 40px max(30px, calc(50% - 800px)) 16px; /* under the text's edges on a wide screen */
   background: linear-gradient(transparent, var(--fill) 50%); opacity: var(--p); /* the question fades out under it */
 }
 .cat-grid .nav button {
   display: flex; flex-direction: column; align-items: center; padding: 4px; border: 0; background: none; cursor: pointer;
   font-size: 11px; line-height: 1.1; color: #9a968c;
+}
+/* Easier to see and hit with a mouse. */
+@media (min-width: 1024px) {
+  .cat-grid .nav { padding-inline: max(42px, calc(50% - 806px)); } /* the arrows line up with the text */
+  .cat-grid .nav button { flex-direction: row; gap: 4px; font-size: 14px; color: #3d5a80; }
+  .cat-grid .nav button:not(:first-child) { flex-direction: row-reverse; } /* "Next ›" */
 }

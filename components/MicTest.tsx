@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { Tap } from './Tap';
 import { extensionForMimeType, getSupportedMimeType } from '@/lib/audioFormat';
 import { HANDS_FREE_CONFIG as CFG } from '@/lib/handsFreeConfig';
 import { primeVoices, speak } from '@/lib/tts';
@@ -183,12 +184,12 @@ export function MicTest() {
   return (
     <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">
       <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
-        Checks each step the app uses to hear an answer. Tap Run, then say the line each of the three times you are asked. Each step waits until you have finished. Send the report to whoever asked.
+        Checks each step the app uses to hear an answer. <Tap /> Run, then say the line each of the three times you are asked. Each step waits until you have finished. Send the report to whoever asked.
       </p>
       <button
         onClick={run}
         disabled={running}
-        className="mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-0 bg-accent text-base font-medium text-white disabled:opacity-60"
+        className="mt-3 h-[50px] w-full lg:max-w-[320px] cursor-pointer rounded-[14px] border-0 bg-accent text-base font-medium text-white disabled:opacity-60"
       >
         {running ? 'Running…' : 'Run microphone test'}
       </button>
@@ -200,7 +201,7 @@ export function MicTest() {
           {!running && (
             <button
               onClick={shareReport}
-              className="mb-2 mt-3 h-[44px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-accent bg-white text-base font-medium text-accent"
+              className="mb-2 mt-3 h-[44px] w-full lg:max-w-[320px] cursor-pointer rounded-[14px] border-[1.5px] border-accent bg-white text-base font-medium text-accent"
             >
               Share report
             </button>

@@ -52,7 +52,7 @@ function Radios<T extends string>({
   last?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-labelledby={labelledBy} className={`${row} ${last ? 'border-b-0' : ''}`}>
+    <div role="radiogroup" aria-labelledby={labelledBy} className={`${row} lg:justify-start lg:gap-10 ${last ? 'border-b-0' : ''}`}>
       {options.map((o) => (
         <label key={o.id} title={o.blurb} className="flex cursor-pointer items-center gap-[7px] transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100">
           <input
@@ -75,7 +75,7 @@ function Radios<T extends string>({
 
 /**
  * A sheet rising from the bottom over a blurred view of the page behind. It behaves as a dialog:
- * focus moves in on open, Escape closes, focus goes back on close. Needs a positioned parent.
+ * focus moves in on open, Escape closes (lib/useBackLayer.ts), focus goes back on close. Needs a positioned parent.
  */
 export function Sheet({
   open,
@@ -92,28 +92,24 @@ export function Sheet({
   scrim?: string;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  useBackLayer(open, onClose);
+  useBackLayer(open, onClose); // Escape too
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement as HTMLElement | null;
     // After the sheet has become visible: a hidden element can't take focus.
     const timer = setTimeout(() => closeRef.current?.focus(), 50);
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current();
-    document.addEventListener('keydown', onKey);
     return () => {
       clearTimeout(timer);
-      document.removeEventListener('keydown', onKey);
       opener?.focus();
     };
   }, [open]);
 
   return (
     <>
+      {/* Fixed, so on a wide screen it blurs the whole screen, not only the page's column. */}
       <div
         onClick={onClose}
-        className={`absolute inset-0 z-20 ${scrim} backdrop-blur-[10px] transition-opacity duration-200 ${
+        className={`fixed inset-0 z-20 ${scrim} backdrop-blur-[10px] transition-opacity duration-200 ${
           open ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       />
@@ -121,11 +117,12 @@ export function Sheet({
         role="dialog"
         aria-modal={open}
         aria-label={title}
-        className={`absolute inset-x-2.5 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[560px] rounded-[26px] border border-line bg-page px-[22px] pb-5 pt-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] ${
+        // On a wide screen, a dialog in the middle of the screen instead of a sheet at the bottom.
+        className={`absolute inset-x-2.5 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[560px] lg:inset-x-auto lg:bottom-auto lg:left-1/2 lg:top-1/2 lg:max-h-[calc(100dvh-4rem)] lg:w-[460px] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:overflow-y-auto rounded-[26px] border border-line bg-page px-[22px] pb-5 pt-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] ${
           open ? 'opacity-100' : 'invisible translate-y-6 scale-[.98] opacity-0'
         }`}
       >
-        <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-line" />
+        <div className="mx-auto mb-3 h-1 w-9 rounded-full bg-line lg:invisible" />
         <div className="mb-0.5 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-ink">{title}</h2>
           <button
@@ -145,30 +142,18 @@ export function Sheet({
   );
 }
 
-/**
- * The session's Options sheet (learning options). Each change is saved straight away; the session
- * reads the settings again at the start of each question.
- */
-export const SettingsSheet = memo(function SettingsSheet({
-  open,
-  onClose,
-  title = 'Options',
-}: {
-  open: boolean;
-  onClose: () => void;
-  /** "Learning options" when opened from the Settings page. */
-  title?: string;
-}) {
+/** The learning options themselves. Each change is saved straight away; a session reads them again at the start of each question. */
+export function LearningOptions({ reload }: { /** Read the saved settings again when this changes. */ reload?: unknown }) {
   const [s, setS] = useState<Settings>(loadSettings);
 
   useEffect(() => {
-    if (open) setS(loadSettings());
-  }, [open]);
+    setS(loadSettings());
+  }, [reload]);
 
   const set = (patch: Partial<Settings>) => setS(saveSettings(patch));
 
   return (
-    <Sheet open={open} onClose={onClose} title={title}>
+    <>
       <div id="opt-feedback" className={group}>Feedback</div>
       <Radios
         name="feedback"
@@ -213,6 +198,24 @@ export const SettingsSheet = memo(function SettingsSheet({
       <p className="mt-3 text-center text-[13px] text-muted">
         Settings will take effect from the next question.
       </p>
+    </>
+  );
+}
+
+/** The session's Options sheet (learning options). */
+export const SettingsSheet = memo(function SettingsSheet({
+  open,
+  onClose,
+  title = 'Options',
+}: {
+  open: boolean;
+  onClose: () => void;
+  /** "Learning options" when opened from the Settings page. */
+  title?: string;
+}) {
+  return (
+    <Sheet open={open} onClose={onClose} title={title}>
+      <LearningOptions reload={open} />
     </Sheet>
   );
 });

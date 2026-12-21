@@ -124,13 +124,7 @@ export function WindowFullScreen({
     still.forEach((a) => a.reverse());
     Promise.all((still.length ? still : morph(true)).map((a) => a.finished)).then(onClose, onClose);
   }, [morph, onClose]);
-  useBackLayer(true, close);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [close]);
+  useBackLayer(true, close); // Escape too
 
   // Pinch to zoom about the fingers; once zoomed in, drag off the window, or anywhere, to move it. Not zoomed in,
   // dragging off the window moves the sky.
@@ -272,7 +266,7 @@ export function WindowFullScreen({
       className="fixed inset-0 z-[15] flex touch-none select-none flex-col overflow-hidden"
     >
       <div data-fade className="absolute inset-0 -z-10 bg-black" />
-      <div data-fade className="relative z-20 mx-auto flex h-14 w-full max-w-[420px] shrink-0 items-center justify-end px-4">
+      <div data-fade className="relative z-20 mx-auto flex h-14 w-full max-w-[420px] shrink-0 items-center justify-end px-4 lg:max-w-none lg:px-6">
         <button onClick={onPlay} aria-label={playing ? 'Stop' : 'Play your history'} className={icon}>
           {playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
         </button>

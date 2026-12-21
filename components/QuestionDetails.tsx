@@ -83,30 +83,72 @@ export function AnswerHistory({ progress, id, onOpenSession }: { progress: Progr
  * A question's answer history on a page of its own, opened from the Catechism
  * page. Drawn over it, so Back returns to the question as it was left.
  */
-export function QuestionDetails({ id, onBack, onOpenSession }: { id: number; onBack: () => void; onOpenSession: (id: string) => void }) {
+export function QuestionDetails({
+  id,
+  onBack,
+  onOpenSession,
+  onStart,
+}: {
+  id: number;
+  onBack: () => void;
+  onOpenSession: (id: string) => void;
+  /** Practise this question (shown on a wide screen, where there's room beside the answers). */
+  onStart: (id: number) => void;
+}) {
   const [progress, setProgress] = useState<ProgressState | null>(null);
   useEffect(() => setProgress(loadProgress()), []);
+  // The proof texts, shown under the answer on a wide screen.
+  const [refs, setRefs] = useState<string[][]>([]);
+  useEffect(() => {
+    import('@/lib/scripture.json').then((m) => setRefs((m.default as Record<string, string[][]>)[id] ?? []));
+  }, [id]);
   const q = questions.find((x) => x.id === id)!;
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto max-w-[420px] overflow-y-auto overscroll-contain bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
-      <button onClick={onBack} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
-        <ChevronLeft size={26} />
-      </button>
-      <h1 className="mt-2 flex items-start gap-3 text-xl font-semibold leading-snug text-ink">
-        {/* No medal until it has been answered. */}
-        {progress && questionMark(progress, id) !== 'new' && (
-          <span className="mt-0.5">
-            <Medal level={questionMark(progress, id)} size={26} />
-          </span>
-        )}
-        <span>
-          <span className="text-accent">{id}.</span> {q.question}
-        </span>
-      </h1>
+    <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-page">
+      {/* On a wide screen: the question and its answer on the left, your answers to it on the right. */}
+      <div className="mx-auto max-w-[420px] px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4 lg:grid lg:max-w-[1280px] lg:grid-cols-2 lg:items-start lg:gap-x-16 lg:px-10 lg:pt-10">
+        <div>
+          <button onClick={onBack} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
+            <ChevronLeft size={26} />
+          </button>
+          <h1 className="mt-2 flex items-start gap-3 text-xl font-semibold leading-snug text-ink lg:text-2xl">
+            {/* No medal until it has been answered. */}
+            {progress && questionMark(progress, id) !== 'new' && (
+              <span className="mt-0.5">
+                <Medal level={questionMark(progress, id)} size={26} />
+              </span>
+            )}
+            <span>
+              <span className="text-accent">{id}.</span> {q.question}
+            </span>
+          </h1>
+          <div className="hidden lg:block">
+            <p className="mt-4 border-l-[3px] border-line py-1 pl-4 text-[17px] leading-relaxed text-[#444]">{q.answer}</p>
+            <button
+              onClick={() => onStart(id)}
+              className="mt-6 h-[50px] w-full max-w-[320px] cursor-pointer rounded-full border-0 bg-accent text-base font-semibold text-white"
+            >
+              Practise this question
+            </button>
+            {refs.length > 0 && (
+              <div className="mt-8">
+                <h2 className="mb-1 text-[11px] uppercase tracking-[1.2px] text-muted">Proof texts</h2>
+                {refs.map(([ref, verse]) => (
+                  <p key={ref} className="py-1.5 text-sm text-ink">
+                    {ref}
+                    <span className="mt-0.5 block leading-relaxed text-[#666]">{verse}</span>
+                  </p>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
 
-      <div className="mt-6">
-        {progress && <AnswerHistory progress={progress} id={id} onOpenSession={onOpenSession} />}
+        <div className="mt-6 lg:mt-14">
+          <h2 className="mb-3 hidden text-[11px] uppercase tracking-[1.2px] text-muted lg:block">Your answers</h2>
+          {progress && <AnswerHistory progress={progress} id={id} onOpenSession={onOpenSession} />}
+        </div>
       </div>
     </div>
   );

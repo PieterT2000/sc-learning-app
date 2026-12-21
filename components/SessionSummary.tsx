@@ -8,8 +8,9 @@ import type { SessionAnswer } from '@/lib/useSessionLog';
 import { nextSession } from '@/lib/questionSets';
 import { abortSpeech, speak } from '@/lib/tts';
 import { WordChips } from './WordChips';
+import { Tap } from './Tap';
 import { Medal } from './Medal';
-import { DockButton, GradeBar, SESSION_DONE_LINE } from './HandsFreeMode';
+import { DockButton, GradeBar, SESSION_DONE_LINE, SessionRail } from './HandsFreeMode';
 
 const LEVELS: readonly Level[] = ['gold', 'silver', 'bronze', 'none'];
 type Filter = Level | 'up' | null;
@@ -219,6 +220,16 @@ export function SessionSummary({
     moveTo(true);
   };
 
+  // From the list beside the page: show that question's answer in the list, opened, scrolled to.
+  // Gold answers aren't in the list until Gold is picked.
+  const showQuestion = (id: number) => {
+    const a = answers.find((x) => x.question.id === id);
+    setFilter(a?.result.level === 'gold' ? 'gold' : null);
+    setRevealed((s) => new Set(s).add(id));
+    moveTo(true);
+    setTimeout(() => document.getElementById(`review-q-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+  };
+
   // Back to the opening view: scroll up, or swipe down, at the top of the list.
   const back = () => {
     if (small && (listRef.current?.scrollTop ?? 0) === 0) {
@@ -250,8 +261,10 @@ export function SessionSummary({
   const unansweredList = filter === null || filter === 'none' ? unanswered : [];
 
   return (
-    <div className="fixed inset-0 z-10 bg-page">
-      <div ref={pageRef} className="relative mx-auto flex h-full max-w-[420px] flex-col">
+    // Laid out as the session was, its list of questions in the same place, now with every medal.
+    <div className="fixed inset-0 z-10 bg-page lg:flex lg:justify-center lg:gap-12 lg:px-10">
+      {questions.length > 1 && <SessionRail questions={questions} given={new Map(answers.map((a) => [a.question.id, a.result.level]))} onPick={showQuestion} />}
+      <div ref={pageRef} className="relative mx-auto flex h-full max-w-[420px] flex-col lg:mx-0 lg:max-w-[640px] lg:flex-1">
         <div className="flex-none px-[22px] pt-4">
           <h1 ref={h1Ref} className="mb-3.5 truncate text-[19px] font-semibold text-ink">{title}</h1>
           <div ref={barRef}>
@@ -329,7 +342,7 @@ export function SessionSummary({
 
             <p ref={hintRef} className={`text-center text-muted ${small ? 'mt-0.5' : 'mt-6'}`}>
               <span data-flip className={`inline-block ${small ? 'text-xs' : 'text-[15px]'}`}>
-                Tap a medal to filter
+                <Tap /> a medal to filter
               </span>
             </p>
           </div>
@@ -341,7 +354,7 @@ export function SessionSummary({
               className="min-h-0 flex-1 animate-rise overflow-y-auto motion-reduce:animate-none px-[22px] pb-5 pt-1 [scrollbar-width:none]"
             >
               {!showDetail && list.length + unansweredList.length > 0 && (
-                <p className="pt-3 text-center text-xs text-muted">Tap a question to see its answer</p>
+                <p className="pt-3 text-center text-xs text-muted"><Tap /> a question to see its answer</p>
               )}
               {[...list, ...unansweredList].map((item) => {
                 const a = 'result' in item ? item : null;
@@ -368,7 +381,7 @@ export function SessionSummary({
                   <div className="border-l-[3px] border-line py-1 pl-3 text-sm leading-relaxed text-[#444]">{q.answer}</div>
                 );
                 return (
-                  <div key={id} className="border-b border-line pb-[18px] pt-4">
+                  <div key={id} id={`review-q-${id}`} className="scroll-mt-2 border-b border-line pb-[18px] pt-4">
                     {showDetail ? (
                       head
                     ) : (
@@ -395,7 +408,7 @@ export function SessionSummary({
           )}
         </div>
 
-        <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-5">
+        <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around px-[18px] pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-5 lg:px-20 before:absolute before:inset-y-0 before:-left-[100vw] before:-right-[100vw] before:-z-10 before:border-t before:border-line before:bg-card">
           <DockButton label="Exit" onClick={() => leave(onDone)}>
             <X size={22} strokeWidth={2.25} aria-hidden />
           </DockButton>

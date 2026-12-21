@@ -8,6 +8,7 @@ import { setsCovering } from '@/lib/questionSets';
 import { loadSessions, unreached, type RunVia, type SessionOrigin, type SessionRecord, type SessionRun } from '@/lib/sessionStore';
 import { MARK_STYLE } from './markStyles';
 import { Sheet } from './SettingsSheet';
+import { useWide } from '@/lib/useWide';
 
 const ORIGIN: Record<SessionOrigin, string> = {
   'jump-in': 'Jump in',
@@ -49,14 +50,17 @@ function questionLines(run: SessionRun): { q: number; notes: string[]; level?: L
   return [...lines.values()];
 }
 
-/** One session, in the sheet: what it covered, each run and each question, and practising it again. */
+/** One session, in the sheet or (on a wide screen) beside the list: what it covered, each run and each question, and practising it again. */
 function SessionDetail({
   s,
+  inline = false,
   onOpenSets,
   onOpenQuestion,
   onRerun,
 }: {
   s: SessionRecord;
+  /** Beside the list, scrolling with the page, rather than scrolling inside a sheet. */
+  inline?: boolean;
   onOpenSets: (setIds: string[]) => void;
   onOpenQuestion: (id: number) => void;
   onRerun: (s: SessionRecord) => void;
@@ -68,7 +72,7 @@ function SessionDetail({
   const count = (l: Level) => answers.filter((a) => a === l).length;
   const finished = s.runs.at(-1)?.completed;
   return (
-    <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">
+    <div className={inline ? '' : '-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]'}>
       <p className="text-[13px] text-muted">
         {day(s.startedAt)}, {time(s.startedAt)}
         {duration(s) && ` · ${duration(s)}`}
@@ -130,7 +134,7 @@ function SessionDetail({
 
       <button
         onClick={() => onRerun(s)}
-        className="press-tint mt-5 flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] border-0 bg-accent text-base font-medium text-white"
+        className="press-tint mt-5 flex h-[50px] w-full cursor-pointer items-center justify-center gap-2 rounded-[14px] border-0 bg-accent text-base font-medium text-white lg:max-w-[320px]"
       >
         <RotateCcw size={18} aria-hidden /> Practise this session again
       </button>
@@ -160,10 +164,13 @@ export function SessionHistory({
   useEffect(() => {
     setSessions(loadSessions().reverse());
   }, []);
+  const wide = useWide();
   const [openId, setOpenId] = useState<string | null>(focus ?? null);
+  // On a wide screen a session always shows beside the list: the one picked, or else the latest.
+  const side = wide ? (sessions?.find((s) => s.id === openId) ?? sessions?.[0] ?? null) : null;
   // The sheet keeps showing its session while it slides away.
   const shown = useRef<SessionRecord | null>(null);
-  const open = sessions?.find((s) => s.id === openId) ?? null;
+  const open = wide ? null : (sessions?.find((s) => s.id === openId) ?? null);
   if (open) shown.current = open;
   const focused = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -178,7 +185,10 @@ export function SessionHistory({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] mx-auto max-w-[420px] overflow-y-auto overscroll-contain bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
+    <div className="fixed inset-0 z-[60] overflow-y-auto overscroll-contain bg-page">
+    {/* On a wide screen: the list on the left, the session picked beside it. */}
+    <div className="mx-auto max-w-[420px] px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4 lg:grid lg:max-w-[1280px] lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-x-16 lg:px-10 lg:pt-10">
+      <div className="lg:sticky lg:top-10">
       <div className="-ml-3 flex h-10 items-center gap-1.5">
         <button
           onClick={onBack}
@@ -200,20 +210,30 @@ export function SessionHistory({
               key={s.id}
               ref={s.id === focus ? focused : undefined}
               onClick={() => setOpenId(s.id)}
-              className={`press-tint flex w-full cursor-pointer items-center gap-3 border-0 border-b border-line bg-transparent py-[13px] text-left text-base text-ink ${
-                s.id === focus ? 'bg-accent-soft' : ''
+              aria-current={s.id === side?.id || undefined}
+              className={`press-tint flex w-full cursor-pointer items-center gap-3 border-0 border-b border-line py-[13px] text-left text-base text-ink lg:rounded-lg lg:border-b-0 lg:px-3 lg:py-2.5 ${
+                s.id === side?.id ? 'bg-accent/10 font-semibold' : s.id === focus && !wide ? 'bg-accent-soft' : 'bg-transparent'
               }`}
             >
               <span className="min-w-0 flex-1 truncate">{s.runs[0]?.title}</span>
-              <span className="flex-none text-[13px] text-muted">{time(s.startedAt)}</span>
-              <ChevronRight size={18} strokeWidth={2.25} className="flex-none text-accent" aria-hidden />
+              <span className="flex-none text-[13px] font-normal text-muted">{time(s.startedAt)}</span>
+              <ChevronRight size={18} strokeWidth={2.25} className="flex-none text-accent lg:hidden" aria-hidden />
             </button>
           ))}
         </section>
       ))}
+      </div>
+
+      {side && (
+        <section aria-label={side.runs[0]?.title} className="max-w-[720px] pt-1">
+          <h2 className="mb-1 text-2xl font-semibold text-ink">{side.runs[0]?.title}</h2>
+          <SessionDetail s={side} inline onOpenSets={onOpenSets} onOpenQuestion={onOpenQuestion} onRerun={onRerun} />
+        </section>
+      )}
+    </div>
 
       {/* As on Settings: the sheet is placed against the screen, not the page, which may be scrolled. */}
-      <div className={`fixed inset-0 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
+      <div className={`fixed inset-0 mx-auto max-w-[420px] lg:max-w-none ${open ? '' : 'pointer-events-none'}`}>
         <Sheet open={!!open} onClose={() => setOpenId(null)} title={shown.current?.runs[0]?.title ?? 'Session'}>
           {shown.current && <SessionDetail s={shown.current} onOpenSets={onOpenSets} onOpenQuestion={onOpenQuestion} onRerun={onRerun} />}
         </Sheet>
