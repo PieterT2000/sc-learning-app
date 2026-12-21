@@ -22,6 +22,7 @@ Still to build:
 - [ ] **PWA: check on real phones.** The manifest, icons and service worker are built (see the README). Still to check: Add to Home Screen on iOS and Android, that the icon and name look right, that the installed app asks for and keeps the microphone permission (iOS especially), and that it picks up a new deploy.
 - [ ] **First-run screen.** One screen explaining the voice loop, which also asks for mic permission.
 - [ ] **Review the grading dictionary.** Check each question in `lib/gradingDictionary.json` and set its `reviewed` flag.
+- [ ] **Ask testers to reset progress at launch.** Answers given before session history have no session, so a fresh start gives the fullest session history.
 - [ ] **Usage tracking.** OpenAI spend and Groq requests per day, Azure characters per month, and the client error rate, so we know before a limit or a budget runs out. `/api/transcribe` logs which service answered each request.
 
 ## After v1

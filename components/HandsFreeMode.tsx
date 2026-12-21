@@ -20,6 +20,7 @@ import {
   type Settings,
 } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
+import { logEvent } from '@/lib/sessionStore';
 import { WordChips } from './WordChips';
 import { MARK_STYLE } from './markStyles';
 import { AnswerEditor } from './AnswerEditor';
@@ -282,9 +283,10 @@ export function HandsFreeMode({
   const requestSkip = useCallback(() => {
     if (skipRequestedRef.current) return;
     skipRequestedRef.current = true;
+    logEvent({ kind: 'cut-short', q: questions[currentIndexRef.current].id });
     abortSpeech();
     onSkipRef.current?.();
-  }, []);
+  }, [questions]);
 
   /**
    * After a result: with Hands-free on, the ring counts down `ms` (stopping
@@ -511,7 +513,7 @@ export function HandsFreeMode({
   // Everything downstream of "we have a scored answer" - shared by the spoken
   // path (handleAnswer) and the edit screen (submitDraft).
   const presentResult = useCallback(
-    async (scored: Grade, answerText: string) => {
+    async (scored: Grade, answerText: string, box = false) => {
       const q = questions[currentIndexRef.current];
       const settings = appliedRef.current;
       setTyping(false);
@@ -521,7 +523,7 @@ export function HandsFreeMode({
       setPhase('result');
       resultAtRef.current = performance.now();
 
-      record(q, scored, answerText);
+      record(q, scored, answerText, box);
       // The review page reads this out on arrival: fetch it now so it starts at once.
       if (currentIndexRef.current === questions.length - 1) prefetchSpeech(SESSION_DONE_LINE);
 
@@ -668,20 +670,22 @@ export function HandsFreeMode({
     const text = draft.trim();
     if (!text) return;
     noAnswerCountRef.current = 0;
-    await presentResult(gradeAnswer(questions[currentIndexRef.current], text), text);
+    await presentResult(gradeAnswer(questions[currentIndexRef.current], text), text, true);
   }, [draft, questions, presentResult]);
 
   // Throws the current answer away and asks the question again (voice command "restart").
   const repeatQuestion = useCallback(() => {
+    logEvent({ kind: 'restart', q: questions[currentIndexRef.current].id });
     abortSpeech();
     teardownAudio();
     void moveRef.current('restart', () => goToQuestion(currentIndexRef.current));
-  }, [goToQuestion, teardownAudio]);
+  }, [goToQuestion, teardownAudio, questions]);
 
   // Moves on without grading this question.
   const skipQuestion = useCallback(() => {
     // Not once the answer is being checked.
     if (phase === 'transcribing' || phase === 'result' || (isListening && captureFinishedRef.current)) return;
+    logEvent({ kind: 'skip', q: questions[currentIndexRef.current].id });
     abortSpeech();
     teardownAudio();
     if (currentIndexRef.current < questions.length - 1) {

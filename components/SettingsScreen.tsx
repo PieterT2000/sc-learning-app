@@ -1,8 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { MARK_LABELS, MARK_BLURBS, resetProgress } from '@/lib/progressStore';
+import { clearSessions } from '@/lib/sessionStore';
 import { gradeAnswer } from '@/lib/scoring';
 import { MARK_STYLE } from './markStyles';
 import { Sheet, SettingsSheet } from './SettingsSheet';
@@ -36,14 +37,18 @@ const GRADING_EXAMPLES = [
 });
 
 // Groups of rows, as in design/home/home-v2.html.
-// A row with an `href` opens a page of its own instead of a sheet.
-type Row = { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean } | { href: string; label: string; icon: LucideIcon };
+// A row with an `href` opens a page of its own instead of a sheet; one with `page` opens a page drawn over Settings.
+type Row =
+  | { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean }
+  | { href: string; label: string; icon: LucideIcon }
+  | { page: 'history'; label: string; icon: LucideIcon };
 const GROUPS: [string, Row[]][] = [
   [
     'Learning',
     [
       { id: 'options', label: 'Learning options', icon: MoreHorizontal },
       { id: 'grading', label: 'How grading works', icon: Medal },
+      { page: 'history', label: 'Session history', icon: History },
     ],
   ],
   ['Help', [{ id: 'mic', label: 'Microphone test', icon: Mic }]],
@@ -52,7 +57,7 @@ const GROUPS: [string, Row[]][] = [
 ];
 
 /** The Settings page: a list of rows, each opening a sheet. */
-export function SettingsScreen({ onBack }: { onBack: () => void }) {
+export function SettingsScreen({ onBack, onOpenHistory }: { onBack: () => void; onOpenHistory: () => void }) {
   const [open, setOpen] = useState<Open>(null);
   const [armed, setArmed] = useState(false); // Reset needs a second tap
   const close = () => {
@@ -63,6 +68,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
   const reset = () => {
     if (!armed) return setArmed(true);
     resetProgress();
+    clearSessions();
     onBack(); // Home shows the cleared window
   };
 
@@ -99,6 +105,10 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
               <a key={row.href} href={row.href} className={className}>
                 {inner}
               </a>
+            ) : 'page' in row ? (
+              <button key={row.page} onClick={onOpenHistory} className={className}>
+                {inner}
+              </button>
             ) : (
               <button key={row.id} onClick={() => setOpen(row.id)} className={className}>
                 {inner}
@@ -141,7 +151,7 @@ export function SettingsScreen({ onBack }: { onBack: () => void }) {
         </Sheet>
 
         <Sheet open={open === 'reset'} onClose={close} title="Reset progress">
-          <p className="mt-3 text-[15px] text-ink">Clears every pane of your window.</p>
+          <p className="mt-3 text-[15px] text-ink">Clears every pane of your window, and your session history.</p>
           <button
             onClick={reset}
             className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-diff-bad text-base font-medium ${

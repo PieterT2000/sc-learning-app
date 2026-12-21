@@ -54,6 +54,8 @@ export interface Attempt {
    * -1 missing); missing for attempts made before chips were kept.
    */
   chips?: [WordOp, string][];
+  /** The session it was given in (lib/sessionStore.ts); missing for answers from before sessions were kept. */
+  session?: string;
 }
 
 export interface ProgressState {
@@ -225,7 +227,8 @@ export function progressAt(state: ProgressState, t: number): ProgressState {
 export function recordAnswer(
   questionId: number,
   level: Level,
-  diffs?: { op: WordOp; word: string }[]
+  diffs?: { op: WordOp; word: string }[],
+  session?: string | null
 ): { before: Mark; after: Mark } {
   const state = loadProgress();
   const prev = state.questions[questionId];
@@ -244,7 +247,12 @@ export function recordAnswer(
     // of attempts fit); trim old chips or move them to a server if storage ever fills.
     history: [
       ...(prev?.history ?? []),
-      { level, at: now, ...(diffs && { chips: diffs.map((d): [WordOp, string] => [d.op, d.word]) }) },
+      {
+        level,
+        at: now,
+        ...(diffs && { chips: diffs.map((d): [WordOp, string] => [d.op, d.word]) }),
+        ...(session && { session }),
+      },
     ],
   };
   state.totalAttempts += 1;

@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { ChevronDown, ChevronLeft } from 'lucide-react';
-import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type ProgressState } from '@/lib/progressStore';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Attempt, type ProgressState } from '@/lib/progressStore';
+import { loadSessions } from '@/lib/sessionStore';
 import { MARK_STYLE } from './markStyles';
 import { Medal } from './Medal';
 import { WordChips } from './WordChips';
@@ -11,8 +12,43 @@ const questions = getAllQuestions();
 const dateOf = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
+/** One answer: its time and grade. Tap it to see its chips and its session; older answers may have neither and just show their grade. */
+function AnswerRow({ h, session, onOpenSession }: { h: Attempt; session: string | null; onOpenSession: (id: string) => void }) {
+  const opens = !!(h.chips || session);
+  return (
+    <details className="group">
+      <summary
+        className={`flex list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden ${opens ? 'cursor-pointer' : 'pointer-events-none'}`}
+      >
+        <span className="text-muted">{dateOf(h.at)}</span>
+        <span className="flex items-center gap-1">
+          <span className={`font-semibold ${MARK_STYLE[h.level].text}`}>{MARK_LABELS[h.level]}</span>
+          {opens && <ChevronDown size={16} aria-hidden className="text-muted transition-transform group-open:rotate-180" />}
+        </span>
+      </summary>
+      {h.chips && (
+        <WordChips
+          diffs={h.chips.map(([op, word]) => ({ op, word }))}
+          info={false}
+          className="mt-2 rounded-xl bg-card p-3 text-[15px] leading-[1.8]"
+        />
+      )}
+      {session && (
+        <button
+          onClick={() => onOpenSession(session)}
+          className="press-tint ml-auto mt-1.5 flex cursor-pointer items-center gap-0.5 border-0 bg-transparent py-1 text-sm font-medium text-accent"
+        >
+          View session
+          <ChevronRight size={16} strokeWidth={2.25} aria-hidden />
+        </button>
+      )}
+    </details>
+  );
+}
+
 /** The question's medal, how many times it has been answered and the grade and time of each answer, newest first; tap one to see its chips. */
-export function AnswerHistory({ progress, id }: { progress: ProgressState; id: number }) {
+export function AnswerHistory({ progress, id, onOpenSession }: { progress: ProgressState; id: number; onOpenSession: (id: string) => void }) {
+  const [sessionIds] = useState(() => new Set(loadSessions().map((s) => s.id)));
   const stats = progress.questions[id];
   const mark = questionMark(progress, id);
   const history = [...(stats?.history ?? [])].reverse();
@@ -29,25 +65,7 @@ export function AnswerHistory({ progress, id }: { progress: ProgressState; id: n
         <ol className="mt-2.5">
           {history.map((h, i) => (
             <li key={i} className="border-b border-line py-1.5 text-sm last:border-b-0">
-              {/* Tap an answer to see its chips; answers from before chips were kept just show their grade. */}
-              <details className="group">
-                <summary
-                  className={`flex list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden ${h.chips ? 'cursor-pointer' : 'pointer-events-none'}`}
-                >
-                  <span className="text-muted">{dateOf(h.at)}</span>
-                  <span className="flex items-center gap-1">
-                    <span className={`font-semibold ${MARK_STYLE[h.level].text}`}>{MARK_LABELS[h.level]}</span>
-                    {h.chips && <ChevronDown size={16} aria-hidden className="text-muted transition-transform group-open:rotate-180" />}
-                  </span>
-                </summary>
-                {h.chips && (
-                  <WordChips
-                    diffs={h.chips.map(([op, word]) => ({ op, word }))}
-                    info={false}
-                    className="mt-2 rounded-xl bg-card p-3 text-[15px] leading-[1.8]"
-                  />
-                )}
-              </details>
+              <AnswerRow h={h} session={h.session && sessionIds.has(h.session) ? h.session : null} onOpenSession={onOpenSession} />
             </li>
           ))}
         </ol>
@@ -65,7 +83,7 @@ export function AnswerHistory({ progress, id }: { progress: ProgressState; id: n
  * A question's answer history on a page of its own, opened from the Catechism
  * page. Drawn over it, so Back returns to the question as it was left.
  */
-export function QuestionDetails({ id, onBack }: { id: number; onBack: () => void }) {
+export function QuestionDetails({ id, onBack, onOpenSession }: { id: number; onBack: () => void; onOpenSession: (id: string) => void }) {
   const [progress, setProgress] = useState<ProgressState | null>(null);
   useEffect(() => setProgress(loadProgress()), []);
   const q = questions.find((x) => x.id === id)!;
@@ -88,7 +106,7 @@ export function QuestionDetails({ id, onBack }: { id: number; onBack: () => void
       </h1>
 
       <div className="mt-6">
-        {progress && <AnswerHistory progress={progress} id={id} />}
+        {progress && <AnswerHistory progress={progress} id={id} onOpenSession={onOpenSession} />}
       </div>
     </div>
   );

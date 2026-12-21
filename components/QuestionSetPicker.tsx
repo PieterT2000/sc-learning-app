@@ -34,17 +34,20 @@ export function QuestionSetPicker({
   onBack,
   onStart,
   onOpenQuestion,
+  chooseFirst = [],
 }: {
   onBack: () => void;
   onStart: (ids: number[], title: string, from?: DOMRect) => void;
   /** The Catechism page, opened at this question. */
   onOpenQuestion: (id: number) => void;
+  /** Areas chosen as the page opens (from session history). */
+  chooseFirst?: string[];
 }) {
-  const [chosenIds, setChosenIds] = useState<string[]>([]);
+  const [chosenIds, setChosenIds] = useState<string[]>(chooseFirst);
   const [progress, setProgress] = useState<ProgressState | null>(null);
   useEffect(() => setProgress(loadProgress()), []);
   // After a hold, taps add or remove areas instead of choosing just one, until nothing is chosen.
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState(chooseFirst.length > 1);
   useEffect(() => {
     if (!chosenIds.length) setPicking(false);
   }, [chosenIds]);

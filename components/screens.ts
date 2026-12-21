@@ -6,3 +6,4 @@ export { QuestionSetPicker } from './QuestionSetPicker';
 export { CatechismScreen } from './CatechismScreen';
 export { SessionSummary } from './SessionSummary';
 export { QuestionDetails } from './QuestionDetails';
+export { SessionHistory } from './SessionHistory';
