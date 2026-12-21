@@ -287,7 +287,7 @@ export interface Settings {
   readAnswer: boolean;
   /** How long a quiet pause lasts before the answer is checked. */
   listenWait: ListenWait;
-  /** 'review' means "Edit text before submitting" is on. */
+  /** Speak, speak and edit the words before submitting ('review'), or type (the microphone is never opened). */
   answerStyle: AnswerStyle;
   /** After the result, count down to the next question by itself. Off: tap Next. */
   handsFree: boolean;
@@ -295,7 +295,7 @@ export interface Settings {
   sayDone: boolean;
 }
 
-export type AnswerStyle = 'hands-free' | 'review';
+export type AnswerStyle = 'hands-free' | 'review' | 'type';
 
 const DEFAULT_SETTINGS: Settings = {
   feedbackLevel: DEFAULT_FEEDBACK_LEVEL,

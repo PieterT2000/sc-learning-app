@@ -1,7 +1,7 @@
 'use client';
 
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
-import { loadSettings, saveSettings, type Settings } from '@/lib/progressStore';
+import { loadSettings, saveSettings, type AnswerStyle, type Settings } from '@/lib/progressStore';
 import { FEEDBACK_LEVELS } from '@/lib/feedbackLevels';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { FOREVER_STEP, listenWaitFromStep, listenWaitLabel, listenWaitStep } from '@/lib/handsFreeConfig';
@@ -9,6 +9,12 @@ import { X } from 'lucide-react';
 
 const group = 'mt-3.5 text-[11px] uppercase tracking-[1.2px] text-muted';
 const row = 'flex w-full items-center justify-between border-b border-[#ececec] py-2.5 text-[15px]';
+
+const ANSWER_STYLES: ReadonlyArray<{ id: AnswerStyle; label: string }> = [
+  { id: 'hands-free', label: 'Speak' },
+  { id: 'review', label: 'Speak and edit' },
+  { id: 'type', label: 'Type' },
+];
 
 function Toggle({ label, on, onChange, last }: { label: string; on: boolean; onChange: (on: boolean) => void; last?: boolean }) {
   return (
@@ -40,7 +46,7 @@ function Radios<T extends string>({
   name: string;
   /** id of the heading that names the group */
   labelledBy: string;
-  options: ReadonlyArray<{ id: T; label: string; blurb: string }>;
+  options: ReadonlyArray<{ id: T; label: string; blurb?: string }>;
   value: T;
   onChange: (v: T) => void;
   last?: boolean;
@@ -60,7 +66,7 @@ function Radios<T extends string>({
             <span className="h-2.5 w-2.5 scale-0 rounded-full bg-accent transition-transform" />
           </span>
           {o.label}
-          <span className="sr-only">, {o.blurb}</span>
+          {o.blurb && <span className="sr-only">, {o.blurb}</span>}
         </label>
       ))}
     </div>
@@ -174,13 +180,15 @@ export const SettingsSheet = memo(function SettingsSheet({
       </p>
       <Toggle label="Read answer back" on={s.readAnswer} onChange={(readAnswer) => set({ readAnswer })} last />
 
-      <div className={group}>Answering</div>
-      <Toggle label="Hands-free" on={s.handsFree} onChange={(handsFree) => set({ handsFree })} />
-      <Toggle
-        label="Edit text before submitting"
-        on={s.answerStyle === 'review'}
-        onChange={(on) => set({ answerStyle: on ? 'review' : 'hands-free' })}
+      <div id="opt-answering" className={group}>Answering</div>
+      <Radios
+        name="answer"
+        labelledBy="opt-answering"
+        options={ANSWER_STYLES}
+        value={s.answerStyle}
+        onChange={(answerStyle) => set({ answerStyle })}
       />
+      <Toggle label="Hands-free" on={s.handsFree} onChange={(handsFree) => set({ handsFree })} />
       <Toggle label="Voice commands" on={s.sayDone} onChange={(sayDone) => set({ sayDone })} last />
 
       <div className="flex items-center justify-between">

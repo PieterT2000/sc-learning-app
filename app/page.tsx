@@ -6,7 +6,7 @@ import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
 import { useBackLayer } from '@/lib/useBackLayer';
-import { getSessionQuestions, type CatechismQuestion } from '@/lib/progressStore';
+import { getSessionQuestions, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { idsForQuestionSet, questionSetById } from '@/lib/questionSets';
 import { beginRun, beginSession, endRun, endSession as closeSessionRecord, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
@@ -53,13 +53,14 @@ export default function Home() {
     import('@/components/screens').then(setScreens);
   }, []);
 
-  // Every permission is asked for up front: the microphone as the app opens, and the phone's
-  // motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
+  // Every permission is asked for up front: the microphone as the app opens (unless answers are
+  // typed), and the phone's motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
   useEffect(() => {
-    navigator.mediaDevices
-      ?.getUserMedia({ audio: true })
-      .then((s) => s.getTracks().forEach((t) => t.stop()))
-      .catch(() => {});
+    if (loadSettings().answerStyle !== 'type')
+      navigator.mediaDevices
+        ?.getUserMedia({ audio: true })
+        .then((s) => s.getTracks().forEach((t) => t.stop()))
+        .catch(() => {});
     window.addEventListener('pointerup', askForTilt, { once: true });
     return () => window.removeEventListener('pointerup', askForTilt);
   }, []);
