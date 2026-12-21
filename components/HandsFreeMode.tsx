@@ -3,8 +3,8 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
 import { resultUtterances } from '@/lib/resultSpeech';
-import { getSupportedMimeType, extensionForMimeType } from '@/lib/audioFormat';
-import { transcribeAudio } from '@/lib/transcribeAudio';
+import { getSupportedMimeType, extensionForMimeType, labelAudio, isAppleMobile } from '@/lib/audioFormat';
+import { transcribeAudio, TranscribeError } from '@/lib/transcribeAudio';
 import { speak, abortSpeech, setSpeechMuted, prefetchSpeech } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
@@ -25,6 +25,9 @@ import { WordChips } from './WordChips';
 import { MARK_STYLE } from './markStyles';
 import { AnswerEditor } from './AnswerEditor';
 import { SettingsSheet } from './SettingsSheet';
+
+/** A recording smaller than this holds no sound: even a second of speech is several times larger. */
+const MIN_RECORDING_BYTES = 1000;
 
 // Lucide icons, drawn a little thinner than their default 2 to sit with Noto Serif.
 const ICON = { strokeWidth: 2.25, 'aria-hidden': true } as const;
@@ -147,6 +150,8 @@ export function HandsFreeMode({
   const [typing, setTyping] = useState(false); // the keyboard is up on the edit screen
   // Persistent (session-long) fallback, shown as the text box's placeholder.
   const [degraded, setDegraded] = useState<'' | 'no-mic' | 'stt-down'>('');
+  // Why the first transcription failed, shown under the text box so a phone's failure can be read off its screen.
+  const [sttDetail, setSttDetail] = useState('');
   const [typeFallback, setTypeFallback] = useState(false); // two misses in a row: typing instead
   // The ring: fills during silence while listening, counts down to the next question on a result.
   const [ring, setRing] = useState(0);
@@ -180,6 +185,7 @@ export function HandsFreeMode({
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
+  const loudestRef = useRef(0); // the loudest the mic got while listening to this answer
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
   const currentIndexRef = useRef(0);
   const hasSpokenRef = useRef(false);
@@ -209,7 +215,8 @@ export function HandsFreeMode({
   const startListener = useCallback(() => {
     const stream = streamRef.current;
     // Voice commands ("done", "skip", ...) can be switched off in Options.
-    if (!appliedRef.current.sayDone || !stream || listenerRef.current) return;
+    // On an iPhone a second recorder on the same stream is the suspect for answers coming back empty, so no voice commands there.
+    if (!appliedRef.current.sayDone || !stream || listenerRef.current || isAppleMobile()) return;
     listenerRef.current = startTriggerListener(stream, mimeTypeRef.current, (command) =>
       commandRef.current(command)
     );
@@ -368,17 +375,25 @@ export function HandsFreeMode({
     if (!streamRef.current) return;
     // On an iPhone, playing the question's audio leaves the open mic recording silence while
     // it still reports itself live; a new stream hears again. So each listen opens a new one.
+    // The old one is let go first: opened beside it, the new stream shares its capture and goes
+    // silent too once the old one is stopped (the mic test opens them in this order, and hears).
     const turn = turnRef.current;
+    streamRef.current.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
     const fresh = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-    if (!activeRef.current || turn !== turnRef.current || !streamRef.current) {
+    if (!activeRef.current || turn !== turnRef.current) {
       fresh?.getTracks().forEach((t) => t.stop());
       return;
     }
-    if (fresh) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = fresh;
+    if (!fresh) {
+      // The mic can't be opened again (permission taken back, or in use elsewhere): carry on typed.
+      micAvailableRef.current = false;
+      setDegraded('no-mic');
+      startTyping();
+      return;
     }
-    const stream = streamRef.current;
+    streamRef.current = fresh;
+    const stream = fresh;
 
     const mimeType = getSupportedMimeType();
     mimeTypeRef.current = mimeType;
@@ -393,6 +408,7 @@ export function HandsFreeMode({
     silenceStartRef.current = null;
     heldSinceRef.current = null;
     listenStartRef.current = performance.now();
+    loudestRef.current = 0;
     const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(
       appliedRef.current.listenWait
     );
@@ -411,6 +427,7 @@ export function HandsFreeMode({
       if (!activeRef.current || captureFinishedRef.current) return;
       if (recorder.state !== 'recording') return; // on hold
       setMicLevel(rms);
+      loudestRef.current = Math.max(loudestRef.current, rms);
 
       const now = performance.now();
       const speaking = rms > CFG.speechRmsThreshold;
@@ -613,12 +630,28 @@ export function HandsFreeMode({
     const turn = turnRef.current;
     setPhase('transcribing');
     let heard: string;
+    const mimeType = mimeTypeRef.current || 'audio/webm';
+    const recorded = new Blob(chunksRef.current, { type: chunksRef.current[0]?.type || mimeType });
+    const { blob, head } = await labelAudio(recorded);
+    const track = streamRef.current?.getAudioTracks()[0];
+    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${track ? `${track.readyState}${track.muted ? ', muted' : ''}` : 'closed'}, voice commands ${listenerRef.current ? 'on' : 'off'}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
+    // A recording with no sound in it (a few bytes of file ending) isn't the service being down:
+    // ask again, and after a second miss offer typing, as for any answer not heard.
+    if (blob.size < MIN_RECORDING_BYTES) {
+      setSttDetail(`Nothing was recorded (${facts})`);
+      await handleNoAnswer();
+      return;
+    }
     try {
-      const mimeType = mimeTypeRef.current || 'audio/webm';
-      const blob = new Blob(chunksRef.current, { type: mimeType });
-      heard = await transcribeAudio(blob, `answer.${extensionForMimeType(mimeType)}`, q.id);
+      heard = await transcribeAudio(blob, `answer.${extensionForMimeType(blob.type || mimeType)}`, q.id);
     } catch (err) {
       console.error(err);
+      setSttDetail(`${err instanceof Error ? err.message : String(err)} (${facts})`);
+      // The service said the file itself was no good: that is this recording, not an outage.
+      if (err instanceof TranscribeError && err.status === 400) {
+        if (activeRef.current && turn === turnRef.current) await handleNoAnswer();
+        return;
+      }
       if (!activeRef.current || turn !== turnRef.current) return;
       // Transcription service unreachable (rate limit / outage). Stop recording
       // for the rest of the session and let them type - the diff and scoring
@@ -1165,6 +1198,9 @@ export function HandsFreeMode({
                   onSubmit={() => void submitDraft()}
                   placeholder={placeholder}
                 />
+                {(degraded === 'stt-down' || typeFallback) && sttDetail && (
+                  <p className="mt-2 break-words text-xs text-muted">Reason: {sttDetail}</p>
+                )}
                 {typeFallback && !typing && (
                   <button
                     onClick={(e) => {
