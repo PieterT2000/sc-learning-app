@@ -449,7 +449,28 @@ export function HandsFreeMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finishCapture, startListener, syncHold]);
 
-  // The edit screen, empty: for typing when there's no mic or no transcription.
+  // Opens the session's mic. A refusal is remembered: the session carries on typed and doesn't ask again.
+  const openMic = useCallback(async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (!activeRef.current) {
+        // Ended while the permission prompt was up.
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      streamRef.current = stream;
+      micAvailableRef.current = true;
+    } catch (err) {
+      console.error(err);
+      // No mic (denied, or an insecure context on a phone). The session still
+      // runs - questions are read aloud and answers are typed.
+      micAvailableRef.current = false;
+      setDegraded('no-mic');
+    }
+  }, []);
+
+  // The edit screen, empty: for typing when there's no mic or no transcription, or answers are typed.
+
   // Tapping the box brings up the keyboard (it can't be opened outside a tap on iOS).
   const startTyping = useCallback(() => {
     setDraft('');
@@ -486,10 +507,18 @@ export function HandsFreeMode({
       prefetchSpeech(questions[qIndex + 1]?.question);
       await speak(questions[qIndex].question);
       if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
+      // Answer by can change mid-session: Type lets go of the mic, Speak opens it again.
+      if (appliedRef.current.answerStyle === 'type') {
+        streamRef.current?.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+      } else if (!streamRef.current && micAvailableRef.current && !sttDownRef.current) {
+        await openMic();
+        if (!activeRef.current || turn !== turnRef.current) return;
+      }
       if (micAvailableRef.current && streamRef.current && !sttDownRef.current) void startCapture();
-      else startTyping(); // no mic (or STT is down) - type the answer
+      else startTyping(); // typed answers, no mic, or STT is down - type the answer
     },
-    [startCapture, startTyping, questions]
+    [startCapture, startTyping, openMic, questions]
   );
 
   const handleNoAnswer = useCallback(async () => {
@@ -625,27 +654,12 @@ export function HandsFreeMode({
 
   const startSession = useCallback(async () => {
     activeRef.current = true;
-
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!activeRef.current) {
-        // Ended while the permission prompt was up.
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      streamRef.current = stream;
-      micAvailableRef.current = true;
-      void acquireWakeLock(); // keep the screen on for the whole session
-    } catch (err) {
-      console.error(err);
-      // No mic (denied, or an insecure context on a phone). The session still
-      // runs - questions are read aloud and answers are typed.
-      micAvailableRef.current = false;
-      setDegraded('no-mic');
-    }
-
+    // Typed answers never open the mic.
+    if (loadSettings().answerStyle !== 'type') await openMic();
+    if (!activeRef.current) return;
+    void acquireWakeLock(); // keep the screen on for the whole session
     await goToQuestion(0);
-  }, [goToQuestion, acquireWakeLock]);
+  }, [goToQuestion, acquireWakeLock, openMic]);
 
   // The first question's audio is fetched while the session opens.
   useEffect(() => prefetchSpeech(questions[0]?.question), [questions]);
