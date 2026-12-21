@@ -107,14 +107,15 @@ export function SessionSummary({
     if (next) leave(() => onNext(next.title, next.ids, (btn.firstElementChild ?? btn).getBoundingClientRect()), btn);
   };
 
-  const count = (l: Level) => answers.filter((a) => a.result.level === l).length;
+  // Questions skipped or never reached count as ungraded: in the ungraded count and list, and both retry buttons.
+  const answeredIds = new Set(answers.map((a) => a.question.id));
+  const unanswered = questions.filter((q) => !answeredIds.has(q.id));
+  const unansweredIds = unanswered.map((q) => q.id);
+  const count = (l: Level) => answers.filter((a) => a.result.level === l).length + (l === 'none' ? unanswered.length : 0);
   const improved = answers.filter(isUp);
   const toReview = answers
     .filter((a) => a.result.level !== 'gold')
     .sort((a, b) => LEVEL_RANK[a.result.level] - LEVEL_RANK[b.result.level]);
-  // Questions the session never reached count as ungraded, so both retry buttons pick them up.
-  const answeredIds = new Set(answers.map((a) => a.question.id));
-  const unansweredIds = questions.map((q) => q.id).filter((id) => !answeredIds.has(id));
   const ungradedIds = [...answers.filter((a) => a.result.level === 'none').map((a) => a.question.id), ...unansweredIds];
   const belowGoldIds = [...answers.filter((a) => a.result.level !== 'gold').map((a) => a.question.id), ...unansweredIds];
 
@@ -246,6 +247,7 @@ export function SessionSummary({
     } ${empty ? 'opacity-20' : filter && !selected ? 'opacity-40' : ''}`;
 
   const list = filter === null ? toReview : filter === 'up' ? improved : answers.filter((a) => a.result.level === filter);
+  const unansweredList = filter === null || filter === 'none' ? unanswered : [];
 
   return (
     <div className="fixed inset-0 z-10 bg-page">
@@ -338,24 +340,32 @@ export function SessionSummary({
               {...swipe}
               className="min-h-0 flex-1 animate-rise overflow-y-auto motion-reduce:animate-none px-[22px] pb-5 pt-1 [scrollbar-width:none]"
             >
-              {!showDetail && list.length > 0 && (
+              {!showDetail && list.length + unansweredList.length > 0 && (
                 <p className="pt-3 text-center text-xs text-muted">Tap a question to see its answer</p>
               )}
-              {list.map((a) => {
-                const id = a.question.id;
+              {[...list, ...unansweredList].map((item) => {
+                const a = 'result' in item ? item : null;
+                const q = a ? a.question : (item as CatechismQuestion);
+                const id = q.id;
                 const head = (
                   <>
                     <div className="mb-2 flex items-center gap-2.5 text-[13px] text-muted">
-                      <Medal level={a.result.level} size={22} up={isUp(a)} />
+                      <Medal level={a?.result.level ?? 'none'} size={22} up={!!a && isUp(a)} />
                       Question {id}
-                      {filter === 'up' && (
+                      {!a && <span className="ml-auto">Not answered</span>}
+                      {a && filter === 'up' && (
                         <span className="ml-auto flex items-center gap-[5px]">
                           <Medal level={a.before} size={16} /> → <Medal level={a.after} size={20} />
                         </span>
                       )}
                     </div>
-                    <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{a.question.question}</p>
+                    <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{q.question}</p>
                   </>
+                );
+                const detail = a ? (
+                  <Detail a={a} />
+                ) : (
+                  <div className="border-l-[3px] border-line py-1 pl-3 text-sm leading-relaxed text-[#444]">{q.answer}</div>
                 );
                 return (
                   <div key={id} className="border-b border-line pb-[18px] pt-4">
@@ -372,11 +382,11 @@ export function SessionSummary({
                         {head}
                       </button>
                     )}
-                    {(showDetail || revealed.has(id)) && <Detail a={a} />}
+                    {(showDetail || revealed.has(id)) && detail}
                   </div>
                 );
               })}
-              {filter === null && !list.length && (
+              {filter === null && !list.length && !unansweredList.length && (
                 <p className="pt-6 text-center text-[15px] text-muted">
                   {answers.length ? 'Every answer was gold.' : 'No questions were answered.'}
                 </p>
