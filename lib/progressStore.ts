@@ -291,7 +291,7 @@ export interface Settings {
   answerStyle: AnswerStyle;
   /** After the result, count down to the next question by itself. Off: tap Next. */
   handsFree: boolean;
-  /** Voice commands ("done", "skip", "restart", "end session"). */
+  /** Voice commands ("Submit", "Skip", "Restart", "End session"). */
   sayDone: boolean;
 }
 
