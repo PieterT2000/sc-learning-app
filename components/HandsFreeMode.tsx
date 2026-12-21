@@ -1300,8 +1300,8 @@ export function HandsFreeMode({
             <DockButton label="End session" onClick={() => endSession()}>
               <X size={22} {...ICON} />
             </DockButton>
-            {phase !== 'result' && (
-              // Clears what was heard, reads the question again and listens again.
+            {phase !== 'result' && applied.answerStyle !== 'type' && (
+              // Clears what was heard, reads the question again and listens again. Nothing to clear when answers are typed.
               <DockButton label="Restart" onClick={(e) => { spin(e, [{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], 650); repeatQuestion(); }} disabled={phase === 'transcribing' || phase === 'off'}>
                 <RotateCcw size={21} {...ICON} />
               </DockButton>
