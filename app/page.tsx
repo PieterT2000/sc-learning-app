@@ -6,11 +6,10 @@ import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
 import { useBackLayer } from '@/lib/useBackLayer';
-import { getSessionQuestions, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
+import { getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
-import type { JumpIn } from '@/lib/jumpIn';
-import { idsForQuestionSet, questionSetById } from '@/lib/questionSets';
-import { beginRun, beginSession, endRun, endSession as closeSessionRecord, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
+import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
+import { beginRun, beginSession, endRun, endSession as closeSessionRecord, loadSessions, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
 
 type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'developer' | 'picker' | 'catechism';
 
@@ -96,9 +95,10 @@ export default function Home() {
     startSession(questions, from);
   };
 
-  // Jump in runs what it recommended (lib/jumpIn.ts), the first questions until it has.
+  // Jump in runs what it recommended (lib/jumpIn.ts), worked out afresh if the button had none yet.
   const jumpIn = (jump: JumpIn | null, from?: DOMRect) => {
-    startIds('jump-in', jump?.title ?? questionSetById('c1').label, jump?.ids ?? idsForQuestionSet('c1'), from, undefined, true);
+    const { title, ids } = jump ?? recommendJumpIn(loadProgress(), loadSessions());
+    startIds('jump-in', title, ids, from, undefined, true);
   };
 
   const backHome = () => goTo(() => setView('home'), 'back');

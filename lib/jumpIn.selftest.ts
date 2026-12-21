@@ -3,7 +3,7 @@
  *
  *   npm run test:jumpin
  */
-import { recommendJumpIn, rangeLabel, titleFor, SESSION_SIZE, RESUME_WITHIN_DAYS, STALE_AFTER_DAYS } from './jumpIn';
+import { recommendJumpIn, rangeLabel, titleFor, MIN_SESSION, SESSION_SIZE, RESUME_WITHIN_DAYS, STALE_AFTER_DAYS } from './jumpIn';
 import type { Level } from './levels';
 import type { ProgressState, QuestionStats } from './progressStore';
 import type { SessionRecord } from './sessionStore';
@@ -71,15 +71,15 @@ console.log('labels');
 console.log('a new learner');
 {
   const r = recommendJumpIn(progress(), [], NOW);
-  check('starts with God', r.kind === 'start' && r.title === 'God' && r.range === 'Q1–12', r);
+  check('starts at the beginning', r.kind === 'start' && r.title === 'Questions 1–6' && r.range === 'Q1–6' && r.ids.length === SESSION_SIZE, r);
 }
 
 console.log('after finishing a first session');
 {
   const r = recommendJumpIn(progress([range(1, 12), 'gold', 0.01]), [session(range(1, 12), range(1, 12), { completed: true })], NOW);
-  check('moves on to new questions', r.kind === 'practise' && r.range === 'Q13–24' && r.reason === '12 new', r);
+  check('moves on to new questions', r.kind === 'practise' && r.range === 'Q13–18' && r.reason === '6 new', r);
   const a = recommendJumpIn(progress([range(1, 12), 'bronze', 0.01]), [session(range(1, 12), range(1, 12), { completed: true })], NOW);
-  check('Bronze just practised still moves on', a.range === 'Q13–24', a);
+  check('Bronze just practised still moves on', a.range === 'Q13–18', a);
 }
 
 console.log('gaps');
@@ -90,18 +90,22 @@ console.log('gaps');
     Object.assign(state.questions, progress(...more).questions);
     return state;
   };
-  const weak = recommendJumpIn(all([range(14, 20), 'bronze', 2]), [], NOW);
-  check('Bronze questions are covered', range(14, 20).every((id) => weak.ids.includes(id)) && weak.kind === 'practise', weak);
-  check('and said to need strengthening', weak.reason === '7 to strengthen', weak);
-  check('with the run trimmed to them', weak.range === 'Q14–20', weak);
+  const weak = recommendJumpIn(all([range(14, 18), 'bronze', 2]), [], NOW);
+  check('Bronze questions are covered', range(14, 18).every((id) => weak.ids.includes(id)) && weak.kind === 'practise', weak);
+  check('and said to need strengthening', weak.reason === '5 to strengthen', weak);
+  check('with the run trimmed to them', weak.range === 'Q14–18', weak);
+  const many = recommendJumpIn(all([range(14, 30), 'bronze', 2]), [], NOW);
+  check('a run never exceeds its length', many.ids.length === SESSION_SIZE, many);
   const slipped = recommendJumpIn(all([[22], 'gold', 2, 'none']), [], NOW);
   check('a question that slipped is covered', slipped.ids.includes(22), slipped);
   const noGrade = recommendJumpIn(progress([range(1, 107), 'silver', 2], [range(33, 34), 'none', 2]), [], NOW);
   check('no grade outweighs Silver', noGrade.ids.includes(33) && noGrade.ids.includes(34), noGrade);
   const stale = recommendJumpIn(all([range(5, 9), 'gold', STALE_AFTER_DAYS + 5]), [], NOW);
   check('Gold not practised for weeks is refreshed', stale.range === 'Q5–9' && stale.reason === '5 to refresh', stale);
-  const mixed = recommendJumpIn(progress([range(1, 20), 'gold', 2], [range(14, 20), 'bronze', 2]), [], NOW);
-  check('weak questions come before new ones, which fill the rest of the run', mixed.range === 'Q14–25' && mixed.reason === '5 new · 7 to strengthen', mixed);
+  const one = recommendJumpIn(all([[40], 'gold', 2, 'none']), [], NOW);
+  check('a lone question that slipped makes a short run', one.ids.includes(40) && one.ids.length >= MIN_SESSION && one.ids.length < SESSION_SIZE, one);
+  const mixed = recommendJumpIn(progress([range(1, 20), 'gold', 2], [range(16, 20), 'bronze', 2]), [], NOW);
+  check('weak questions come before new ones, which fill the rest of the run', mixed.range === 'Q16–21' && mixed.reason === '1 new · 5 to strengthen', mixed);
 }
 
 console.log('new questions');
@@ -114,9 +118,11 @@ console.log('new questions');
 
 console.log('picking up');
 {
-  const sessions = [session(range(12, 23), range(12, 16))];
-  const r = recommendJumpIn(progress([range(12, 16), 'gold', 0.1]), sessions, NOW);
-  check('an unfinished session is picked up', r.kind === 'resume' && r.range === 'Q17–23' && r.reason === 'Pick up where you left off', r);
+  const sessions = [session(range(12, 23), range(12, 18))];
+  const r = recommendJumpIn(progress([range(12, 18), 'gold', 0.1]), sessions, NOW);
+  check('an unfinished session is picked up', r.kind === 'resume' && r.range === 'Q19–23' && r.reason === 'Pick up where you left off', r);
+  const long = recommendJumpIn(progress([range(12, 14), 'gold', 0.1]), [session(range(12, 23), range(12, 14))], NOW);
+  check('as far as a run goes', long.kind === 'resume' && long.range === 'Q15–20', long);
   check('a finished one is not', recommendJumpIn(progress([range(12, 23), 'gold', 0.1]), [session(range(12, 23), range(12, 23), { completed: true })], NOW).kind !== 'resume');
   check('one left long ago is not', recommendJumpIn(progress([range(12, 16), 'gold', RESUME_WITHIN_DAYS + 2]), [session(range(12, 23), range(12, 16), { endedDaysAgo: RESUME_WITHIN_DAYS + 2 })], NOW).kind !== 'resume');
   check('one with nothing answered is not', recommendJumpIn(progress([range(1, 5), 'gold', 5]), [session(range(12, 23), [])], NOW).kind !== 'resume');

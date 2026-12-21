@@ -1,11 +1,11 @@
 /**
  * What Home's Jump in button starts. It looks at what has been answered and at the last session,
  * and picks a run of questions in catechism order, so the button can say what it will do
- * ("Jump in · Q12–23") and why ("5 new · 4 to strengthen").
+ * ("Jump in · Q12–17") and why ("2 new · 4 to strengthen").
  *
  * In order, the first that applies:
  *
- *  1. Nothing answered yet: the first category, God (Q1–12).
+ *  1. Nothing answered yet: the first SESSION_SIZE questions (Q1–6).
  *  2. The last session was left unfinished, in the last few days: the questions it never reached.
  *  3. Otherwise the run of SESSION_SIZE questions that need the most work. Each question scores
  *     for what it needs (see NEED): a question never tried, one with no grade or only Bronze,
@@ -25,9 +25,9 @@ import type { ProgressState } from './progressStore';
 import { unreached, type SessionRecord } from './sessionStore';
 
 /** How many questions a recommended session covers. */
-export const SESSION_SIZE = 12;
+export const SESSION_SIZE = 6;
 /** The shortest session worth recommending, once questions needing nothing are trimmed from its ends. */
-export const MIN_SESSION = 4;
+export const MIN_SESSION = 3;
 /** An unfinished session is picked up only if it was left this recently. */
 export const RESUME_WITHIN_DAYS = 3;
 /** A question not practised for this long needs a refresh, even at Gold. */
@@ -53,15 +53,15 @@ export interface JumpIn {
   kind: JumpInKind;
   /** The questions to run, in order. */
   ids: number[];
-  /** The session's title: an area's own name if the questions are exactly an area, else "Questions 12–23". */
+  /** The session's title: an area's own name if the questions are exactly an area, else "Questions 12–17". */
   title: string;
-  /** For the button: "Q12–23". */
+  /** For the button: "Q12–17". */
   range: string;
   /** One short line on why: "5 new · 4 to strengthen". */
   reason: string;
 }
 
-/** "Q12–23"; separate runs are "Q12–14, 20", and many of them "6 questions from Q12". */
+/** "Q12–17"; separate runs are "Q12–14, 20", and many of them "6 questions from Q12". */
 export function rangeLabel(ids: number[]): string {
   const sorted = [...new Set(ids)].sort((a, b) => a - b);
   if (!sorted.length) return '';
@@ -132,8 +132,7 @@ export function recommendJumpIn(state: ProgressState, sessions: SessionRecord[],
 
   // 1. Nothing answered yet.
   if (!tried.length) {
-    const first = QUESTION_SETS.find((s) => s.id === 'c1')!;
-    return made('start', Array.from({ length: first.to - first.from + 1 }, (_, i) => first.from + i), 'Start at the beginning');
+    return made('start', Array.from({ length: SESSION_SIZE }, (_, i) => i + 1), 'Start at the beginning');
   }
 
   // 2. An unfinished session.
