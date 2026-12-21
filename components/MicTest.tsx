@@ -16,7 +16,15 @@ import { startVoiceActivityMonitor } from '@/lib/voiceActivity';
 
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
 
-const trackState = (s: MediaStream) => {
+const LINE = "Man's chief end is to glorify God, and to enjoy him for ever.";
+/** Quiet after speech that ends a step. */
+const QUIET_MS = 2500;
+/** With no speech heard at all (the mic may be dead), how long before moving on. */
+const NO_SPEECH_MS = 10_000;
+/** Failsafe for a noisy room where the quiet never comes. */
+const MAX_MS = 30_000;
+
+const trackState =(s: MediaStream) => {
   const t = s.getAudioTracks()[0];
   return t ? `${t.label || 'no label'}, ${t.readyState}${t.muted ? ', muted' : ''}${t.enabled ? '' : ', disabled'}` : 'no track';
 };
@@ -59,9 +67,10 @@ export function MicTest() {
         }
       };
 
-      // Records `ms` of the stream with the level meter running, as a session's listening does.
-      // `withCommand` adds the voice-command listener's second recorder alongside.
-      const listen = async (stream: MediaStream, label: string, ms: number, withCommand: boolean) => {
+      // Records the stream with the level meter running, as a session's listening does, until
+      // QUIET_MS of quiet after speech; if no speech is heard (a dead mic), gives up after
+      // NO_SPEECH_MS. `withCommand` adds the voice-command listener's second recorder alongside.
+      const listen = async (stream: MediaStream, label: string, withCommand: boolean) => {
         const record = () => {
           const chunks: Blob[] = [];
           const r = new MediaRecorder(stream, options);
@@ -74,15 +83,42 @@ export function MicTest() {
         };
         const recs = withCommand ? [record(), record()] : [record()];
         let maxRms = 0;
-        const vad = startVoiceActivityMonitor(stream, (rms) => (maxRms = Math.max(maxRms, rms)));
-        setPhase(`${label}: say "Man's chief end is to glorify God, and to enjoy him for ever." (${ms / 1000} s)`);
-        await new Promise((r) => setTimeout(r, ms));
+        let heardAt = 0;
+        let lastLoudAt = 0;
+        const startedAt = performance.now();
+        const prompt = `${label}: speak now. Say "${LINE}"`;
+        setPhase(prompt);
+        const vad = startVoiceActivityMonitor(stream, (rms) => {
+          maxRms = Math.max(maxRms, rms);
+          if (rms < CFG.speechRmsThreshold) return;
+          lastLoudAt = performance.now();
+          if (!heardAt) {
+            heardAt = lastLoudAt;
+            setPhase(`${prompt} (hearing you…)`);
+          }
+        });
+        // Checked on a timer as well as by the meter, so a meter that never runs still ends the step.
+        const endedBy = await new Promise<string>((resolve) => {
+          const check = setInterval(() => {
+            const now = performance.now();
+            const end = heardAt
+              ? now - lastLoudAt > QUIET_MS && 'quiet after speech'
+              : now - startedAt > NO_SPEECH_MS && 'no speech heard';
+            const failsafe = now - startedAt > MAX_MS && 'time limit';
+            if (end || failsafe) {
+              clearInterval(check);
+              resolve((end || failsafe) as string);
+            }
+          }, 100);
+        });
         vad.stop();
+        setPhase(`${label}: done.`);
         recs.forEach(({ r }) => r.stop());
         const blobs = await Promise.all(recs.map(({ done }) => done));
         // About 4 KB a second when there is sound; far less means the recording is silent.
         const silent = maxRms < 0.005 ? '  SILENT' : '';
-        log(`${label}: loudest ${maxRms.toFixed(3)}, ${blobs.map((b) => `${b.size} bytes`).join(' + ')}, ${trackState(stream)}${silent}`);
+        const secs = ((performance.now() - startedAt) / 1000).toFixed(1);
+        log(`${label}: ${secs} s, ended by ${endedBy}, loudest ${maxRms.toFixed(3)}, ${blobs.map((b) => `${b.size} bytes`).join(' + ')}, ${trackState(stream)}${silent}`);
         return blobs;
       };
 
@@ -102,22 +138,24 @@ export function MicTest() {
       // 1. The microphone before anything is read aloud.
       const first = await open('Mic');
       if (!first) return;
-      const [before] = await listen(first, '1 of 3, before speech', 4000, false);
+      const [before] = await listen(first, '1 of 3', false);
 
       // 2. The session reads the question aloud with the microphone still open.
       setPhase('Listen…');
       let browserVoice = false;
       const poll = setInterval(() => (browserVoice ||= !!window.speechSynthesis?.speaking), 100);
       const spokeAt = performance.now();
-      await speak('Say the first answer now.');
+      await speak('Now say it a second time.');
       clearInterval(poll);
       log(`Read aloud in ${Math.round(performance.now() - spokeAt)} ms with the ${browserVoice ? 'browser' : 'server'} voice; mic now ${trackState(first)}`);
-      const [after, command] = await listen(first, '2 of 3, same mic after speech', 4000, true);
+      const [after, command] = await listen(first, '2 of 3', true);
       first.getTracks().forEach((t) => t.stop());
 
       // 3. A new microphone stream opened after the speech.
+      setPhase('Listen…');
+      await speak('And once more.');
       const second = await open('New mic after speech');
-      const [fresh] = second ? await listen(second, '3 of 3, new mic', 4000, false) : [null];
+      const [fresh] = second ? await listen(second, '3 of 3', false) : [null];
       second?.getTracks().forEach((t) => t.stop());
 
       setClipUrl(URL.createObjectURL(after));
@@ -145,7 +183,7 @@ export function MicTest() {
   return (
     <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">
       <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
-        Checks each step the app uses to hear an answer. Tap Run, then say the line each of the three times it is shown. Send the report to whoever asked.
+        Checks each step the app uses to hear an answer. Tap Run, then say the line each of the three times you are asked. Each step waits until you have finished. Send the report to whoever asked.
       </p>
       <button
         onClick={run}
