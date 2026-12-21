@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { replaceWord, splitWord, suggestionsFor } from '@/lib/mishearings';
+import { hasMouse } from '@/lib/hasMouse';
 
 const BOX =
   'mt-6 w-full rounded-2xl border-[1.5px] px-4 py-3.5 text-[17px] font-normal leading-[1.6] tracking-normal text-ink';
@@ -129,12 +130,20 @@ export function AnswerEditor({
               onChange(e.target.value);
             }}
             onBlur={() => onTypingChange(false)}
+            // On a computer Enter submits, as an answer is one paragraph; Shift+Enter still starts a new line.
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || !hasMouse()) return;
+              e.preventDefault();
+              if (value.trim()) onSubmit();
+            }}
             aria-label="Your answer"
             placeholder={placeholder}
             spellCheck={false}
-            className={`${BOX} block h-[170px] resize-none border-accent bg-white outline-none`}
+            data-answer-box
+            className={`${BOX} block h-[170px] resize-none border-accent bg-white outline-none lg:h-[260px]`}
           />
-          <div className="mt-2 flex items-center justify-between">
+          {/* With a mouse the session's own Submit stays in view, and there's no keyboard to hide */}
+          <div className="mt-2 flex items-center justify-between mouse:hidden">
             <button
               onClick={() => areaRef.current?.blur()}
               aria-label="Hide keyboard"
@@ -166,7 +175,7 @@ export function AnswerEditor({
               onTypingChange(true);
             }
           }}
-          className={`${BOX} max-h-[300px] min-h-[150px] cursor-text overflow-auto border-line bg-white`}
+          className={`${BOX} max-h-[300px] min-h-[150px] cursor-text overflow-auto border-line bg-white lg:min-h-[240px]`}
         >
           {value.trim() === '' && <span className="text-muted">{placeholder}</span>}
           {tokens.map((t, i) => {

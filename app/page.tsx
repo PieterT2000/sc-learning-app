@@ -66,7 +66,8 @@ export default function Home() {
   }, []);
 
   // The phone's back gesture closes the top one of these, instead of leaving the app.
-  useBackLayer(view !== 'home', () => backHome());
+  // Escape leaves a session alone: a stray key press shouldn't end it.
+  useBackLayer(view !== 'home', () => backHome(), view !== 'session');
   // The developer area opens from Settings, so Back returns there.
   useBackLayer(view === 'developer', () => backToSettings());
   // A session lasts until the practice screens are left for Home.
@@ -126,7 +127,8 @@ export default function Home() {
   const { HandsFreeMode, SettingsScreen, DeveloperArea, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails, SessionHistory } = screens ?? {};
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10">
+    // On a wide screen each page lays itself out across this width (two columns, mostly).
+    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10 lg:pb-10 lg:max-w-[1280px] lg:px-10">
       {/* One element for both, so the window moves between them instead of being redrawn. */}
       {(view === 'home' || view === 'progress') && (
         <WindowScreens
@@ -212,7 +214,15 @@ export default function Home() {
               onOpenDetails={openDetails}
             />
           )}
-          {layer.kind === 'details' && QuestionDetails && <QuestionDetails id={layer.id} onBack={pop} onOpenSession={openHistory} />}
+          {layer.kind === 'details' && QuestionDetails && <QuestionDetails
+              id={layer.id}
+              onBack={pop}
+              onOpenSession={openHistory}
+              onStart={(id) => {
+                setLayers([]);
+                startIds('catechism', `Question ${id}`, [id]);
+              }}
+            />}
           {layer.kind === 'history' && SessionHistory && (
             <SessionHistory
               focus={layer.focus}

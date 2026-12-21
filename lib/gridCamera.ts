@@ -49,10 +49,11 @@ export const easeOut = (t: number) => 1 - (1 - t) ** 4;
 /** How far something dragged `over` past a limit actually moves: less and less, never more than `dim`. */
 export const rubber = (over: number, dim: number) => dim * (1 - 1 / ((over * 0.55) / dim + 1));
 
-/** Boxes that fill the page: the column count whose boxes come out closest to square, then stretched to fit. */
+/** Boxes that fill the page: the column count whose boxes come out closest to square, then stretched to fit.
+ * A phone takes about 8 columns; a wide screen up to 16. */
 export function layout(count: number, w: number, h: number): Layout {
   let best: Layout | null = null;
-  for (let cols = 6; cols <= 10; cols++) {
+  for (let cols = 6; cols <= 16; cols++) {
     const rows = Math.ceil(count / cols);
     const cw = (w - 2 * PAD_X - (cols - 1) * GAP) / cols;
     const ch = (h - PAD_TOP - PAD_FOOT - (rows - 1) * GAP) / rows;

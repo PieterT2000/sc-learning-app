@@ -17,10 +17,12 @@ import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questio
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
+import { Tap } from './Tap';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
 import { ShareSheet } from './ShareSheet';
 import { WindowFullScreen } from './WindowFullScreen';
 import { StartBar } from './StartBar';
+import { useWide } from '@/lib/useWide';
 import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
 /**
@@ -37,20 +39,33 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
 const TOTAL = 107;
 // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
-const HOME_ROOT = 'flex max-h-[calc(100dvh-5rem)] flex-col items-center';
+const HOME_ROOT =
+  'flex max-h-[calc(100dvh-5rem)] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem)] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
+// On a wide screen: the window on the left, the title and buttons beside it.
+const HOME_RIGHT = 'lg:col-start-2';
 // On Home the window's box is 300px tall but is the one thing that gives way on a short
 // screen; the window is the largest square that fits in it.
-const HOME_WINDOW_BOX = 'flex h-[300px] min-h-0 w-full justify-center [container-type:size]';
+const HOME_WINDOW_BOX =
+  'flex h-[300px] min-h-0 w-full justify-center [container-type:size] lg:col-start-1 lg:row-span-6 lg:row-start-1 lg:h-auto lg:max-h-[720px] lg:items-center lg:self-center lg:[aspect-ratio:1]';
 const HOME_SIZE = 'min(100cqw, 100cqh)';
 // The window on its own page: nearly the width of the screen, a little larger than on Home.
-const OPEN_SIZE = 'min(100vw - 1.5rem, 360px)';
+// Larger on a wide screen (app/globals.css).
+const OPEN_SIZE = 'var(--open-size)';
 // Keeps the card of picked questions clear of the window above it, on all but very short screens.
-const POPUP_MAX_HEIGHT = `clamp(120px, calc(100dvh - 180px - ${OPEN_SIZE}), 38dvh)`;
+const POPUP_MAX_HEIGHT = 'var(--window-popup-max)';
 const DIVISIONS = QUESTION_SETS.filter((s) => s.level === 1);
 const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
 const QUESTIONS = getAllQuestions();
-const link = 'cursor-pointer border-0 bg-transparent p-0 text-lg text-muted active:text-accent';
+const link = 'cursor-pointer border-0 bg-transparent p-0 text-lg text-muted active:text-accent mouse:hover:text-ink mouse:hover:underline underline-offset-4';
 const range = (from: number, to: number) => `Q${from}–${to}`;
+
+/** "12 of 107 answered · 5 gold", or how to begin. */
+function homeTally(p: ProgressState) {
+  const marks = QUESTIONS.map((q) => questionMark(p, q.id));
+  const answered = marks.filter((m) => m !== 'new').length;
+  const gold = marks.filter((m) => m === 'gold').length;
+  return answered ? `${answered} of ${TOTAL} answered · ${gold} gold` : 'Start with Jump in, or pick a category';
+}
 
 // Said after the count on the picked medal in the medal panel: "3 gold", "100 unanswered".
 const MARK_WORDS: Record<Mark, string> = { gold: 'gold', silver: 'silver', bronze: 'bronze', none: 'ungraded', new: 'unanswered' };
@@ -157,6 +172,7 @@ export function WindowScreens({
   onOpenQuestion: (id: number) => void;
 }) {
   const home = mode === 'home';
+  const wide = useWide();
   const [progress, setProgress] = useState<ProgressState | null>(null);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [set, setSet] = useState<string | null>(null);
@@ -194,9 +210,12 @@ export function WindowScreens({
   }, []);
   const introSky = intro ? 'motion-safe:animate-intro-fade' : '';
   const homeTitle = (
-    <div key="home-title" className={`mb-[18px] text-center ${switched ? 'animate-drop' : intro ? 'motion-safe:animate-intro-drop' : ''}`}>
-      <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink">Catechesis</h1>
-      <p className="text-sm text-muted">Learn the Westminster Shorter Catechism</p>
+    <div key="home-title" className={`mb-[18px] text-center ${HOME_RIGHT} lg:row-start-2 lg:mb-8 ${switched ? 'animate-drop' : intro ? 'motion-safe:animate-intro-drop' : ''}`}>
+      <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink lg:mb-2 lg:text-5xl">Catechesis</h1>
+      <p className="text-sm text-muted lg:text-base">Learn the Westminster Shorter Catechism</p>
+      {/* On a wide screen, where there's room: how far you've got. */}
+      {/* Its room is kept while progress loads, so the title doesn't shift when it arrives. */}
+      <p className="mt-4 hidden text-[15px] text-ink lg:block">{progress ? homeTally(progress) : '\u00a0'}</p>
     </div>
   );
   useLayoutEffect(() => {
@@ -416,8 +435,8 @@ export function WindowScreens({
     });
 
   // Until progress is read (and in the server's HTML, so a slow connection shows something at once):
-  // Home's title, and room for the window. The same elements as below, so the title carries on as it is
-  // and the window fades in when it arrives.
+  // Home's title, and room for the window and the buttons. The same elements as below, so the title carries
+  // on as it is and the rest fades in when it arrives.
   if (!progress)
     return home ? (
       <>
@@ -426,6 +445,15 @@ export function WindowScreens({
           <div key="window" className={HOME_WINDOW_BOX}>
             <div ref={winRef} />
           </div>
+          {/* Hidden, but holding their room, so nothing moves when they appear. */}
+          <HomeLinks
+            key="home-links"
+            fade="invisible"
+            onStart={onStart}
+            onOpenCategories={onOpenCategories}
+            onOpenCatechism={onOpenCatechism}
+            onOpenSettings={onOpenSettings}
+          />
         </div>
       </>
     ) : null;
@@ -479,6 +507,17 @@ export function WindowScreens({
       setSet(null);
       setSel(rangeOf(d));
     }, HOLD_MS);
+  };
+
+  // From the keyboard, Space or Enter adds or removes a question, as Ctrl-click does; with Shift, everything from the last one.
+  const keyPick = (q: number, shift: boolean) => {
+    const next = set ? new Set<number>() : new Set(sel);
+    if (shift && anchor.current !== null)
+      for (let i = Math.min(anchor.current, q); i <= Math.max(anchor.current, q); i++) next.add(i);
+    else next.has(q) ? next.delete(q) : next.add(q);
+    anchor.current = q;
+    setSet(null);
+    setSel(next);
   };
 
   // Spins the window, the shortest way round, to put the set at the top.
@@ -560,6 +599,28 @@ export function WindowScreens({
     : ids.length === 1
       ? QUESTIONS.find((q) => q.id === ids[0])?.question
       : ids.map((q) => `Q${q}`).join(', ');
+  // The card of picked questions and Start: floating over the page on a phone, beside the list on a wide screen.
+  const popup = (inline: boolean) => (
+    <QuestionPopup
+      ids={ids}
+      progress={progress}
+      onOpen={onOpenQuestion}
+      onClear={clear}
+      // Beside the list, short enough that the window, the card and Start all fit on the screen together.
+      maxHeight={inline ? 'calc(100dvh - var(--open-size) - 216px)' : POPUP_MAX_HEIGHT}
+      hidden={selecting}
+      inline={inline}
+    />
+  );
+  const start = (inline: boolean) => (
+    <StartBar
+      show={sel.size > 0 && !selecting}
+      label={startLabel}
+      detail={startSub}
+      onStart={(from) => onStartQuestions(picked ? picked.label : startLabel, ids, from)}
+      inline={inline}
+    />
+  );
   // Everything but the window fades in after a switch, while the window moves.
   const fade = switched ? 'animate-rise' : '';
 
@@ -571,12 +632,12 @@ export function WindowScreens({
       onClick={home ? undefined : click}
       // A long press on a question picks several; no menu.
       onContextMenu={home ? undefined : (e) => (e.target as Element).closest('[data-q]') && e.preventDefault()}
-      className={home ? HOME_ROOT : `-mt-6 flex flex-col ${ids.length ? POPUP_ROOM : 'pb-32'}`}
+      className={home ? HOME_ROOT : `-mt-6 flex flex-col lg:mt-0 lg:grid lg:grid-cols-[minmax(0,1fr)_520px] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-16 ${wide ? '' : ids.length ? POPUP_ROOM : 'pb-32'}`}
     >
       {home ? (
         homeTitle
       ) : (
-        <div key="window-head" className={`flex h-11 items-center justify-between ${fade}`}>
+        <div key="window-head" className={`flex h-11 items-center justify-between lg:sticky lg:top-0 lg:z-10 lg:col-start-1 lg:row-start-1 lg:h-[60px] lg:bg-page ${fade}`}>
           <div className="flex items-center gap-1">
             <button onClick={back} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
               <ChevronLeft size={26} />
@@ -611,7 +672,7 @@ export function WindowScreens({
 
       <div
         key="window"
-        className={home ? HOME_WINDOW_BOX : 'flex justify-center pt-2'}
+        className={home ? HOME_WINDOW_BOX : 'flex justify-center pt-2 lg:sticky lg:top-[60px] lg:col-start-1 lg:row-start-2'}
       >
         {/* Hidden while full screen, where its copy grows out of and back into this spot. */}
         <div ref={winRef} className={introSky} style={full && !home ? { visibility: 'hidden' } : undefined}>
@@ -626,6 +687,18 @@ export function WindowScreens({
         </div>
       </div>
 
+      {/* On a wide screen, under the window: what it shows, then the picked questions and Start, beside the list
+          instead of over it. Its clicks stay here: a click on the page's empty space clears what is picked. */}
+      {!home && wide && (
+        <div key="window-panel" onClick={(e) => e.stopPropagation()} className={`lg:sticky lg:top-[calc(84px+var(--open-size))] lg:col-start-1 lg:row-start-3 lg:pt-3 ${fade}`}>
+          <p className={`mx-auto mb-3 mt-3 max-w-[360px] text-center text-[13px] leading-snug text-muted ${ids.length && !hist ? 'hidden' : ''}`}>
+            {hist || <><Tap /> on the window or the list to choose a question or category; Ctrl-<Tap lower /> or Shift-<Tap lower /> to choose several.</>}
+          </p>
+          {ids.length > 0 && !full && popup(true)}
+          {start(true)}
+        </div>
+      )}
+
       {home ? (
         <HomeLinks
           key="home-links"
@@ -636,11 +709,13 @@ export function WindowScreens({
           onOpenSettings={onOpenSettings}
         />
       ) : (
-        <div key="window-body" className={fade}>
-          <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted">
-            {hist || 'Tap on the window to choose a question or category, or select below.'}
+        <div key="window-body" className={`lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:pt-2 ${fade}`}>
+          <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted lg:hidden">
+            {hist || <><Tap /> on the window to choose a question or category, or select <span className="lg:hidden">below</span><span className="hidden lg:inline">from the list</span>.</>}
           </p>
-          <div role="group" aria-label="Pick by medal" className="relative left-1/2 mt-2 flex w-max -translate-x-1/2 gap-0.5 rounded-full border border-line bg-card p-1">
+          {/* On a wide screen the medals stay at the top of the list as it scrolls. */}
+          <div className="lg:sticky lg:top-0 lg:z-10 lg:bg-page lg:py-3">
+          <div role="group" aria-label="Pick by medal" className="relative left-1/2 mt-2 flex w-max -translate-x-1/2 gap-0.5 rounded-full border border-line bg-card p-1 lg:mt-0">
             {MARK_ORDER.map((m) => {
               const qs = byMark(m);
               const on = !set && qs.length > 0 && qs.every((q) => sel.has(q));
@@ -662,11 +737,12 @@ export function WindowScreens({
               );
             })}
           </div>
+          </div>
           {DIVISIONS.map((d, i) => (
             <section key={d.id}>
               {/* A division: more space above than between categories, and a line from the end of its name to the edge of the page. */}
               <div
-                className={`-mr-6 ml-0.5 flex items-center gap-2.5 text-[11px] uppercase tracking-[1.1px] text-muted ${
+                className={`-mr-6 ml-0.5 flex items-center gap-2.5 lg:mr-0 text-[11px] uppercase tracking-[1.1px] text-muted ${
                   i === 0 ? 'mt-4' : 'mt-9'
                 }`}
               >
@@ -687,7 +763,7 @@ export function WindowScreens({
                     </button>
                     <small className="shrink-0 text-xs text-muted">{range(c.from, c.to)}</small>
                   </div>
-                  <div className="flex flex-wrap gap-[3px]">
+                  <div className="flex flex-wrap gap-[3px] lg:gap-1">
                     {idsForQuestionSet(c.id).map((q) => {
                       const on = sel.has(q);
                       return (
@@ -696,9 +772,15 @@ export function WindowScreens({
                           data-q={q}
                           role="checkbox"
                           aria-checked={on}
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key !== ' ' && e.key !== 'Enter') return;
+                            e.preventDefault();
+                            keyPick(q, e.shiftKey);
+                          }}
                           aria-label={`Question ${q}`}
                           style={picking && on ? { animationDelay: `${-(q % 7) * 0.05}s` } : undefined}
-                          className={`relative flex h-[30px] w-[30px] cursor-pointer touch-none select-none items-center justify-center rounded text-[11px] tabular-nums transition-transform duration-150 active:scale-90 motion-reduce:active:scale-100 [-webkit-touch-callout:none] ${picking && on ? 'motion-safe:animate-wiggle' : ''} ${
+                          className={`relative flex h-[30px] w-[30px] lg:h-[34px] lg:w-[34px] lg:text-xs cursor-pointer touch-none select-none items-center justify-center rounded text-[11px] tabular-nums transition-transform duration-150 active:scale-90 motion-reduce:active:scale-100 [-webkit-touch-callout:none] ${picking && on ? 'motion-safe:animate-wiggle' : ''} ${
                             MARK_STYLE[questionMark(shown, q)].tile
                           } ${on ? 'outline outline-2 outline-offset-1 outline-ink' : sel.size ? 'opacity-40' : ''}`}
                         >
@@ -731,23 +813,9 @@ export function WindowScreens({
     </div>
     {!home && <ShareSheet open={sharing} progress={progress} dark={full} onClose={closeShare} />}
     {/* Not full screen, where it would cover the window; Start still shows. */}
-    {!home && ids.length > 0 && !full && <QuestionPopup
-        ids={ids}
-        progress={progress}
-        onOpen={onOpenQuestion}
-        onClear={clear}
-        maxHeight={POPUP_MAX_HEIGHT}
-        hidden={selecting}
-      />}
+    {!home && !wide && ids.length > 0 && !full && popup(false)}
     {/* Outside the page: its fade-in would otherwise carry the button down with it. */}
-    {!home && (
-      <StartBar
-        show={sel.size > 0 && !selecting}
-        label={startLabel}
-        detail={startSub}
-        onStart={(from) => onStartQuestions(picked ? picked.label : startLabel, ids, from)}
-      />
-    )}
+    {!home && (!wide || full) && start(false)}
     </>
   );
 }
@@ -775,8 +843,8 @@ function HomeLinks({
 
   return (
     <>
-      <p className={`mb-6 mt-3 text-sm text-muted ${fade}`}>Tap the window to view your progress</p>
-      <div className={`flex w-full flex-col gap-3 ${fade}`}>
+      <p className={`mb-6 mt-3 text-sm text-muted ${HOME_RIGHT} lg:row-start-5 lg:mb-0 lg:mt-8 lg:text-center ${fade}`}><Tap /> the window to view your progress</p>
+      <div className={`flex w-full flex-col gap-3 ${HOME_RIGHT} lg:row-start-3 ${fade}`}>
         <button onClick={jump} className={homeButton}>
           Jump in <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
@@ -784,7 +852,7 @@ function HomeLinks({
           Practise Category <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
-      <nav className={`mt-6 flex flex-col items-center gap-[18px] ${fade}`}>
+      <nav className={`mt-6 flex flex-col items-center gap-[18px] ${HOME_RIGHT} lg:row-start-4 ${fade}`}>
         <button onClick={onOpenCatechism} className={link}>
           Catechism Reference
         </button>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { gradeAnswer, LEVEL_LABELS, type Level } from '@/lib/scoring';
@@ -123,6 +123,18 @@ export function DeveloperArea({ onBack }: { onBack: () => void }) {
 
   const graded = useMemo(() => (sample ? gradeAnswer({ id: sample.questionId }, sample.said) : null), [sample]);
 
+  // Keys while reviewing (set below, where its actions are): 1 to 4 pick a grade, Enter submits, ← and → move.
+  const onKey = useRef<((e: KeyboardEvent) => void) | null>(null);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if ((e.target as Element).closest('input, textarea, select') || e.ctrlKey || e.metaKey || e.altKey) return;
+      onKey.current?.(e);
+    };
+    document.addEventListener('keydown', key);
+    return () => document.removeEventListener('keydown', key);
+  }, []);
+  onKey.current = null;
+
   if (!saved) return null;
 
   const persist = (next: Saved) => {
@@ -186,7 +198,9 @@ export function DeveloperArea({ onBack }: { onBack: () => void }) {
 
   if (view === 'summary') {
     return (
-      <div>
+      // On a wide screen: the progress and buttons on the left, the samples in two columns on the right.
+      <div className="lg:grid lg:grid-cols-[340px_minmax(0,1fr)] lg:items-start lg:gap-x-16">
+        <div className="lg:sticky lg:top-10">
         <Header title="Developer area" onBack={onBack} />
         <p className="mt-1 text-[13px] text-muted">Grading review</p>
         {progress}
@@ -199,9 +213,11 @@ export function DeveloperArea({ onBack }: { onBack: () => void }) {
           </button>
         </div>
         {done === samples.length && <p className="mt-3 text-[15px] text-ink">All done. Thank you! Export your grades and send the file on.</p>}
+        </div>
 
-        <h2 className="mt-7 text-[11px] uppercase tracking-[1.2px] text-muted">Summary</h2>
-        <ul className="mt-1">
+        <div>
+        <h2 className="mt-7 text-[11px] uppercase tracking-[1.2px] text-muted lg:mt-3">Summary</h2>
+        <ul className="mt-1 lg:grid lg:grid-cols-2 lg:gap-x-8">
           {samples.map((s, i) => {
             const r = saved.reviews[s.id];
             return (
@@ -229,6 +245,7 @@ export function DeveloperArea({ onBack }: { onBack: () => void }) {
             );
           })}
         </ul>
+        </div>
       </div>
     );
   }
@@ -252,13 +269,24 @@ export function DeveloperArea({ onBack }: { onBack: () => void }) {
     else setView('summary');
   };
   const nav = 'h-11 flex-1 cursor-pointer rounded-xl border border-line bg-white text-[15px] text-ink disabled:opacity-40';
+  onKey.current = (e) => {
+    const g = GRADES[Number(e.key) - 1];
+    if (g) setGrade(g);
+    else if (e.key === 'Enter' && !(e.target as Element).closest('button')) submit();
+    else if (e.key === 'ArrowLeft') open(index - 1);
+    else if (e.key === 'ArrowRight') open(index + 1);
+    else return;
+    e.preventDefault();
+  };
 
   return (
     <div>
       <Header title="Grading review" onBack={() => setView('summary')} />
       {progress}
 
-      <section className="mt-5 rounded-2xl bg-card p-4">
+      {/* On a wide screen: the answer on the left, grading it on the right. */}
+      <div className="lg:mt-6 lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-12">
+      <section className="mt-5 rounded-2xl bg-card p-4 lg:mt-0 lg:p-6">
         <p className={label}>
           Q{q.id} · answer {numberInQuestion(sample)} of {ofQuestion}
         </p>
@@ -270,7 +298,8 @@ export function DeveloperArea({ onBack }: { onBack: () => void }) {
         <WordChips diffs={graded.diffs} info={false} className="mt-3 rounded-xl bg-white p-3 text-[14px] leading-[1.8]" />
       </section>
 
-      <p className="mt-5 text-sm font-medium text-ink">What grade should this answer get?</p>
+      <div>
+      <p className="mt-5 text-sm font-medium text-ink lg:mt-0">What grade should this answer get?</p>
       <div className="mt-2 grid grid-cols-4 gap-2" role="radiogroup" aria-label="Your grade">
         {GRADES.map((g) => (
           <button
@@ -328,6 +357,9 @@ export function DeveloperArea({ onBack }: { onBack: () => void }) {
           ))}
         </select>
       </label>
+      <p className="mt-4 hidden text-[13px] text-muted mouse:block">Keys: 1 to 4 pick a grade, Enter submits, ← and → move between answers.</p>
+      </div>
+      </div>
     </div>
   );
 }

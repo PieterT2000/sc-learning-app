@@ -69,13 +69,16 @@ export function RoseWindow({
     const cur = [0, 0];
     // On the first Home after the app opens: build the window.
     const building = intro && !still; // read once, as the window appears
-    const start = performance.now() + BUILD_DELAY_MS;
-    const buildAt = (now: number) => (building ? Math.max(0, Math.min(1, (now - start) / BUILD_MS)) : 1);
+    // The build's clock starts at the first frame, not here: setting up the glass can hold up the page, and a
+    // clock started before that would skip the start of the build.
+    let start = -1;
+    const buildAt = (now: number) => (!building ? 1 : start < 0 ? 0 : Math.max(0, Math.min(1, (now - start) / BUILD_MS)));
     const paint = (now: number) => {
       g.draw(still ? 0 : now / 1000, [cur[0], cur[1]], buildAt(now));
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
+      if (start < 0) start = now + BUILD_DELAY_MS;
       const busy = buildAt(now) < 1;
       if (!busy && now - last < 33) return; // every frame while it builds, else about 30 a second
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -134,9 +137,12 @@ export function RoseWindow({
         openedOnPress.current = true;
         onOpen();
       }}
-      onClick={() => {
-        if (openedOnPress.current) openedOnPress.current = false;
-        else onOpen?.();
+      onClick={(e) => {
+        if (openedOnPress.current) {
+          // The click that ends that press lands on the window's page: it mustn't pick anything there.
+          openedOnPress.current = false;
+          e.stopPropagation();
+        } else onOpen?.();
       }}
       onKeyDown={(e) => {
         if (onOpen && (e.key === 'Enter' || e.key === ' ')) {

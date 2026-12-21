@@ -13,6 +13,7 @@ import {
   type WheelEvent,
 } from 'react';
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Search, X } from 'lucide-react';
+import { Tap } from './Tap';
 import { getAllQuestions } from '@/lib/progressStore';
 import { startFromButton } from '@/lib/startFromButton';
 import { useBackLayer } from '@/lib/useBackLayer';
@@ -35,8 +36,12 @@ import {
 const questions = getAllQuestions();
 
 const TAP_ZOOM = 3.6;
+// Zoomed in, a box is at most this wide, so a wide screen shows several questions across, not two huge ones.
+const TAP_BOX = 200;
+const tapZoom = (g: { cw: number }) => Math.min(TAP_ZOOM, TAP_BOX / g.cw);
 const OPEN_TOP = 70; // the open question's box starts under the title
 const OPEN_FOOT = 175; // and ends above "Tap to zoom out" and Start
+const OPEN_FOOT_WIDE = 110; // on a wide screen there is no "Click to zoom out" under an open question, just Start
 const FULL: Cam = { x: 0, y: 0, s: 1, p: 0 };
 
 /** Marks every match of `term` in `text`. */
@@ -100,6 +105,8 @@ export function CatechismScreen({
   leavingNow.current = leaving;
 
   const g = useMemo(() => size && layout(questions.length, size.w, size.h), [size]);
+  const gNow = useRef(g);
+  gNow.current = g;
   // The grid is laid out at the size an open question is seen at, and scaled down from there. Text laid out
   // small and scaled up gets uneven line spacing (the browser rounds each line's position at the small size).
   const F = g ? g.gw / g.cw : 1;
@@ -111,7 +118,9 @@ export function CatechismScreen({
     if (!grid || !stage || !g) return;
     const { x, y, s, p } = cam.current;
     grid.style.transform = `translate(${x}px,${y}px) scale(${s / F})`;
-    grid.style.setProperty('--z', String(smooth(1.3, 2.6, s)));
+    // The big number gives way to the question over the first part of the way to a tap's zoom.
+    const k = (tapZoom(g) - 1) / 2.6;
+    grid.style.setProperty('--z', String(smooth(1 + 0.3 * k, 1 + 1.6 * k, s)));
     // The dots sit where the gaps cross and move with the grid.
     const dx = (g.cw + GAP) * s;
     const dy = (g.ch + GAP) * s;
@@ -198,9 +207,13 @@ export function CatechismScreen({
     done?.();
   };
 
+  const boxEl = (id: number) => gridRef.current?.children[id - 1] as HTMLElement | undefined;
+  const quiet = (id: number) => boxEl(id)?.style.setProperty('--q', '0');
+
   const resetBox = (id: number) => {
-    const box = gridRef.current?.children[id - 1] as HTMLElement | undefined;
+    const box = boxEl(id);
     box?.style.removeProperty('--p');
+    box?.style.removeProperty('--q');
     if (box && g) box.style.height = `${g.ch * F}px`;
   };
 
@@ -218,19 +231,33 @@ export function CatechismScreen({
     if (!size || !g) return;
     dropLeaving();
     const old = detailNow.current;
-    if (old && old.id !== id) {
-      const l = { ...old, keep: Math.floor((old.id - 1) / g.cols) === Math.floor((id - 1) / g.cols) };
-      leavingNow.current = l;
-      setLeaving(l);
-      cam.current = { ...cam.current, p: 0 };
-    }
     const s = F; // the box fills the page's width, less the usual margin
     const { left, top } = boxAt(g, id);
-    const d = { id, h: (size.h - OPEN_TOP - OPEN_FOOT) / s };
+    const to = { s, x: size.w / 2 - PAD_X - (left + g.cw / 2) * s, y: OPEN_TOP - PAD_TOP - top * s, p: 1 };
+    const d = { id, h: (size.h - OPEN_TOP - (size.w >= 1024 ? OPEN_FOOT_WIDE : OPEN_FOOT)) / s };
+    let ms = 650;
+    if (old && old.id !== id) {
+      // From one open question to another, neither box shows its number or short wording as it opens or closes.
+      quiet(id);
+      quiet(old.id);
+      const row = (n: number) => Math.floor((n - 1) / g.cols);
+      if (row(old.id) !== row(id) && (old.id - id) % g.cols !== 0) {
+        // To another row and column (Next from the end of a row): sliding there would cross the whole grid,
+        // so the old box closes at once and the new one rises a little into place as it opens.
+        resetBox(old.id);
+        cam.current = { ...to, y: to.y + Math.sign(id - old.id) * 40, p: 0.5 };
+        ms = 350;
+      } else {
+        const l = { ...old, keep: row(old.id) === row(id) };
+        leavingNow.current = l;
+        setLeaving(l);
+        cam.current = { ...cam.current, p: 0 };
+      }
+    }
     detailNow.current = d;
     setDetail(d);
     setOpen(id);
-    animate({ s, x: size.w / 2 - PAD_X - (left + g.cw / 2) * s, y: OPEN_TOP - PAD_TOP - top * s, p: 1 }, 650, easeOut, dropLeaving);
+    animate(to, ms, easeOut, dropLeaving);
   };
 
   // One step back: open question → zoomed grid → whole grid → Home.
@@ -240,8 +267,9 @@ export function CatechismScreen({
     const d = detailNow.current;
     if (open !== null && d) {
       setOpen(null);
+      boxEl(d.id)?.style.removeProperty('--q'); // closing back to the grid, its number and wording come back
       const { left, top } = boxAt(g, d.id);
-      const s = TAP_ZOOM;
+      const s = tapZoom(g);
       const to = settle(g, size.w, size.h, {
         s,
         p: 0,
@@ -259,6 +287,30 @@ export function CatechismScreen({
   };
   // The phone's back closes an open question, as Back does. Opened from another page, back closes the whole page.
   useBackLayer(open !== null && !openAt, back);
+  // On a computer, the arrow keys move to the previous or next question, as a sideways swipe does.
+  const step = useRef((_: number) => {});
+  // With nothing open, the first key opens question 1.
+  step.current = (d: number) =>
+    open === null ? openQ(1) : d !== 0 && open + d >= 1 && open + d <= questions.length && openQ(open + d);
+  // ← and → move one question, ↑ and ↓ one row of the grid (Enter, with nothing open, opens question 1); / opens search; Space hides the answer.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest?.('input, textarea')) return;
+      const cols = gNow.current?.cols ?? 1;
+      if (e.key === 'ArrowLeft') step.current(-1);
+      else if (e.key === 'ArrowRight') step.current(1);
+      else if (e.key === 'ArrowUp') step.current(-cols);
+      else if (e.key === 'ArrowDown') step.current(cols);
+      else if (e.key === 'Enter' && !(e.target as HTMLElement).closest?.('button')) step.current(0);
+      else if (e.key === '/') setSearch('');
+      // Space hides or shows the answer of the open question (and doesn't also press a focused button).
+      else if (e.key === ' ' && openNow.current !== null) setHide((h) => !h);
+      else return;
+      e.preventDefault();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
 
   // --- fingers -------------------------------------------------------------
 
@@ -373,7 +425,7 @@ export function CatechismScreen({
       // Zoom in, bringing the spot tapped to the middle of the page.
       const { x, y } = local(e);
       const c = cam.current;
-      const s = TAP_ZOOM;
+      const s = tapZoom(g);
       const gx = (x - PAD_X - c.x) / c.s;
       const gy = (y - PAD_TOP - c.y) / c.s;
       animate(settle(g, size.w, size.h, { s, p: 0, x: size.w / 2 - PAD_X - gx * s, y: size.h / 2 - PAD_TOP - gy * s }), 500);
@@ -394,12 +446,16 @@ export function CatechismScreen({
     e.preventDefault();
   };
 
+  // The wheel zooms the whole grid in; once zoomed in it moves the grid, as a page scrolls. Ctrl and the
+  // wheel (or a trackpad pinch, which arrives as one) always zoom.
   const onWheel = (e: WheelEvent) => {
     if (open !== null || !size || !g) return;
     stop();
-    const { x, y } = local(e);
     const c = cam.current;
-    cam.current = settle(g, size.w, size.h, zoomAbout(c, x, y, c.s * Math.exp(-e.deltaY * 0.002)));
+    if (e.ctrlKey || !zoomedNow.current) {
+      const { x, y } = local(e);
+      cam.current = settle(g, size.w, size.h, zoomAbout(c, x, y, c.s * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.002))));
+    } else cam.current = settle(g, size.w, size.h, { ...c, x: c.x - e.deltaX, y: c.y - e.deltaY });
     paint();
   };
 
@@ -441,6 +497,19 @@ export function CatechismScreen({
             }
           >
             {questions.map((q) => {
+              const hideButton = (
+                // On a phone just the icon; the words too on a wide screen.
+                <button
+                  onClick={() => setHide(!hide)}
+                  aria-label={hide ? 'Show answer' : 'Hide answer'}
+                  className="flex cursor-pointer items-center gap-[0.35em] rounded-full border-[1.5px] border-line bg-card p-[7px] text-[15px] font-normal tracking-normal text-ink lg:px-[0.7em] lg:py-[0.3em]"
+                >
+                  {hide ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
+                  <span className="hidden lg:inline" aria-hidden>
+                    {hide ? 'Show answer' : 'Hide answer'}
+                  </span>
+                </button>
+              );
               const refs = scripture[q.id] ?? [];
               const shown = detail?.id === q.id || leaving?.id === q.id;
               return (
@@ -471,30 +540,26 @@ export function CatechismScreen({
                     </div>
                   )}
                   {shown && (
+                    // On a wide screen the proof texts sit in a second column beside the answer.
                     <div className="d text-ink">
-                      <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3]">
+                      <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3] lg:mb-[0.6em] lg:text-[clamp(38px,3.8vw,62px)] lg:leading-[1.12] lg:tracking-[-0.02em]">
+                        {/* Hide answer sits in the question's top corner, the question wrapping round it. */}
+                        <span className="float-right ml-[0.5em] mt-[0.1em] lg:mt-[0.2em]">{hideButton}</span>
                         <span className="text-accent">{q.id}.</span> {q.question}
-                      </div>
-                      <div className="mb-[0.6em] flex justify-end">
-                        <button
-                          onClick={() => setHide(!hide)}
-                          className="flex cursor-pointer items-center gap-[0.35em] rounded-full border-[1.5px] border-line bg-card px-[0.7em] py-[0.3em] text-[0.75em] text-ink"
-                        >
-                          {hide ? <Eye size={15} aria-hidden /> : <EyeOff size={15} aria-hidden />}
-                          {hide ? 'Show answer' : 'Hide answer'}
-                        </button>
                       </div>
                       <div className={`relative ${hide ? 'hid' : ''}`}>
                         <div className="shut" onClick={() => setHide(false)} aria-hidden={!hide}>
-                          <span>Tap to reveal</span>
+                          <span className="lg:text-[17px]">
+                            <Tap /> to reveal
+                          </span>
                         </div>
-                        <div className="leading-[1.55]">{q.answer}</div>
+                        <div className="leading-[1.55] lg:text-[clamp(26px,2.5vw,40px)] lg:leading-[1.4]">{q.answer}</div>
                         {refs.length > 0 && (
-                          <div className="mt-[1.5em]">
+                          <div className="mt-[1.5em] lg:mt-[1.6em] lg:grid lg:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-x-10 lg:gap-y-3 lg:border-t lg:border-black/10 lg:pt-6 lg:[&_.text-muted]:text-[#555]">
                             {refs.map(([ref, verse]) => (
-                              <div key={ref} className="py-[0.35em] text-[0.82em]">
+                              <div key={ref} className="py-[0.35em] text-[0.82em] lg:text-[17px] lg:font-semibold">
                                 {ref}
-                                <span className="mt-[0.2em] block text-[0.95em] leading-[1.5] text-muted">{verse}</span>
+                                <span className="mt-[0.2em] block text-[0.95em] leading-[1.5] text-muted lg:text-[17px] lg:font-normal">{verse}</span>
                               </div>
                             ))}
                           </div>
@@ -502,7 +567,7 @@ export function CatechismScreen({
                         <button
                           onClick={() => onOpenDetails(q.id)}
                           tabIndex={hide ? -1 : undefined}
-                          className="mt-[1.2em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px]"
+                          className="mt-[1.2em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px] lg:mt-[1.6em] lg:text-[17px]"
                         >
                           See my answer history
                         </button>
@@ -519,7 +584,7 @@ export function CatechismScreen({
             zoomed ? 'opacity-0' : ''
           }`}
         >
-          Tap to zoom in
+          <Tap /> to zoom in
         </div>
       </div>
 
@@ -534,19 +599,22 @@ export function CatechismScreen({
         </button>
       </div>
 
-      {/* Tap the shaded bottom of the page to zoom out one step. */}
+      {/* Tap the shaded bottom of the page to zoom out one step. Fixed, so on a wide screen the shade spans it. */}
       <button
         onClick={back}
-        className={`press-flat absolute inset-x-0 bottom-0 z-[7] flex h-[190px] cursor-pointer items-end justify-center border-0 bg-gradient-to-b from-black/0 to-black/60 to-70% text-[15px] font-medium text-white transition-[opacity,padding] duration-300 ${
+        // On a wide screen, a button rather than a shaded band to tap, and none under an open question: Escape or Back closes it.
+        className={`press-flat fixed inset-x-0 bottom-0 z-[7] flex h-[190px] cursor-pointer items-end justify-center border-0 bg-gradient-to-b from-black/0 to-black/60 to-70% text-[15px] font-medium text-white transition-[opacity,padding] duration-300 lg:inset-x-auto lg:left-1/2 lg:h-auto lg:-translate-x-1/2 lg:rounded-full lg:border lg:border-solid lg:border-line lg:bg-white lg:bg-none lg:px-5 lg:py-2.5 lg:text-ink lg:shadow-[0_4px_16px_rgba(0,0,0,.12)] ${
           zoomed ? '' : 'pointer-events-none opacity-0'
-        } ${open !== null ? 'pb-[calc(100px+env(safe-area-inset-bottom))]' : 'pb-[calc(26px+env(safe-area-inset-bottom))]'}`}
+        } ${open !== null ? 'pb-[calc(100px+env(safe-area-inset-bottom))] lg:hidden' : 'pb-[calc(26px+env(safe-area-inset-bottom))] lg:bottom-6'}`}
       >
-        Tap to zoom out
+        <span>
+          <Tap /> to zoom out
+        </span>
       </button>
 
       {/* Start floats over the page, with no bar behind it. */}
       <div
-        className={`absolute inset-x-0 bottom-0 z-[8] px-5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-3.5 transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${
+        className={`absolute inset-x-0 bottom-0 z-[8] mx-auto max-w-[420px] px-5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-3.5 transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${
           open !== null ? '' : 'translate-y-[105%]'
         }`}
       >
@@ -555,6 +623,8 @@ export function CatechismScreen({
             const id = open;
             if (id !== null) void startFromButton(e.currentTarget).then((from) => from !== null && onStart(id, from));
           }}
+          tabIndex={open !== null ? 0 : -1}
+          aria-hidden={open === null}
           className="h-14 w-full cursor-pointer rounded-full border-0 bg-accent text-[17px] font-semibold text-white"
         >
           Start · Question {open}
@@ -564,11 +634,19 @@ export function CatechismScreen({
       {/* Search: the grid stays in view; matches appear over a blurred grid once you type. */}
       {search !== null && (
         <div className="pointer-events-none absolute inset-0 z-40">
-          <div className="pointer-events-auto relative z-[2] flex items-center gap-2.5 bg-page px-4 pb-2.5 pt-[18px]">
+          <div className="pointer-events-auto relative z-[2] flex items-center gap-2.5 bg-page px-4 pb-2.5 pt-[18px] lg:px-[max(1rem,calc(50%-360px))]">
             <input
               autoFocus
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') setSearch(null);
+                // Enter opens the first match.
+                if (e.key === 'Enter' && hits[0]) {
+                  setSearch(null);
+                  openQ(hits[0].id);
+                }
+              }}
               placeholder="Search number, question or answer"
               className="min-w-0 flex-1 rounded-xl border border-line bg-white px-3 py-2.5 text-[17px] text-ink"
             />
@@ -577,7 +655,7 @@ export function CatechismScreen({
             </button>
           </div>
           {term && (
-            <div className="pointer-events-auto absolute inset-0 overflow-y-auto bg-page/60 pt-[70px] backdrop-blur-md">
+            <div className="pointer-events-auto absolute inset-0 overflow-y-auto bg-page/60 pt-[70px] backdrop-blur-md lg:px-[max(0px,calc(50%-360px))]">
               {hits.map((q) => (
                 <button
                   key={q.id}
