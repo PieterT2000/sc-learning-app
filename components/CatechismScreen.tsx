@@ -12,7 +12,7 @@ import {
   type ReactNode,
   type WheelEvent,
 } from 'react';
-import { ChevronLeft, ChevronRight, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Eye, EyeOff, Search, X } from 'lucide-react';
 import { getAllQuestions } from '@/lib/progressStore';
 import { startFromButton } from '@/lib/startFromButton';
 import { useBackLayer } from '@/lib/useBackLayer';
@@ -79,6 +79,8 @@ export function CatechismScreen({
   const reopen = useRef<number | null>(null);
   const [detail, setDetail] = useState<{ id: number; h: number } | null>(null); // the box drawn open
   const [search, setSearch] = useState<string | null>(null);
+  // Hide answer: stays on through Next and Previous, so the page works as a flash card, until turned off or the page is left.
+  const [hide, setHide] = useState(false);
   // The proof texts load with this page, not with the app, as they are a third of its download.
   const [scripture, setScripture] = useState<Record<string, string[][]>>({});
   useEffect(() => {
@@ -473,23 +475,38 @@ export function CatechismScreen({
                       <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3]">
                         <span className="text-accent">{q.id}.</span> {q.question}
                       </div>
-                      <div className="leading-[1.55]">{q.answer}</div>
-                      <button
-                        onClick={() => onOpenDetails(q.id)}
-                        className="mt-[0.9em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px]"
-                      >
-                        See my answer history
-                      </button>
-                      {refs.length > 0 && (
-                        <div className="mt-[1.5em]">
-                          {refs.map(([ref, verse]) => (
-                            <div key={ref} className="py-[0.35em] text-[0.82em]">
-                              {ref}
-                              <span className="mt-[0.2em] block text-[0.95em] leading-[1.5] text-muted">{verse}</span>
-                            </div>
-                          ))}
+                      <div className="mb-[0.6em] flex justify-end">
+                        <button
+                          onClick={() => setHide(!hide)}
+                          className="flex cursor-pointer items-center gap-[0.35em] rounded-full border-[1.5px] border-line bg-card px-[0.7em] py-[0.3em] text-[0.75em] text-ink"
+                        >
+                          {hide ? <Eye size={15} aria-hidden /> : <EyeOff size={15} aria-hidden />}
+                          {hide ? 'Show answer' : 'Hide answer'}
+                        </button>
+                      </div>
+                      <div className={`relative ${hide ? 'hid' : ''}`}>
+                        <div className="shut" onClick={() => setHide(false)} aria-hidden={!hide}>
+                          <span>Tap to reveal</span>
                         </div>
-                      )}
+                        <div className="leading-[1.55]">{q.answer}</div>
+                        <button
+                          onClick={() => onOpenDetails(q.id)}
+                          tabIndex={hide ? -1 : undefined}
+                          className="mt-[0.9em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px]"
+                        >
+                          See my answer history
+                        </button>
+                        {refs.length > 0 && (
+                          <div className="mt-[1.5em]">
+                            {refs.map(([ref, verse]) => (
+                              <div key={ref} className="py-[0.35em] text-[0.82em]">
+                                {ref}
+                                <span className="mt-[0.2em] block text-[0.95em] leading-[1.5] text-muted">{verse}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   )}
                 </div>

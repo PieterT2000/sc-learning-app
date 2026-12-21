@@ -1,0 +1,142 @@
+<!doctype html><meta charset="utf-8"><title>Catechism · Hide answer (flash card)</title>
+<script src="data.js"></script><script src="common.js"></script>
+<style>
+:root{--k:1}
+.body{padding:4px 20px 110px}
+.nav{display:flex;justify-content:space-between;margin:2px -6px 10px}
+.nav button{font:inherit;font-size:15px;border:0;background:none;color:var(--mid);cursor:pointer;padding:6px}
+.q{font-size:22px;font-weight:600;line-height:1.3;margin-bottom:14px}.q span{color:var(--mid)}
+.row{display:flex;justify-content:flex-end;margin-bottom:6px}
+.hide{font:inherit;font-size:13px;display:flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;cursor:pointer;color:var(--ink)}
+.hide svg{width:16px;height:16px}
+.ans{position:relative;font-size:17px;line-height:1.55;cursor:default}
+.hidden .ans{cursor:pointer}
+.link{margin-top:14px;font-size:15px;text-decoration:underline;color:var(--mid)}
+.refs .r{padding:6px 0;font-size:14px}.refs .r i{display:block;font-style:normal;color:var(--mid);line-height:1.5;margin-top:2px}
+.refs{transition:filter calc(.2s*var(--k)),opacity calc(.2s*var(--k))}
+.hideRefs.hidden .refs{filter:blur(5px);opacity:.5}
+.cue{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;color:var(--mid);pointer-events:none}
+
+/* A · Flip: the answer turns over like a card */
+.flip{perspective:900px}
+.flip .card{position:relative;transform-style:preserve-3d;transition:transform calc(.32s*var(--k)) cubic-bezier(.3,1.5,.5,1)}
+.flip .front,.flip .back{backface-visibility:hidden}
+.flip .back{position:absolute;inset:-6px -8px;border-radius:12px;background:var(--fill);border:1.5px dashed var(--line);transform:rotateX(180deg);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--mid)}
+.hidden .flip .card{transform:rotateX(180deg)}
+
+/* B · Shutter: a panel drops over the answer */
+.shutter .cover{position:absolute;inset:-6px -8px;border-radius:12px;background:var(--fill-2);transform-origin:top;transform:scaleY(0);transition:transform calc(.18s*var(--k)) cubic-bezier(.2,.9,.3,1.15)}
+.shutter .cue{opacity:0;transition:opacity calc(.12s*var(--k))}
+.hidden .shutter .cover{transform:none}
+.hidden .shutter .cue{opacity:1;transition-delay:calc(.1s*var(--k))}
+
+/* C · Redact: each word becomes a bar, in a quick wave */
+.redact .w{border-radius:4px;transition:color calc(.1s*var(--k)) var(--d),background-color calc(.1s*var(--k)) var(--d),transform calc(.16s*var(--k)) var(--d) cubic-bezier(.3,1.8,.5,1);display:inline-block}
+.hidden .redact .w{color:transparent;background:var(--fill-2);transform:scaleY(.8)}
+
+/* D · Scramble: letters churn, then settle as dots (done in script) */
+.scramble .front{font-variant-numeric:tabular-nums}
+.hidden .scramble .front{color:var(--soft)}
+.scramble .front{transition:color calc(.2s*var(--k))}
+
+.ctl{max-width:340px;font-size:14px}
+.ctl h2{font-size:13px;letter-spacing:1px;text-transform:uppercase;color:var(--mid);margin:18px 0 8px}
+.opt{display:block;width:100%;text-align:left;font:inherit;border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;margin-bottom:8px;cursor:pointer}
+.opt b{display:block;font-size:16px}.opt small{color:var(--mid)}
+.opt.on{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.seg{display:flex;gap:6px}.seg button{flex:1;font:inherit;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px;cursor:pointer}.seg .on{border-color:var(--ink);font-weight:600}
+label.t{display:flex;gap:8px;align-items:center;cursor:pointer}
+</style>
+
+<div class="notes">
+  <h1>Hide answer</h1>
+  <p>On an open question, <b>Hide answer</b> covers the answer so the page works as a flash card. Read the question, say the answer, tap the covered answer to check.</p>
+  <p>It stays hidden as you go <b>Next</b> / <b>Previous</b>, so you can run through a section card by card. Tap <b>Show answer</b> (or leave the page) to turn it off.</p>
+  <p>Each animation takes 0.2–0.3s. Pick one on the right and try hiding, revealing and moving between questions.</p>
+</div>
+
+<div class="phone" id="ph">
+  <div class="head"><button class="ib">‹</button><h1>Catechism Reference</h1><button class="ib">⌕</button></div>
+  <div class="body" id="b"></div>
+  <button class="go up" id="go"></button>
+</div>
+
+<div class="ctl">
+  <h2>Animation</h2>
+  <button class="opt on" data-s="flip"><b>A · Flip</b><small>The answer turns over like a card, with a small bounce.</small></button>
+  <button class="opt" data-s="shutter"><b>B · Shutter</b><small>A panel drops down over the answer.</small></button>
+  <button class="opt" data-s="redact"><b>C · Redact</b><small>Each word becomes a grey bar in a quick wave. The bars still show how long the answer is.</small></button>
+  <button class="opt" data-s="scramble"><b>D · Scramble</b><small>The letters churn and settle as dots, keeping the answer's shape.</small></button>
+  <h2>Speed</h2>
+  <div class="seg" id="spd"><button data-k="2">Slow ×2</button><button data-k="1" class="on">Normal</button><button data-k=".6">Faster</button></div>
+  <h2>Verses</h2>
+  <label class="t"><input type="checkbox" id="vr"> Blur the verses too (they can give the answer away)</label>
+</div>
+
+<script>
+const eye = o => o
+  ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
+  : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/></svg>';
+let id = 1, style = 'flip', hidden = false;
+const ph = document.getElementById('ph'), b = document.getElementById('b');
+
+function draw() {
+  const q = QS[id - 1];
+  const words = q[2].split(' ');
+  const n = words.length;
+  // Total wave is capped at ~0.22s however long the answer.
+  const redacted = words.map((w, i) => `<span class="w" style="--d:calc(${(i / n * .22).toFixed(3)}s*var(--k))">${w}</span>`).join(' ');
+  const inner = style === 'redact' ? redacted : q[2];
+  const extra = style === 'flip' ? `<div class="back">Tap to reveal</div>`
+    : style === 'shutter' ? `<div class="cover"></div><div class="cue">Tap to reveal</div>` : '';
+  b.innerHTML = `
+    <div class="nav"><button id="pv" ${id < 2 ? 'style="visibility:hidden"' : ''}>‹ Previous</button><button id="nx">Next ›</button></div>
+    <div class="q"><span>${id}.</span> ${q[1]}</div>
+    <div class="row"><button class="hide" id="hb">${eye(hidden)}<span>${hidden ? 'Show answer' : 'Hide answer'}</span></button></div>
+    <div class="ans ${style}" id="an"><div class="card"><div class="front">${inner}</div>${extra}</div></div>
+    <div class="link">See my answer history</div>
+    <div class="refs" style="margin-top:22px">${refsOf(id).map(r => `<div class="r">${r[0]}<i>${r[1]}</i></div>`).join('')}</div>`;
+  document.getElementById('go').textContent = 'Start · Question ' + id;
+  document.getElementById('hb').onclick = () => set(!hidden);
+  document.getElementById('an').onclick = () => hidden && set(false);
+  document.getElementById('nx').onclick = () => { id = id % QS.length + 1; draw(); };
+  document.getElementById('pv').onclick = () => { id = Math.max(1, id - 1); draw(); };
+  if (style === 'scramble' && hidden) b.querySelector('.front').textContent = dots(q[2]);
+}
+
+const dots = s => s.replace(/[^\s]/g, '•');
+const GL = 'abcdefghijklmnopqrstuvwxyz#%&*+=?';
+function scramble(toHidden) {
+  const el = b.querySelector('.scramble .front'), src = QS[id - 1][2];
+  const ms = 260 * +getComputedStyle(document.documentElement).getPropertyValue('--k'), t0 = performance.now();
+  const when = [...src].map(() => Math.random()); // when each letter settles, 0–1
+  cancelAnimationFrame(scramble.f);
+  const step = now => {
+    const t = Math.min(1, (now - t0) / ms);
+    el.textContent = [...src].map((c, i) => c === ' ' ? ' '
+      : t >= when[i] * .8 + .2 ? (toHidden ? '•' : c)
+      : GL[Math.random() * GL.length | 0]).join('');
+    if (t < 1) scramble.f = requestAnimationFrame(step);
+  };
+  scramble.f = requestAnimationFrame(step);
+}
+
+function set(h) {
+  hidden = h;
+  ph.classList.toggle('hidden', h);
+  const hb = document.getElementById('hb');
+  hb.innerHTML = `${eye(h)}<span>${h ? 'Show answer' : 'Hide answer'}</span>`;
+  if (style === 'scramble') scramble(h);
+}
+
+document.querySelectorAll('.opt').forEach(o => o.onclick = () => {
+  document.querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === o));
+  style = o.dataset.s; draw();
+});
+document.querySelectorAll('#spd button').forEach(o => o.onclick = () => {
+  document.querySelectorAll('#spd button').forEach(x => x.classList.toggle('on', x === o));
+  document.documentElement.style.setProperty('--k', o.dataset.k);
+});
+document.getElementById('vr').onchange = e => ph.classList.toggle('hideRefs', e.target.checked);
+draw();
+</script>
