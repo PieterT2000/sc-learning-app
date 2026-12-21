@@ -1,18 +1,21 @@
 'use client';
 
 import { useRef, useState } from 'react';
-import { Tap } from './Tap';
+import { ChevronDown, CircleAlert, CircleCheck, Copy, Loader, Mail } from 'lucide-react';
 import { extensionForMimeType, getSupportedMimeType } from '@/lib/audioFormat';
 import { HANDS_FREE_CONFIG as CFG } from '@/lib/handsFreeConfig';
+import { mailtoLink, SUPPORT_EMAIL } from '@/lib/support';
 import { primeVoices, speak } from '@/lib/tts';
 import { startVoiceActivityMonitor } from '@/lib/voiceActivity';
 
 /**
- * Runs the same steps as a session, one after another, and writes down what each did:
- * the microphone before and after the question is read aloud, and again with a new stream;
- * the level meter that hears when you stop; the answer recording with the voice-command
- * recording beside it; and each sent to /api/transcribe. The report can be copied or
- * shared, so someone on a phone we don't have can send it back.
+ * Checks, in plain words, that the app can hear and understand you on this device.
+ *
+ * It runs the same steps as a session, one after another: the microphone before and after the
+ * question is read aloud, and again on a new stream; the level meter that hears when you stop;
+ * the answer recording with the voice-command recording beside it; and each sent to /api/transcribe.
+ * What each step did is also written down as a report, which can be emailed to support or copied,
+ * so a problem on a phone we don't have can be sent back.
  */
 
 const MIME_TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/aac', 'audio/ogg;codecs=opus'];
@@ -24,45 +27,106 @@ const QUIET_MS = 2500;
 const NO_SPEECH_MS = 10_000;
 /** Failsafe for a noisy room where the quiet never comes. */
 const MAX_MS = 30_000;
+/** A level below this over a whole step means the recording is silent. */
+const SILENT_RMS = 0.005;
 
-const trackState =(s: MediaStream) => {
+const trackState = (s: MediaStream) => {
   const t = s.getAudioTracks()[0];
   return t ? `${t.label || 'no label'}, ${t.readyState}${t.muted ? ', muted' : ''}${t.enabled ? '' : ', disabled'}` : 'no track';
 };
 
+type StepId = 'mic' | 'before' | 'after' | 'again' | 'words';
+type Status = 'wait' | 'run' | 'ok' | 'problem';
+interface Step {
+  id: StepId;
+  label: string;
+  status: Status;
+  note?: string;
+}
+
+const STEP_LABELS: Record<StepId, string> = {
+  mic: 'Microphone found',
+  before: 'Hears you speak',
+  after: 'Hears you after the question is read aloud',
+  again: 'Hears you after reopening the microphone',
+  words: 'Understands what you say',
+};
+const STEP_ORDER = Object.keys(STEP_LABELS) as StepId[];
+const freshSteps = (): Step[] => STEP_ORDER.map((id) => ({ id, label: STEP_LABELS[id], status: 'wait' }));
+
+/** What went wrong, in words for the person using it. */
+function micProblem(errName: string): string {
+  if (errName === 'NotAllowedError' || errName === 'SecurityError') {
+    return 'The microphone is blocked for this site. Allow it in your browser or phone settings, then run the test again.';
+  }
+  if (errName === 'NotFoundError' || errName === 'OverconstrainedError') return 'No microphone was found on this device.';
+  if (errName === 'NotReadableError') return 'The microphone is in use by another app. Close it and run the test again.';
+  return 'The app could not open the microphone.';
+}
+
+const primary = 'flex h-[50px] w-full lg:max-w-[320px] cursor-pointer items-center justify-center gap-2 rounded-[14px] border-0 bg-accent text-base font-medium text-white no-underline disabled:opacity-60';
+const secondary = 'flex h-[44px] w-full lg:max-w-[320px] cursor-pointer items-center justify-center gap-2 rounded-[14px] border-[1.5px] border-accent bg-white text-base font-medium text-accent no-underline';
+
 export function MicTest() {
-  const [lines, setLines] = useState<string[]>([]);
+  const [steps, setSteps] = useState<Step[]>(freshSteps);
+  const [started, setStarted] = useState(false);
   const [running, setRunning] = useState(false);
-  const [phase, setPhase] = useState('');
+  const [problems, setProblems] = useState<string[]>([]);
+  const [prompt, setPrompt] = useState('');
+  const [level, setLevel] = useState(0);
+  const [lines, setLines] = useState<string[]>([]);
   const [clipUrl, setClipUrl] = useState('');
+  const [showDetails, setShowDetails] = useState(false);
+  const [copied, setCopied] = useState(false);
   const logRef = useRef<string[]>([]);
 
   const log = (line: string) => {
     logRef.current = [...logRef.current, line];
     setLines(logRef.current);
   };
+  const setStep = (id: StepId, status: Status, note?: string) =>
+    setSteps((cur) => cur.map((s) => (s.id === id ? { ...s, status, note } : s)));
 
   const run = async () => {
     primeVoices(); // inside the tap, as Start does
     logRef.current = [];
     setLines([]);
     setClipUrl('');
+    setSteps(freshSteps());
+    setProblems([]);
+    setShowDetails(false);
+    setCopied(false);
+    setStarted(true);
     setRunning(true);
+    const advice: string[] = [];
+    const outcome: Partial<Record<StepId, string>> = {};
+    const finish = (id: StepId, status: 'ok' | 'problem', note?: string) => {
+      setStep(id, status, note);
+      outcome[id] = `${status}${note ? ` (${note})` : ''}`;
+      if (status === 'problem' && note) advice.push(note);
+    };
     try {
+      log(`Catechesis microphone test, ${new Date().toISOString()}`);
       log(`Browser: ${navigator.userAgent}`);
       log(`Secure: ${window.isSecureContext}, installed app: ${window.matchMedia('(display-mode: standalone)').matches}`);
-      if (!('MediaRecorder' in window)) return log('FAIL: no MediaRecorder in this browser');
+      if (!('MediaRecorder' in window)) {
+        log('FAIL: no MediaRecorder in this browser');
+        finish('mic', 'problem', "This browser can't record audio. Try the latest Safari, Chrome or Edge.");
+        return;
+      }
       log(`Formats: ${MIME_TYPES.map((t) => `${t}=${MediaRecorder.isTypeSupported(t) ? 'yes' : 'no'}`).join(', ')}`);
       const mimeType = getSupportedMimeType();
       log(`Chosen format: ${mimeType || '(browser default)'}`);
 
       const options = { ...(mimeType ? { mimeType } : {}), audioBitsPerSecond: CFG.audioBitsPerSecond };
+      let micError = '';
       const open = async (label: string) => {
         try {
           const s = await navigator.mediaDevices.getUserMedia({ audio: true });
           log(`${label}: ok (${trackState(s)})`);
           return s;
         } catch (err) {
+          micError = err instanceof Error ? err.name : 'Error';
           log(`FAIL ${label}: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`);
           return null;
         }
@@ -87,16 +151,13 @@ export function MicTest() {
         let heardAt = 0;
         let lastLoudAt = 0;
         const startedAt = performance.now();
-        const prompt = `${label}: speak now. Say "${LINE}"`;
-        setPhase(prompt);
+        setPrompt(`Say: “${LINE}”`);
         const vad = startVoiceActivityMonitor(stream, (rms) => {
           maxRms = Math.max(maxRms, rms);
+          setLevel(rms);
           if (rms < CFG.speechRmsThreshold) return;
           lastLoudAt = performance.now();
-          if (!heardAt) {
-            heardAt = lastLoudAt;
-            setPhase(`${prompt} (hearing you…)`);
-          }
+          if (!heardAt) heardAt = lastLoudAt;
         });
         // Checked on a timer as well as by the meter, so a meter that never runs still ends the step.
         const endedBy = await new Promise<string>((resolve) => {
@@ -113,14 +174,15 @@ export function MicTest() {
           }, 100);
         });
         vad.stop();
-        setPhase(`${label}: done.`);
+        setLevel(0);
+        setPrompt('');
         recs.forEach(({ r }) => r.stop());
         const blobs = await Promise.all(recs.map(({ done }) => done));
         // About 4 KB a second when there is sound; far less means the recording is silent.
-        const silent = maxRms < 0.005 ? '  SILENT' : '';
+        const silent = maxRms < SILENT_RMS;
         const secs = ((performance.now() - startedAt) / 1000).toFixed(1);
-        log(`${label}: ${secs} s, ended by ${endedBy}, loudest ${maxRms.toFixed(3)}, ${blobs.map((b) => `${b.size} bytes`).join(' + ')}, ${trackState(stream)}${silent}`);
-        return blobs;
+        log(`${label}: ${secs} s, ended by ${endedBy}, loudest ${maxRms.toFixed(3)}, ${blobs.map((b) => `${b.size} bytes`).join(' + ')}, ${trackState(stream)}${silent ? '  SILENT' : ''}`);
+        return { blobs, silent };
       };
 
       const send = async (name: string, blob: Blob, extra: Record<string, string>) => {
@@ -131,82 +193,218 @@ export function MicTest() {
           const res = await fetch('/api/transcribe', { method: 'POST', body: form });
           const data = await res.json().catch(() => ({}));
           log(res.ok ? `${name} heard (${data.provider}): "${data.transcript}"` : `FAIL ${name}: ${res.status} ${data.error ?? ''}`);
+          return res.ok ? { text: String(data.transcript ?? '') } : { error: `${res.status}` };
         } catch (err) {
           log(`FAIL ${name}: ${err instanceof Error ? err.message : String(err)}`);
+          return { error: 'no connection' };
         }
       };
 
       // 1. The microphone before anything is read aloud.
+      setStep('mic', 'run');
       const first = await open('Mic');
-      if (!first) return;
-      const [before] = await listen(first, '1 of 3', false);
+      if (!first) {
+        finish('mic', 'problem', micProblem(micError));
+        return;
+      }
+      finish('mic', 'ok');
+      setStep('before', 'run');
+      const { blobs: [before], silent: beforeSilent } = await listen(first, '1 of 3', false);
+      if (beforeSilent) {
+        finish('before', 'problem', "We couldn't hear you. Check that you spoke up and that nothing is covering the microphone.");
+      } else {
+        finish('before', 'ok');
+      }
 
       // 2. The session reads the question aloud with the microphone still open.
-      setPhase('Listen…');
+      setStep('after', 'run');
+      const spokeAt = performance.now();
       let browserVoice = false;
       const poll = setInterval(() => (browserVoice ||= !!window.speechSynthesis?.speaking), 100);
-      const spokeAt = performance.now();
       await speak('Now say it a second time.');
       clearInterval(poll);
       log(`Read aloud in ${Math.round(performance.now() - spokeAt)} ms with the ${browserVoice ? 'browser' : 'server'} voice; mic now ${trackState(first)}`);
-      const [after, command] = await listen(first, '2 of 3', true);
+      const { blobs: [after, command], silent: afterSilent } = await listen(first, '2 of 3', true);
       first.getTracks().forEach((t) => t.stop());
 
       // 3. A new microphone stream opened after the speech.
-      setPhase('Listen…');
+      setStep('again', 'run');
       await speak('And once more.');
       const second = await open('New mic after speech');
-      const [fresh] = second ? await listen(second, '3 of 3', false) : [null];
+      const fresh = second ? await listen(second, '3 of 3', false) : null;
       second?.getTracks().forEach((t) => t.stop());
+      const againOk = !!fresh && !fresh.silent;
+
+      if (!afterSilent) {
+        finish('after', 'ok');
+      } else if (againOk) {
+        // Some phones go quiet while the app speaks; the app opens the microphone afresh for each question.
+        finish('after', 'ok', 'This phone goes quiet while the app speaks, so the app reopens the microphone for each question.');
+      } else {
+        finish('after', 'problem', "We couldn't hear you after the question was read aloud.");
+      }
+      if (againOk) finish('again', 'ok');
+      else finish('again', 'problem', second ? "We couldn't hear you after the microphone was reopened." : micProblem(micError));
 
       setClipUrl(URL.createObjectURL(after));
-      setPhase('Sending…');
-      await Promise.all([
+      setStep('words', 'run');
+      const results = await Promise.all([
         send('1 before speech', before, { questionId: '1' }),
         send('2 after speech', after, { questionId: '1' }),
         send('2 command', command, { purpose: 'trigger' }),
-        ...(fresh ? [send('3 new mic', fresh, { questionId: '1' })] : []),
+        ...(fresh ? [send('3 new mic', fresh.blobs[0], { questionId: '1' })] : []),
       ]);
+      const [r1, , , r3] = results;
+      const answers = [r1, r3].filter((r): r is { text: string } => !!r && 'text' in r);
+      const unreachable = [r1, r3].filter((r) => r && 'error' in r).length;
+      const matches = answers.some((r) => /glorif|chief end/i.test(r.text));
+      if (matches) {
+        finish('words', 'ok');
+      } else if (answers.length) {
+        const heard = answers.map((r) => r.text).find(Boolean);
+        finish(
+          'words',
+          'problem',
+          heard
+            ? `The speech service heard “${heard.slice(0, 80)}” instead of the test line.`
+            : "The speech service didn't hear any words. Speak clearly and a little louder."
+        );
+      } else if (unreachable) {
+        finish('words', 'problem', "We couldn't reach the speech service. Check your internet connection and try again.");
+      } else {
+        finish('words', 'problem', "There was nothing to send to the speech service because we couldn't hear you.");
+      }
     } catch (err) {
       log(`FAIL: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`);
+      advice.push('The test stopped part way because of an unexpected error.');
     } finally {
-      setPhase('');
+      log(`Result: ${STEP_ORDER.map((id) => `${id}=${outcome[id] ?? 'not run'}`).join('; ')}`);
+      setProblems(advice);
+      setPrompt('');
+      setLevel(0);
       setRunning(false);
+      // A step cut off part way is a problem; one never reached says so, in grey.
+      setSteps((cur) =>
+        cur.map((s) =>
+          s.status === 'run' ? { ...s, status: 'problem', note: s.note ?? 'The test stopped before this finished.' } : s.status === 'wait' ? { ...s, note: 'Not checked.' } : s
+        )
+      );
     }
   };
 
   const report = lines.join('\n');
-  const shareReport = async () => {
-    if (navigator.share) await navigator.share({ title: 'Microphone test', text: report }).catch(() => {});
-    else await navigator.clipboard?.writeText(report);
+  const finished = started && !running;
+  const allGood = finished && problems.length === 0;
+  const mailHref = mailtoLink(
+    'Catechesis microphone test',
+    `Hello,\n\nI ran the microphone test in Catechesis. What I noticed (optional):\n\n\n\n--- Diagnostics (made by the app) ---\n${report}\n`
+  );
+  const copyReport = async () => {
+    try {
+      await navigator.clipboard.writeText(report);
+      setCopied(true);
+    } catch {
+      setShowDetails(true); // no clipboard: show the report so it can be selected by hand
+    }
   };
 
   return (
     <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">
       <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
-        Checks each step the app uses to hear an answer. <Tap /> Run, then say the line each of the three times you are asked. Each step waits until you have finished. Send the report to whoever asked.
+        Checks that the app can hear you and understand you on this device. It takes about a minute: you will be asked to say a short line three times. Find a quiet spot and turn the volume up.
       </p>
-      <button
-        onClick={run}
-        disabled={running}
-        className="mt-3 h-[50px] w-full lg:max-w-[320px] cursor-pointer rounded-[14px] border-0 bg-accent text-base font-medium text-white disabled:opacity-60"
-      >
-        {running ? 'Running…' : 'Run microphone test'}
-      </button>
-      {phase && <p className="mt-3 text-[15px] font-medium text-ink">{phase}</p>}
-      {clipUrl && <audio controls src={clipUrl} className="mt-3 w-full" />}
-      {report && (
-        <>
-          <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-card p-3 text-[12px] leading-snug text-ink">{report}</pre>
-          {!running && (
-            <button
-              onClick={shareReport}
-              className="mb-2 mt-3 h-[44px] w-full lg:max-w-[320px] cursor-pointer rounded-[14px] border-[1.5px] border-accent bg-white text-base font-medium text-accent"
-            >
-              Share report
-            </button>
+
+      {!started && (
+        <button onClick={run} className={`${primary} mt-4`}>
+          Run the microphone test
+        </button>
+      )}
+
+      {started && (
+        <ul className="mt-4 space-y-2.5">
+          {steps.map((s) => (
+            <li key={s.id} className="flex items-start gap-3">
+              <span className="mt-0.5 flex-none">
+                {s.status === 'ok' ? (
+                  <CircleCheck size={22} strokeWidth={2.25} className="text-diff-ok" aria-label="Passed" />
+                ) : s.status === 'problem' ? (
+                  <CircleAlert size={22} strokeWidth={2.25} className="text-diff-bad" aria-label="Problem" />
+                ) : s.status === 'run' ? (
+                  <Loader size={22} strokeWidth={2.25} className="animate-spin text-accent motion-reduce:animate-none" aria-label="Checking" />
+                ) : (
+                  <span className="block h-[22px] w-[22px] rounded-full border-2 border-line" aria-label="Waiting" />
+                )}
+              </span>
+              <div>
+                <div className={`text-[15px] ${s.status === 'wait' ? 'text-muted' : 'font-medium text-ink'}`}>{s.label}</div>
+                {s.note && <div className={`mt-0.5 text-[13px] leading-snug ${s.status === 'problem' ? 'text-diff-bad' : 'text-muted'}`}>{s.note}</div>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {running && prompt && (
+        <div className="mt-4 rounded-2xl border-[1.5px] border-accent bg-accent-soft p-4" role="status" aria-live="polite">
+          <div className="text-[15px] font-medium leading-snug text-ink">{prompt}</div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-white" aria-hidden>
+            <div className="h-full rounded-full bg-accent transition-[width] duration-100" style={{ width: `${Math.min(100, level * 600)}%` }} />
+          </div>
+          <div className="mt-1.5 text-[13px] text-muted">The bar moves when the app hears you. It moves on once you stop talking.</div>
+        </div>
+      )}
+
+      {finished && (
+        <div className={`mt-4 rounded-2xl p-4 ${allGood ? 'bg-diff-ok-bg' : 'bg-diff-bad-bg'}`} role="status">
+          <div className={`text-[16px] font-semibold ${allGood ? 'text-diff-ok' : 'text-diff-bad'}`}>
+            {allGood ? 'Everything works' : "Something isn't working"}
+          </div>
+          <p className="mt-1 text-[14px] leading-snug text-ink">
+            {allGood
+              ? 'Your microphone and the speech service are both fine. If answers still go wrong in a session, send us the diagnostics below and we will take a look.'
+              : 'You can run the test again. If it keeps failing, send us the diagnostics below and we will find out why.'}
+          </p>
+        </div>
+      )}
+
+      {finished && (
+        <div className="mt-4 space-y-2.5">
+          <a href={mailHref} className={primary}>
+            <Mail size={20} strokeWidth={2.25} aria-hidden /> Email diagnostics to support
+          </a>
+          <p className="text-[13px] leading-snug text-muted">
+            Opens your email app with the report filled in, addressed to {SUPPORT_EMAIL}. You can read it and add a note before pressing Send. Nothing is sent until you do.
+            No email app? Copy the diagnostics and send them to that address.
+          </p>
+          <button onClick={copyReport} className={secondary}>
+            <Copy size={18} strokeWidth={2.25} aria-hidden /> {copied ? 'Copied' : 'Copy diagnostics'}
+          </button>
+          <button onClick={run} className={secondary}>
+            Run the test again
+          </button>
+        </div>
+      )}
+
+      {started && (
+        <div className="mb-2 mt-4 border-t border-line pt-3">
+          <button
+            onClick={() => setShowDetails((v) => !v)}
+            aria-expanded={showDetails}
+            className="flex w-full cursor-pointer items-center justify-between border-0 bg-transparent p-0 text-left text-[14px] text-accent"
+          >
+            What the diagnostics contain
+            <ChevronDown size={18} strokeWidth={2.25} className={`transition-transform ${showDetails ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {showDetails && (
+            <>
+              <p className="mt-2 text-[13px] leading-snug text-muted">
+                Your browser and device details, the name of your microphone, how loud each recording was, and what the speech service heard from the test line. No account details, and nothing from your progress.
+              </p>
+              {clipUrl && <audio controls src={clipUrl} className="mt-3 w-full" />}
+              <pre className="mt-3 whitespace-pre-wrap break-words rounded-xl bg-card p-3 text-[12px] leading-snug text-ink">{report}</pre>
+            </>
           )}
-        </>
+        </div>
       )}
     </div>
   );
