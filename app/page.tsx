@@ -126,7 +126,7 @@ export default function Home() {
   const { HandsFreeMode, SettingsScreen, DeveloperArea, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails, SessionHistory } = screens ?? {};
 
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 py-10">
+    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10">
       {/* One element for both, so the window moves between them instead of being redrawn. */}
       {(view === 'home' || view === 'progress') && (
         <WindowScreens

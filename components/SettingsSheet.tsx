@@ -82,11 +82,14 @@ export function Sheet({
   onClose,
   title,
   children,
+  scrim = 'bg-page/40',
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** What dims the screen behind: darker over the black full-screen window, so the phone's bars stay black. */
+  scrim?: string;
 }) {
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);
@@ -110,7 +113,7 @@ export function Sheet({
     <>
       <div
         onClick={onClose}
-        className={`absolute inset-0 z-20 bg-page/40 backdrop-blur-[10px] transition-opacity duration-200 ${
+        className={`absolute inset-0 z-20 ${scrim} backdrop-blur-[10px] transition-opacity duration-200 ${
           open ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       />
@@ -118,7 +121,7 @@ export function Sheet({
         role="dialog"
         aria-modal={open}
         aria-label={title}
-        className={`absolute inset-x-2.5 bottom-2.5 z-30 rounded-[26px] border border-line bg-page px-[22px] pb-5 pt-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] ${
+        className={`absolute inset-x-2.5 bottom-[calc(0.625rem+env(safe-area-inset-bottom))] z-30 mx-auto max-w-[560px] rounded-[26px] border border-line bg-page px-[22px] pb-5 pt-2.5 shadow-[0_12px_40px_rgba(0,0,0,0.14)] transition-[opacity,transform,visibility] duration-200 ease-[cubic-bezier(.2,.8,.2,1)] ${
           open ? 'opacity-100' : 'invisible translate-y-6 scale-[.98] opacity-0'
         }`}
       >

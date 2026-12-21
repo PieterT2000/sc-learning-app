@@ -30,7 +30,7 @@ export function StartBar({
   return (
     <div
       {...guard}
-      className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[420px] px-5 pb-7 transition-transform duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] ${
+      className={`fixed inset-x-0 bottom-0 z-20 mx-auto max-w-[420px] px-5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] transition-transform duration-[260ms] ease-[cubic-bezier(.2,.8,.2,1)] ${
         show ? '' : 'translate-y-[140%]'
       }`}
     >

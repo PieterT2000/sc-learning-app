@@ -729,7 +729,7 @@ export function WindowScreens({
         />
       )}
     </div>
-    {!home && <ShareSheet open={sharing} progress={progress} onClose={closeShare} />}
+    {!home && <ShareSheet open={sharing} progress={progress} dark={full} onClose={closeShare} />}
     {/* Not full screen, where it would cover the window; Start still shows. */}
     {!home && ids.length > 0 && !full && <QuestionPopup
         ids={ids}
