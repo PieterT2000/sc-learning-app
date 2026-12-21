@@ -127,7 +127,7 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid .sq { position: relative; overflow: hidden; cursor: pointer; border-radius: calc(4 * var(--u)); background: #e7e4dc; --p: 0; }
 /* Pressing a question darkens it slightly; it can't shrink, as the grid zooms with transforms. */
 .cat-grid .sq { transition: filter 0.2s; }
-.cat-grid .sq:active { filter: brightness(0.92); transition-duration: 0.08s; }
+.cat-grid .sq:not(:has(.d)):active { filter: brightness(0.92); transition-duration: 0.08s; } /* not on an open question */
 .cat-grid .n, .cat-grid .t { font-size: calc(3.5 * var(--u)); line-height: 1.25; }
 /* At --z 0 the number is centred at four times the size; at 1 it sits exactly on the hidden copy in front of the wording. */
 .cat-grid .n {
@@ -148,9 +148,15 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid .d { position: absolute; inset: 0; padding: 18px 20px; font-size: 18px; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; opacity: var(--p); }
 .cat-grid .d::-webkit-scrollbar { display: none; }
 .cat-grid .d { padding-bottom: 80px; } /* room for Previous and Next */
+/* Hide answer: a shutter drops over everything below the question, so the page works as a flash card. */
+.cat-grid .shut { position: absolute; inset: -6px -8px; z-index: 1; border-radius: 12px; background: #d8d4ca; transform-origin: top; transform: scaleY(0); transition: transform 0.18s cubic-bezier(.2,.9,.3,1.15); pointer-events: none; }
+.cat-grid .shut span { display: block; padding-top: 2.2em; text-align: center; font-size: 0.85em; color: #6f6b62; opacity: 0; transition: opacity 0.12s; }
+.cat-grid .hid .shut { transform: none; pointer-events: auto; cursor: pointer; }
+.cat-grid .hid .shut span { opacity: 1; transition-delay: 0.1s; }
+@media (prefers-reduced-motion: reduce) { .cat-grid .shut, .cat-grid .shut span { transition: none; } }
 /* Previous and Next sit in the open box's bottom corners and stay put while the question scrolls. */
 .cat-grid .nav {
-  position: absolute; inset: auto 0 0; z-index: 1; display: flex; justify-content: space-between; padding: 40px 30px 16px;
+  position: absolute; inset: auto 0 0; z-index: 2; display: flex; justify-content: space-between; padding: 40px 30px 16px;
   background: linear-gradient(#e7e4dc00, #e7e4dc 50%); opacity: var(--p); /* the question fades out under it */
 }
 .cat-grid .nav button {
