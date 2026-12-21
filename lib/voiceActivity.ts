@@ -34,7 +34,7 @@ export function startVoiceActivityMonitor(
 
     let sumSquares = 0;
     for (let i = 0; i < buffer.length; i++) {
-      const normalized = (buffer[i] - 128) / 128; // Uint8 PCM centered at 128 = silence
+      const normalized = (buffer[i] - 128) / 128; // Uint8 PCM centred at 128 = silence
       sumSquares += normalized * normalized;
     }
     const rms = Math.sqrt(sumSquares / buffer.length);

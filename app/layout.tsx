@@ -16,7 +16,7 @@ const notoSerif = localFont({
 
 export const metadata: Metadata = {
   title: 'Catechesis',
-  description: 'Voice-first Westminster Shorter Catechism memorization',
+  description: 'Voice-first Westminster Shorter Catechism memorisation',
   applicationName: 'Catechesis',
   // The home-screen name and standalone mode on iOS (the manifest covers Android).
   appleWebApp: { capable: true, title: 'Catechesis', statusBarStyle: 'default' },
