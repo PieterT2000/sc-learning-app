@@ -490,13 +490,6 @@ export function CatechismScreen({
                           <span>Tap to reveal</span>
                         </div>
                         <div className="leading-[1.55]">{q.answer}</div>
-                        <button
-                          onClick={() => onOpenDetails(q.id)}
-                          tabIndex={hide ? -1 : undefined}
-                          className="mt-[0.9em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px]"
-                        >
-                          See my answer history
-                        </button>
                         {refs.length > 0 && (
                           <div className="mt-[1.5em]">
                             {refs.map(([ref, verse]) => (
@@ -507,6 +500,13 @@ export function CatechismScreen({
                             ))}
                           </div>
                         )}
+                        <button
+                          onClick={() => onOpenDetails(q.id)}
+                          tabIndex={hide ? -1 : undefined}
+                          className="mt-[1.2em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px]"
+                        >
+                          See my answer history
+                        </button>
                       </div>
                     </div>
                   )}
