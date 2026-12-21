@@ -121,7 +121,7 @@ lib/stt/      the speech-to-text services the lab compares, and the hints sent t
 lib/seed.json all 107 questions and answers
 lib/scripture.json  scripture references with KJV verses, for the Catechism page
 public/sw.js  the service worker; public/icons/ holds the manifest's icons
-scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.webp;
+scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.png;
               build-scripture.py rebuilds lib/scripture.json
 design/       UI redesign mockups
 docs/         scope, roadmap, ideas, deployment, PR conventions
