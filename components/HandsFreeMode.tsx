@@ -186,6 +186,7 @@ export function HandsFreeMode({
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
+  const micStateRef = useRef('closed'); // the mic track's state as the recording ended, for diagnostics
   const loudestRef = useRef(0); // the loudest the mic got while listening to this answer
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
   const currentIndexRef = useRef(0);
@@ -223,6 +224,13 @@ export function HandsFreeMode({
     );
   }, []);
 
+  // The mic is open only while listening, so the phone's mic light comes on as the
+  // listening circle grows and goes off as it closes.
+  const closeMic = useCallback(() => {
+    streamRef.current?.getTracks().forEach((t) => t.stop());
+    streamRef.current = null;
+  }, []);
+
   const teardownAudio = useCallback(() => {
     stopListener();
     vadRef.current?.stop();
@@ -233,7 +241,8 @@ export function HandsFreeMode({
       if (recorderRef.current.state !== 'inactive') recorderRef.current.stop();
     }
     recorderRef.current = null;
-  }, [stopListener]);
+    closeMic();
+  }, [stopListener, closeMic]);
 
   /**
    * Muting, or opening Settings, puts listening on hold: the recording pauses
@@ -361,9 +370,16 @@ export function HandsFreeMode({
     setRing(0);
 
     const recorder = recorderRef.current;
-    if (!recorder || recorder.state === 'inactive') return;
+    if (!recorder || recorder.state === 'inactive') {
+      closeMic();
+      return;
+    }
 
     recorder.onstop = () => {
+      // The recording is complete, so the mic can go (noted first, for the transcription's diagnostics).
+      const track = streamRef.current?.getAudioTracks()[0];
+      micStateRef.current = track ? `${track.readyState}${track.muted ? ', muted' : ''}` : 'closed';
+      closeMic();
       if (!activeRef.current) return;
       if (outcome === 'no-answer') void handleNoAnswer();
       else void handleAnswer();
@@ -373,14 +389,12 @@ export function HandsFreeMode({
   }, []);
 
   const startCapture = useCallback(async () => {
-    if (!streamRef.current) return;
-    // On an iPhone, playing the question's audio leaves the open mic recording silence while
-    // it still reports itself live; a new stream hears again. So each listen opens a new one.
-    // The old one is let go first: opened beside it, the new stream shares its capture and goes
-    // silent too once the old one is stopped (the mic test opens them in this order, and hears).
+    // Each listen opens its own stream. On an iPhone, playing the question's audio leaves an open
+    // mic recording silence while it still reports itself live; a new stream hears again. Any old
+    // one is let go first: opened beside it, the new stream shares its capture and goes silent too
+    // once the old one is stopped (the mic test opens them in this order, and hears).
     const turn = turnRef.current;
-    streamRef.current.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
+    closeMic();
     const fresh = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
     if (!activeRef.current || turn !== turnRef.current) {
       fresh?.getTracks().forEach((t) => t.stop());
@@ -467,16 +481,12 @@ export function HandsFreeMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finishCapture, startListener, syncHold]);
 
-  // Opens the session's mic. A refusal is remembered: the session carries on typed and doesn't ask again.
-  const openMic = useCallback(async () => {
+  // Asks for the mic up front, so the permission prompt comes before the first question, then lets
+  // it go until listening starts. A refusal is remembered: the session carries on typed and doesn't ask again.
+  const checkMic = useCallback(async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (!activeRef.current) {
-        // Ended while the permission prompt was up.
-        stream.getTracks().forEach((t) => t.stop());
-        return;
-      }
-      streamRef.current = stream;
+      stream.getTracks().forEach((t) => t.stop());
       micAvailableRef.current = true;
     } catch (err) {
       console.error(err);
@@ -526,9 +536,6 @@ export function HandsFreeMode({
       // Typed answers (Type, no mic, or STT down) don't wait for the question to be read:
       // the answer box opens at once and the question is read over it.
       if (appliedRef.current.answerStyle === 'type' || !micAvailableRef.current || sttDownRef.current) {
-        // Answer by can change mid-session: Type lets go of the mic, Speak opens it again.
-        streamRef.current?.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
         startTyping();
         setTypedTurn((n) => n + 1);
         void speak(questions[qIndex].question);
@@ -538,14 +545,10 @@ export function HandsFreeMode({
       setPhase('asking');
       await speak(questions[qIndex].question);
       if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
-      if (!streamRef.current && micAvailableRef.current && !sttDownRef.current) {
-        await openMic();
-        if (!activeRef.current || turn !== turnRef.current) return;
-      }
-      if (micAvailableRef.current && streamRef.current && !sttDownRef.current) void startCapture();
-      else startTyping(); // typed answers, no mic, or STT is down - type the answer
+      // The mic opens now, and the circle grows into the listening circle once it has.
+      void startCapture();
     },
-    [startCapture, startTyping, openMic, questions]
+    [startCapture, startTyping, questions]
   );
 
   const handleNoAnswer = useCallback(async () => {
@@ -643,8 +646,7 @@ export function HandsFreeMode({
     const mimeType = mimeTypeRef.current || 'audio/webm';
     const recorded = new Blob(chunksRef.current, { type: chunksRef.current[0]?.type || mimeType });
     const { blob, head } = await labelAudio(recorded);
-    const track = streamRef.current?.getAudioTracks()[0];
-    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${track ? `${track.readyState}${track.muted ? ', muted' : ''}` : 'closed'}, voice commands ${listenerRef.current ? 'on' : 'off'}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
+    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${micStateRef.current}, voice commands ${listenerRef.current ? 'on' : 'off'}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
     // A recording with no sound in it (a few bytes of file ending) isn't the service being down:
     // ask again, and after a second miss offer typing, as for any answer not heard.
     if (blob.size < MIN_RECORDING_BYTES) {
@@ -670,8 +672,6 @@ export function HandsFreeMode({
       setDegraded((d) => d || 'stt-down');
       // Nothing is recorded from here on, so let go of the mic (the phone's "in use" light).
       teardownAudio();
-      streamRef.current?.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
       startTyping();
       return;
     }
@@ -698,11 +698,11 @@ export function HandsFreeMode({
   const startSession = useCallback(async () => {
     activeRef.current = true;
     // Typed answers never open the mic.
-    if (loadSettings().answerStyle !== 'type') await openMic();
+    if (loadSettings().answerStyle !== 'type') await checkMic();
     if (!activeRef.current) return;
     void acquireWakeLock(); // keep the screen on for the whole session
     await goToQuestion(0);
-  }, [goToQuestion, acquireWakeLock, openMic]);
+  }, [goToQuestion, acquireWakeLock, checkMic]);
 
   // The first question's audio is fetched while the session opens.
   useEffect(() => prefetchSpeech(questions[0]?.question), [questions]);
