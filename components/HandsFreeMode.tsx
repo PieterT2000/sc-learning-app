@@ -1296,7 +1296,7 @@ export function HandsFreeMode({
 
         {/* Bottom controls */}
         {!typing && (
-          <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
+          <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-5">
             <DockButton label="End session" onClick={() => endSession()}>
               <X size={22} {...ICON} />
             </DockButton>

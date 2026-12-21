@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 /** The policy at its own address, for links from outside the app. In the app it opens as a sheet in Settings. */
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 py-10">
+    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10">
       <a href="/" className="text-[15px] text-accent underline underline-offset-2">
         ← Back to the app
       </a>

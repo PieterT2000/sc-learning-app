@@ -22,8 +22,11 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: 'Catechesis', statusBarStyle: 'default' },
 };
 
-// The colour of the browser's address bar or the installed app's status bar; same as manifest.ts.
-export const viewport: Viewport = { themeColor: '#f8f7f4' };
+// The colour of the browser's address bar or the installed app's status bar; same as manifest.ts. WindowFullScreen.tsx
+// turns it black while open. viewportFit 'cover' draws the page under the phone's bottom bar (the gesture bar on
+// Android, the home bar on iPhone), so that bar takes the page's colour; things at the bottom keep clear of it with
+// env(safe-area-inset-bottom).
+export const viewport: Viewport = { themeColor: '#f8f7f4', viewportFit: 'cover' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -64,7 +64,7 @@ export function QuestionPopup({
     };
   }, []);
   return (
-    <div ref={boxRef} data-popup {...guard} className={`fixed inset-x-0 bottom-[104px] z-20 mx-auto max-w-[420px] px-5 ${hidden ? 'invisible' : ''}`}>
+    <div ref={boxRef} data-popup {...guard} className={`fixed inset-x-0 bottom-[calc(104px+env(safe-area-inset-bottom))] z-20 mx-auto max-w-[420px] px-5 ${hidden ? 'invisible' : ''}`}>
       <div
         key={ids.join()}
         style={{ maxHeight }}

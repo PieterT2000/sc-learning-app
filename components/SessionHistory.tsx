@@ -178,7 +178,7 @@ export function SessionHistory({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] mx-auto max-w-[420px] overflow-y-auto bg-page px-6 pb-10 pt-4">
+    <div className="fixed inset-0 z-[60] mx-auto max-w-[420px] overflow-y-auto bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
       <div className="-ml-3 flex h-10 items-center gap-1.5">
         <button
           onClick={onBack}

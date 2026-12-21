@@ -52,7 +52,18 @@ function download(file: File) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export function ShareSheet({ open, progress, onClose }: { open: boolean; progress: ProgressState; onClose: () => void }) {
+export function ShareSheet({
+  open,
+  progress,
+  dark,
+  onClose,
+}: {
+  open: boolean;
+  progress: ProgressState;
+  /** Opened over the full-screen window. */
+  dark?: boolean;
+  onClose: () => void;
+}) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const counts = getMarkCounts(progress);
@@ -80,11 +91,11 @@ export function ShareSheet({ open, progress, onClose }: { open: boolean; progres
   const circle = 'flex h-12 w-12 items-center justify-center rounded-full border-[1.5px] border-line text-ink';
 
   return (
-    // Placed against the screen, not the page, which may be scrolled.
-    <div className={`fixed inset-0 z-30 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
-      <Sheet open={open} onClose={onClose} title="Share your window">
+    // Placed against the screen, not the page, which may be scrolled; the full width of it, so the dimming covers it all.
+    <div className={`fixed inset-0 z-30 ${open ? '' : 'pointer-events-none'}`}>
+      <Sheet open={open} onClose={onClose} title="Share your window" scrim={dark ? 'bg-black/50' : undefined}>
         <div ref={cardRef} className="mt-3 flex flex-col items-center gap-2.5 rounded-[18px] border border-line bg-white pb-4 pt-[18px]">
-          {open && <RoseWindow progress={progress} size={200} />}
+          {open && <RoseWindow progress={progress} size="min(60vw, 260px)" />}
           <div className="text-xl font-medium text-ink">Catechesis</div>
           <small className="text-xs text-muted">{line}</small>
         </div>

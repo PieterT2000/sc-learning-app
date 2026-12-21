@@ -395,7 +395,7 @@ export function SessionSummary({
           )}
         </div>
 
-        <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-7 pt-5">
+        <div ref={dockRef} className="relative z-[5] flex flex-none items-start justify-around border-t border-line bg-card px-[18px] pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-5">
           <DockButton label="Exit" onClick={() => leave(onDone)}>
             <X size={22} strokeWidth={2.25} aria-hidden />
           </DockButton>

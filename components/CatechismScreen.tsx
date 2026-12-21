@@ -411,7 +411,7 @@ export function CatechismScreen({
   const lines = g ? Math.max(1, Math.floor(((g.ch * F) / u - 8) / (3.5 * 1.25))) : 1;
 
   return (
-    <div className="fixed inset-0 mx-auto max-w-[420px] overflow-hidden bg-page">
+    <div className="fixed inset-0 overflow-hidden bg-page">
       <div
         ref={stageRef}
         className="absolute inset-0 touch-none select-none overflow-hidden"
@@ -522,14 +522,14 @@ export function CatechismScreen({
         onClick={back}
         className={`press-flat absolute inset-x-0 bottom-0 z-[7] flex h-[190px] cursor-pointer items-end justify-center border-0 bg-gradient-to-b from-black/0 to-black/60 to-70% text-[15px] font-medium text-white transition-[opacity,padding] duration-300 ${
           zoomed ? '' : 'pointer-events-none opacity-0'
-        } ${open !== null ? 'pb-[100px]' : 'pb-[26px]'}`}
+        } ${open !== null ? 'pb-[calc(100px+env(safe-area-inset-bottom))]' : 'pb-[calc(26px+env(safe-area-inset-bottom))]'}`}
       >
         Tap to zoom out
       </button>
 
       {/* Start floats over the page, with no bar behind it. */}
       <div
-        className={`absolute inset-x-0 bottom-0 z-[8] px-5 pb-7 pt-3.5 transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${
+        className={`absolute inset-x-0 bottom-0 z-[8] px-5 pb-[calc(1.75rem+env(safe-area-inset-bottom))] pt-3.5 transition-transform duration-300 ease-[cubic-bezier(.2,.8,.2,1)] ${
           open !== null ? '' : 'translate-y-[105%]'
         }`}
       >

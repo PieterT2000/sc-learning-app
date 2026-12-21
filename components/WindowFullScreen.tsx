@@ -16,6 +16,14 @@ import { RoseWindow } from './RoseWindow';
 
 const MAX_ZOOM = 5;
 
+/** The phone's status bar colour (the theme-color tag from app/layout.tsx). */
+const barColour = (c?: string) => {
+  const tag = document.querySelector('meta[name="theme-color"]');
+  const was = tag?.getAttribute('content') ?? undefined;
+  if (c) tag?.setAttribute('content', c);
+  return was;
+};
+
 export function WindowFullScreen({
   progress,
   selected,
@@ -46,6 +54,12 @@ export function WindowFullScreen({
   const view = useRef({ s: 1, x: 0, y: 0 });
   // How sharp the glass is drawn: caught up with the zoom once a pinch or scroll ends, not on every step.
   const [detail, setDetail] = useState(1);
+  // Black status bar while open, to match; back to the page's colour as it starts to close.
+  const pageBar = useRef<string>();
+  useEffect(() => {
+    pageBar.current = barColour('#000000');
+    return () => void barColour(pageBar.current);
+  }, []);
 
   // Moves the window from where it sits full screen (not zoomed) onto the window on the page, and fades in or out
   // what is around it. Reversed, it brings it back.
@@ -93,6 +107,7 @@ export function WindowFullScreen({
   const close = useCallback(() => {
     if (closing.current) return;
     closing.current = true;
+    barColour(pageBar.current);
     if (reduced()) return onClose();
     // Nothing more to pick or press as it goes, here or on the page under it (its Share button, say).
     const block = (e: Event) => {
@@ -281,7 +296,7 @@ export function WindowFullScreen({
           </div>
         </div>
       </div>
-      <p data-fade className="h-10 shrink-0 text-center text-[13px] text-white/60">{hist}</p>
+      <p data-fade className="box-content h-10 shrink-0 pb-[env(safe-area-inset-bottom)] text-center text-[13px] text-white/60">{hist}</p>
     </div>
   );
 }
