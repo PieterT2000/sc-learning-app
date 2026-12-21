@@ -128,7 +128,7 @@ export function SettingsScreen({
         <SettingsSheet open={open === 'options'} onClose={close} title="Learning options" />
 
         <Sheet open={open === 'grading'} onClose={close} title="How grading works">
-          <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">
+          <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">
             <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
               Your answer is graded on its meaning, not just its words. Fixed rules, not an AI, do the grading, so the same answer always gets the
               same medal. Each answer gets the highest medal it reaches. These examples answer Q1, &ldquo;What is the chief end of man?&rdquo;
@@ -156,7 +156,7 @@ export function SettingsScreen({
         </Sheet>
 
         <Sheet open={open === 'privacy'} onClose={close} title="Privacy policy">
-          <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">
+          <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">
             <PrivacyPolicy />
           </div>
         </Sheet>

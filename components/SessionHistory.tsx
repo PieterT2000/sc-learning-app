@@ -68,7 +68,7 @@ function SessionDetail({
   const count = (l: Level) => answers.filter((a) => a === l).length;
   const finished = s.runs.at(-1)?.completed;
   return (
-    <div className="-mx-[22px] max-h-[70vh] overflow-y-auto px-[22px]">
+    <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">
       <p className="text-[13px] text-muted">
         {day(s.startedAt)}, {time(s.startedAt)}
         {duration(s) && ` · ${duration(s)}`}
@@ -178,7 +178,7 @@ export function SessionHistory({
   }
 
   return (
-    <div className="fixed inset-0 z-[60] mx-auto max-w-[420px] overflow-y-auto bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
+    <div className="fixed inset-0 z-[60] mx-auto max-w-[420px] overflow-y-auto overscroll-contain bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
       <div className="-ml-3 flex h-10 items-center gap-1.5">
         <button
           onClick={onBack}

@@ -89,7 +89,7 @@ export function QuestionDetails({ id, onBack, onOpenSession }: { id: number; onB
   const q = questions.find((x) => x.id === id)!;
 
   return (
-    <div className="fixed inset-0 z-50 mx-auto max-w-[420px] overflow-y-auto bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
+    <div className="fixed inset-0 z-50 mx-auto max-w-[420px] overflow-y-auto overscroll-contain bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
       <button onClick={onBack} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
         <ChevronLeft size={26} />
       </button>
