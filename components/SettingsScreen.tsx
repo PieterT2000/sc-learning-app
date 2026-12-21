@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
 import { MARK_LABELS, MARK_BLURBS, resetProgress } from '@/lib/progressStore';
 import { clearSessions } from '@/lib/sessionStore';
 import { gradeAnswer } from '@/lib/scoring';
@@ -41,7 +41,7 @@ const GRADING_EXAMPLES = [
 // A row with `page` opens a page drawn over Settings instead of a sheet.
 type Row =
   | { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean }
-  | { page: 'history'; label: string; icon: LucideIcon };
+  | { page: 'history' | 'developer'; label: string; icon: LucideIcon };
 const GROUPS: [string, Row[]][] = [
   [
     'Learning',
@@ -53,11 +53,20 @@ const GROUPS: [string, Row[]][] = [
   ],
   ['Help', [{ id: 'mic', label: 'Microphone test', icon: Mic }]],
   ['About', [{ id: 'privacy', label: 'Privacy policy', icon: ShieldCheck }]],
+  ['Developer', [{ page: 'developer', label: 'Developer area', icon: Wrench }]],
   ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
 ];
 
 /** The Settings page: a list of rows, each opening a sheet. */
-export function SettingsScreen({ onBack, onOpenHistory }: { onBack: () => void; onOpenHistory: () => void }) {
+export function SettingsScreen({
+  onBack,
+  onOpenHistory,
+  onOpenDeveloper,
+}: {
+  onBack: () => void;
+  onOpenHistory: () => void;
+  onOpenDeveloper: () => void;
+}) {
   const [open, setOpen] = useState<Open>(null);
   const [armed, setArmed] = useState(false); // Reset needs a second tap
   const close = () => {
@@ -102,7 +111,7 @@ export function SettingsScreen({ onBack, onOpenHistory }: { onBack: () => void; 
               </>
             );
             return 'page' in row ? (
-              <button key={row.page} onClick={onOpenHistory} className={className}>
+              <button key={row.page} onClick={row.page === 'history' ? onOpenHistory : onOpenDeveloper} className={className}>
                 {inner}
               </button>
             ) : (
