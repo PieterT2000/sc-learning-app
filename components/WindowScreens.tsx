@@ -13,7 +13,9 @@ import {
   type Mark,
   type ProgressState,
 } from '@/lib/progressStore';
+import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
+import { loadSessions } from '@/lib/sessionStore';
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
@@ -161,8 +163,8 @@ export function WindowScreens({
   glint?: number[] | null;
   onOpenWindow: () => void;
   onBack: () => void;
-  /** Home's Jump in, given where its button shrank to (not given with reduced motion). */
-  onStart: (from?: DOMRect) => void;
+  /** Home's Jump in, given what it recommended and where its button shrank to (not given with reduced motion). */
+  onStart: (jump: JumpIn | null, from?: DOMRect) => void;
   /** The window page's Start, titled as the button names the questions. */
   onStartQuestions: (title: string, ids: number[], from?: DOMRect) => void;
   onOpenCategories: () => void;
@@ -174,6 +176,8 @@ export function WindowScreens({
   const home = mode === 'home';
   const wide = useWide();
   const [progress, setProgress] = useState<ProgressState | null>(null);
+  // What Jump in will start, worked out from progress and the sessions kept beside it.
+  const [jump, setJump] = useState<JumpIn | null>(null);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [set, setSet] = useState<string | null>(null);
   const [rot, setRot] = useState(0);
@@ -241,7 +245,9 @@ export function WindowScreens({
 
   // localStorage is client-only; read after mount.
   useEffect(() => {
-    setProgress(loadProgress());
+    const loaded = loadProgress();
+    setProgress(loaded);
+    setJump(recommendJumpIn(loaded, loadSessions()));
     return () => clearInterval(playTimer.current);
   }, []);
 
@@ -449,6 +455,7 @@ export function WindowScreens({
           <HomeLinks
             key="home-links"
             fade="invisible"
+            jump={jump}
             onStart={onStart}
             onOpenCategories={onOpenCategories}
             onOpenCatechism={onOpenCatechism}
@@ -703,6 +710,7 @@ export function WindowScreens({
         <HomeLinks
           key="home-links"
           fade={fade}
+          jump={jump}
           onStart={onStart}
           onOpenCategories={onOpenCategories}
           onOpenCatechism={onOpenCatechism}
@@ -826,27 +834,43 @@ const homeButton =
 /** Under the window on Home: Jump in, Practise Category, Catechism and Settings. */
 function HomeLinks({
   fade,
+  jump,
   onStart,
   onOpenCategories,
   onOpenCatechism,
   onOpenSettings,
 }: {
   fade: string;
-  onStart: (from?: DOMRect) => void;
+  /** What Jump in will start, once worked out. */
+  jump: JumpIn | null;
+  onStart: (jump: JumpIn | null, from?: DOMRect) => void;
   onOpenCategories: () => void;
   onOpenCatechism: () => void;
   onOpenSettings: () => void;
 }) {
   // Jump in folds into a dot while the rest of Home sinks away (lib/startFromButton.ts).
-  const jump = (e: React.MouseEvent<HTMLButtonElement>) =>
-    void startFromButton(e.currentTarget).then((from) => from !== null && onStart(from));
+  const go = (e: React.MouseEvent<HTMLButtonElement>) =>
+    void startFromButton(e.currentTarget).then((from) => from !== null && onStart(jump, from));
 
   return (
     <>
       <p className={`mb-6 mt-3 text-sm text-muted ${HOME_RIGHT} lg:row-start-5 lg:mb-0 lg:mt-8 lg:text-center ${fade}`}><Tap /> the window to view your progress</p>
       <div className={`flex w-full flex-col gap-3 ${HOME_RIGHT} lg:row-start-3 ${fade}`}>
-        <button onClick={jump} className={homeButton}>
-          Jump in <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
+        <button
+          onClick={go}
+          className={homeButton}
+          aria-label={jump ? `Jump in: ${jump.title}. ${jump.reason}` : undefined}
+        >
+          {jump ? (
+            // What it will start and why, so the button says what a tap does.
+            <span className="flex flex-col items-center leading-tight">
+              <span>Jump in · {jump.range}</span>
+              <span className="text-[13px] font-normal opacity-80">{jump.reason}</span>
+            </span>
+          ) : (
+            'Jump in'
+          )}
+          <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
         <button onClick={onOpenCategories} className={homeButton}>
           Practise Category <ArrowRight size={20} strokeWidth={2.25} aria-hidden />

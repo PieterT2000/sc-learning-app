@@ -8,6 +8,7 @@ import { goTo } from '@/lib/pageTransition';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { getSessionQuestions, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
+import type { JumpIn } from '@/lib/jumpIn';
 import { idsForQuestionSet, questionSetById } from '@/lib/questionSets';
 import { beginRun, beginSession, endRun, endSession as closeSessionRecord, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
 
@@ -87,16 +88,18 @@ export default function Home() {
     setView('session');
   };
 
-  const startIds = (origin: SessionOrigin, title: string, ids: number[], from?: DOMRect, rerunOf?: string) => {
-    const questions = getSessionQuestions(ids);
+  const startIds = (origin: SessionOrigin, title: string, ids: number[], from?: DOMRect, rerunOf?: string, inOrder = false) => {
+    const questions = getSessionQuestions(ids, inOrder);
     beginSession(origin, title, questions.map((q) => q.id), rerunOf);
     setEarlier([]);
     setSessionTitle(title);
     startSession(questions, from);
   };
 
-  const startSet = (setId: string, from?: DOMRect) =>
-    startIds('jump-in', questionSetById(setId).label, idsForQuestionSet(setId), from);
+  // Jump in runs what it recommended (lib/jumpIn.ts), the first questions until it has.
+  const jumpIn = (jump: JumpIn | null, from?: DOMRect) => {
+    startIds('jump-in', jump?.title ?? questionSetById('c1').label, jump?.ids ?? idsForQuestionSet('c1'), from, undefined, true);
+  };
 
   const backHome = () => goTo(() => setView('home'), 'back');
   const backToSettings = () => goTo(() => setView('settings'), 'back');
@@ -136,9 +139,7 @@ export default function Home() {
           onOpenWindow={() => setView('progress')}
           onBack={() => setView('home')}
           glint={glint}
-          // ponytail: Jump in always runs the first category, God (Q1-12), until it
-          // recommends a set.
-          onStart={(from) => startSet('c1', from)}
+          onStart={jumpIn}
           onStartQuestions={(title, ids, from) => startIds('window', title, ids, from)}
           onOpenCategories={() => goTo(() => {
             setPickerChosen([]);

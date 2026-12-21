@@ -34,5 +34,8 @@ jobs:
       - name: Speech-to-text self-tests
         run: npm run test:stt
 
+      - name: Jump in self-tests
+        run: npm run test:jumpin
+
       - name: Build
         run: npm run build

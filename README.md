@@ -103,6 +103,8 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays.
 
+**Jump in** (`lib/jumpIn.ts`) says on its button what it will start and why, for example "Jump in · Q14–25, 5 new · 7 to strengthen". For someone with no answers it starts God (Q1–12). Otherwise it picks up a session left unfinished in the last three days, or runs the 12 questions that most need work: those with no grade or only Bronze, ones that slipped, ones not practised for two weeks, then new questions up to a session ahead of the furthest answered. The numbers to tune are at the top of that file, and `npm run test:jumpin` checks the rules.
+
 ### Install and offline
 
 The app is a PWA: `app/manifest.ts` makes it installable (Add to Home Screen on a phone, Install in a desktop browser), and `public/sw.js` is a small hand-written service worker, registered only in production builds (`components/RegisterServiceWorker.tsx`). It keeps the page, the scripts (which hold the questions and the grading dictionary) and the images, so the app opens without a connection and shows progress, the window and the catechism. Speaking an answer still needs a connection, because speech and the reading voice go through `/api/*`, which the worker never touches or stores. Pages are fetched from the network first, so a new deploy shows at once. To clear what users have saved, change `VERSION` at the top of `public/sw.js`.
