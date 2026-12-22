@@ -1,4 +1,4 @@
-import { MAX_REPORTS, MAX_TRANSCRIPT, parseReports, reportEmail, reportKey, toggleReport, setExpected, removeReports, loadReports, isFlagged, type GradeReport } from './gradeReport';
+import { MAX_REPORTS, MAX_TRANSCRIPT, pendingSend, sendReports, parseReports, reportEmail, reportKey, toggleReport, setExpected, removeReports, loadReports, isFlagged, type GradeReport } from './gradeReport';
 import seed from './seed.json';
 
 let failures = 0;
@@ -60,8 +60,32 @@ console.log('waiting on the device');
   check('unreadable storage is empty', loadReports().length === 0);
 }
 
-if (failures) {
-  console.log(`${failures} grade report check(s) FAILED`);
-  process.exit(1);
+async function sending() {
+  console.log('sending');
+  store.clear();
+  let calls = 0;
+  let answer: (res: { ok: boolean }) => void = () => {};
+  (globalThis as unknown as { fetch: unknown }).fetch = () => {
+    calls++;
+    return new Promise((resolve) => (answer = resolve));
+  };
+  toggleReport(one);
+  const first = sendReports(loadReports());
+  const second = sendReports(loadReports());
+  check('asking again while it is on its way sends once', calls === 1 && first === second && pendingSend() === first, calls);
+  answer({ ok: true });
+  check('both hear that it went', (await first) && (await second));
+  check('and the sent one is no longer waiting', loadReports().length === 0 && pendingSend() === null);
+  toggleReport(one);
+  const failed = sendReports(loadReports());
+  answer({ ok: false });
+  check('a refused one is kept', !(await failed) && loadReports().length === 1 && calls === 2);
 }
-console.log('all grade report checks passed');
+
+void sending().then(() => {
+  if (failures) {
+    console.log(`${failures} grade report check(s) FAILED`);
+    process.exit(1);
+  }
+  console.log('all grade report checks passed');
+});

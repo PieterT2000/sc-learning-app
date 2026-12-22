@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import { Flag, X } from 'lucide-react';
-import { LEVEL_NAMES, reportKey, removeReports, sendReports, setExpected, type GradeReport } from '@/lib/gradeReport';
+import { LEVEL_NAMES, reportKey, removeReports, setExpected, type GradeReport } from '@/lib/gradeReport';
 import type { Level } from '@/lib/levels';
 import { SUPPORT_EMAIL } from '@/lib/support';
 
@@ -10,10 +9,22 @@ const CHOICES: readonly Level[] = ['gold', 'silver', 'bronze', 'none'];
 
 /**
  * The flagged grades waiting to be sent, at the top of the review page's list: what each one was,
- * what it should have been (optional), and one Send for the lot (lib/gradeReport.ts).
+ * what it should have been (optional), and one Send for the lot (lib/gradeReport.ts). The review page
+ * holds how the send is going, so it isn't forgotten when this list is scrolled away from.
  */
-export function GradeReports({ reports, onChange }: { reports: GradeReport[]; onChange: (reports: GradeReport[]) => void }) {
-  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+export type SendState = 'idle' | 'sending' | 'sent' | 'failed';
+
+export function GradeReports({
+  reports,
+  state,
+  onChange,
+  onSend,
+}: {
+  reports: GradeReport[];
+  state: SendState;
+  onChange: (reports: GradeReport[]) => void;
+  onSend: () => void;
+}) {
 
   if (!reports.length) {
     return state === 'sent' ? (
@@ -22,17 +33,6 @@ export function GradeReports({ reports, onChange }: { reports: GradeReport[]; on
       </p>
     ) : null;
   }
-
-  const send = async () => {
-    setState('sending');
-    const sending = reports;
-    if (await sendReports(sending)) {
-      onChange(removeReports(sending));
-      setState('sent');
-    } else {
-      setState('failed');
-    }
-  };
 
   return (
     <section className="mt-3 rounded-2xl border-[1.5px] border-line bg-card p-3">
@@ -80,7 +80,7 @@ export function GradeReports({ reports, onChange }: { reports: GradeReport[]; on
       </ul>
       <button
         type="button"
-        onClick={send}
+        onClick={onSend}
         disabled={state === 'sending'}
         className="mt-3 flex h-[44px] w-full cursor-pointer items-center justify-center rounded-[14px] border-0 bg-accent text-base font-medium text-white disabled:opacity-60"
       >

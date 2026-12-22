@@ -7,6 +7,7 @@ import { Sheet } from './SettingsSheet';
 import type { WordOp } from '@/lib/scoring';
 
 const CHIP_BASE = 'mr-1 inline-block rounded px-1 py-0.5';
+const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
 // op  0 -> matched                 (green chip)
 // op  1 -> extra word the user said (red chip, struck through)
@@ -100,8 +101,15 @@ export function WordChips({
         typeof document !== 'undefined' &&
         // Placed against the screen, like the Settings page's sheets, since the chips may sit in a scrolled list.
         createPortal(
-          // React passes a portal's clicks up to the chips' parents, where a tap pauses or resumes a result: stop them here.
-          <div onClick={(e) => e.stopPropagation()} className={`fixed inset-0 z-50 mx-auto max-w-[420px] lg:max-w-none ${open ? '' : 'pointer-events-none'}`}>
+          // React passes a portal's events up to the chips' parents, where a tap pauses a result and a drag or scroll
+          // moves the review page: stop them here.
+          <div
+            onClick={stop}
+            onPointerDown={stop}
+            onWheel={stop}
+            onTouchStart={stop}
+            onTouchEnd={stop}
+            className={`fixed inset-0 z-50 mx-auto max-w-[420px] lg:max-w-none ${open ? '' : 'pointer-events-none'}`}>
             <Sheet open={open} onClose={() => setOpen(false)} title="Graded answer">
               <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
                 In your graded answer, each word will be a coloured chip. Green is correct, red is incorrect, and grey is missing.

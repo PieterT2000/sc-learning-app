@@ -139,16 +139,31 @@ export function clearReports(): void {
   }
 }
 
-/** True once the server has sent the email. */
-export async function sendReports(reports: GradeReport[]): Promise<boolean> {
-  try {
-    const res = await fetch('/api/report', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reports }),
+let sending: Promise<boolean> | null = null;
+
+/** The send already on its way, if any. */
+export const pendingSend = () => sending;
+
+/**
+ * Emails the reports and takes them off the waiting list; true once the server has sent them.
+ * While a send is on its way, asking again only waits for that one, so nothing is emailed twice
+ * however the page is moved about.
+ */
+export function sendReports(reports: GradeReport[]): Promise<boolean> {
+  sending ??= fetch('/api/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reports }),
+  })
+    .then(
+      (res) => {
+        if (res.ok) removeReports(reports);
+        return res.ok;
+      },
+      () => false
+    )
+    .finally(() => {
+      sending = null;
     });
-    return res.ok;
-  } catch {
-    return false;
-  }
+  return sending;
 }
