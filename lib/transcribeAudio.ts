@@ -28,12 +28,21 @@ export class TranscribeError extends Error {
   }
 }
 
-async function send(formData: FormData): Promise<string> {
+/** The longest wait for the app's own limit (lib/apiGuard.ts) before trying once more. */
+const MAX_LIMIT_WAIT_S = 60;
+
+async function send(formData: FormData, retried = false): Promise<string> {
   const res = await fetch('/api/transcribe', {
     method: 'POST',
     body: formData,
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
+  // The app's own limit says when to come back (Retry-After); the services being rate limited doesn't.
+  const wait = Number(res.headers.get('Retry-After'));
+  if (res.status === 429 && !retried && wait > 0 && wait <= MAX_LIMIT_WAIT_S) {
+    await new Promise((r) => setTimeout(r, wait * 1000));
+    return send(formData, true);
+  }
   const data = await res.json();
 
   if (!res.ok) throw new TranscribeError(data.error || 'Transcription failed.', res.status);

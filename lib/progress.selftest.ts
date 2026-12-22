@@ -12,6 +12,7 @@ import {
   loadSettings,
   lowestMedal,
   attemptTimes,
+  dropOldChips,
   progressAt,
   replayMs,
   questionMark,
@@ -90,6 +91,15 @@ console.log('attempts and replay');
   check('attempts replay in date order', attemptTimes(s).join() === ['2026-01-01', '2026-01-15', '2026-02-01', '2026-03-01'].map((d) => Date.parse(d + 'T00:00:00Z')).join(), attemptTimes(s));
   check('a replay lasts 3 to 10 seconds', replayMs(0) === 3000 && replayMs(50) > 3000 && replayMs(50) < 10000 && replayMs(107) === 10000);
   check('...and keeps the best after a weaker attempt', at('2026-03-02')[1]?.best === 'gold' && at('2026-03-02')[1]?.last === 'silver');
+
+  // Storage full: the older half of the attempts lose their chips, the medals stay.
+  s.questions[1].history!.forEach((h) => (h.chips = [[0, 'word']]));
+  s.questions[2].history = [{ level: 'silver', at: '2026-01-10T00:00:00Z', chips: [[0, 'word']] }];
+  const chipsLeft = () => [1, 2].map((id) => s.questions[id].history!.map((h) => (h.chips ? 1 : 0)).join('')).join(' ');
+  check('when storage fills, the oldest half of all chips go, across questions', dropOldChips(s) && chipsLeft() === '011 0' && s.questions[1].best === 'bronze', chipsLeft());
+  check('...then the next oldest', dropOldChips(s) && chipsLeft() === '001 0', chipsLeft());
+  check('...until none are left', dropOldChips(s) && !dropOldChips(s) && chipsLeft() === '000 0', chipsLeft());
+  delete s.questions[2].history;
 }
 
 console.log('sessions');

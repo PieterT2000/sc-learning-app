@@ -135,9 +135,33 @@ export function saveProgress(state: ProgressState): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // storage full or blocked - progress just isn't kept
+  } catch (err) {
+    // Storage full: the old attempts' word chips are most of it, so let them go and keep the medals.
+    // Blocked storage (a private window) throws too, but dropping chips there would only lose them.
+    const full = err instanceof DOMException && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+    if (!full) return; // progress isn't kept
+    while (dropOldChips(state)) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return;
+      } catch {
+        // still too big: drop more
+      }
+    }
   }
+}
+
+/**
+ * Removes the word chips from the oldest half of all attempts that still have them, across every question,
+ * so the newest answers keep theirs. False if there were none to remove.
+ */
+export function dropOldChips(state: ProgressState): boolean {
+  const withChips = Object.values(state.questions)
+    .flatMap((q) => q.history ?? [])
+    .filter((h) => h.chips)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  withChips.slice(0, Math.ceil(withChips.length / 2)).forEach((h) => delete h.chips);
+  return withChips.length > 0;
 }
 
 /** Clears every medal and attempt. Settings are kept. */
@@ -243,8 +267,8 @@ export function recordAnswer(
     lastAt: now,
     // Older data has no first attempt: its last attempt is the earliest date known.
     firstAt: prev ? prev.firstAt ?? prev.lastAt : now,
-    // ponytail: every attempt's chips stay in localStorage (a few hundred bytes each, so thousands
-    // of attempts fit); trim old chips or move them to a server if storage ever fills.
+    // Every attempt's chips stay in localStorage (a few hundred bytes each, so thousands of attempts
+    // fit); if storage fills, save() drops the older ones.
     history: [
       ...(prev?.history ?? []),
       {

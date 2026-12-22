@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { pauseAroundQuotes } from '@/lib/speechPauses';
+import { guard, tooLarge } from '@/lib/apiGuard';
 
 // Node runtime for parity with /api/transcribe and reliable fetch of a binary
 // response body. The logic doesn't depend on the runtime - swap to `edge`
@@ -12,8 +13,9 @@ export const runtime = 'nodejs';
 // flagship smooth British voice; en-GB-RyanNeural is the male equivalent.
 const DEFAULT_VOICE = 'en-GB-SoniaNeural';
 const OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
-// Azure rejects very long SSML; the app never sends anything near this.
-const MAX_TEXT_LEN = 3000;
+// The longest thing the app reads is an answer (about 500 characters) with a few words around it.
+// Longer text is refused, so the monthly allowance can't be spent in big pieces; the app then uses the browser voice.
+const MAX_TEXT_LEN = 1200;
 // How long to stop before and after a quoted phrase, so it's clear where the quote is.
 const QUOTE_PAUSE = '<break time="250ms"/>';
 
@@ -92,6 +94,10 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  const refused = guard(req, 'tts');
+  if (refused) return refused;
+  if (tooLarge(req, 4 * MAX_TEXT_LEN)) return NextResponse.json({ error: 'Text too long.' }, { status: 413 });
+
   let text = '';
   let rate: unknown;
   try {
@@ -104,7 +110,7 @@ export async function POST(req: NextRequest) {
   if (!text) {
     return NextResponse.json({ error: 'No text provided.' }, { status: 400 });
   }
-  if (text.length > MAX_TEXT_LEN) text = text.slice(0, MAX_TEXT_LEN);
+  if (text.length > MAX_TEXT_LEN) return NextResponse.json({ error: 'Text too long.' }, { status: 413 });
 
   // Derive the SSML language tag from the voice id (e.g. "en-GB-SoniaNeural").
   const lang = voice.match(/^[a-z]{2}-[A-Z]{2}/)?.[0] ?? 'en-GB';

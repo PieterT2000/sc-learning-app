@@ -6,7 +6,7 @@ import { extensionForMimeType, getSupportedMimeType } from '@/lib/audioFormat';
 import { HANDS_FREE_CONFIG as CFG } from '@/lib/handsFreeConfig';
 import { describeWhen, loadMicTest, saveMicTest, type MicTestResult } from '@/lib/micTestStore';
 import { mailtoLink, SUPPORT_EMAIL } from '@/lib/support';
-import { primeVoices, speak } from '@/lib/tts';
+import { abortSpeech, primeVoices, speak } from '@/lib/tts';
 import { startVoiceActivityMonitor } from '@/lib/voiceActivity';
 
 /**
@@ -61,6 +61,8 @@ const STEP_FAILURE: Record<StepId, string> = {
   words: "can't understand what you say",
 };
 const STEP_ORDER = Object.keys(STEP_LABELS) as StepId[];
+/** Thrown inside a test that was left part way, to stop it at the next step. */
+const LEFT = new Error('left the microphone test');
 const freshSteps = (): Step[] => STEP_ORDER.map((id) => ({ id, label: STEP_LABELS[id], status: 'wait' }));
 
 /** What went wrong, in words for the person using it. */
@@ -90,8 +92,24 @@ export function MicTest() {
   // The last finished test on this device, read after the page loads (it is not known on the server).
   const [last, setLast] = useState<MicTestResult | null>(null);
   const logRef = useRef<string[]>([]);
+  // Leaving the screen part way stops the test: no more speaking, recording or sending.
+  const leftRef = useRef(false);
+  const streamsRef = useRef(new Set<MediaStream>());
+  const clipUrlRef = useRef('');
+  clipUrlRef.current = clipUrl;
 
   useEffect(() => setLast(loadMicTest()), []);
+  useEffect(() => {
+    leftRef.current = false; // React's development double mount runs the cleanup once first
+    const streams = streamsRef.current;
+    return () => {
+      leftRef.current = true;
+      abortSpeech();
+      streams.forEach((s) => s.getTracks().forEach((t) => t.stop()));
+      streams.clear();
+      if (clipUrlRef.current) URL.revokeObjectURL(clipUrlRef.current);
+    };
+  }, []);
 
   const log = (line: string) => {
     logRef.current = [...logRef.current, line];
@@ -114,6 +132,9 @@ export function MicTest() {
     setRunning(true);
     const advice: string[] = [];
     const outcome: Partial<Record<StepId, string>> = {};
+    const stillHere = () => {
+      if (leftRef.current) throw LEFT;
+    };
     const finish = (id: StepId, status: 'ok' | 'problem', note?: string) => {
       setStep(id, status, note);
       outcome[id] = `${status}${note ? ` (${note})` : ''}`;
@@ -137,9 +158,13 @@ export function MicTest() {
       const open = async (label: string) => {
         try {
           const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+          streamsRef.current.add(s);
+          if (leftRef.current) s.getTracks().forEach((t) => t.stop());
+          stillHere();
           log(`${label}: ok (${trackState(s)})`);
           return s;
         } catch (err) {
+          if (err === LEFT) throw err;
           micError = err instanceof Error ? err.name : 'Error';
           log(`FAIL ${label}: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`);
           return null;
@@ -177,7 +202,8 @@ export function MicTest() {
         const endedBy = await new Promise<string>((resolve) => {
           const check = setInterval(() => {
             const now = performance.now();
-            const end = heardAt
+            const left = leftRef.current && 'left the test';
+            const end = left || heardAt
               ? now - lastLoudAt > QUIET_MS && 'quiet after speech'
               : now - startedAt > NO_SPEECH_MS && 'no speech heard';
             const failsafe = now - startedAt > MAX_MS && 'time limit';
@@ -192,6 +218,7 @@ export function MicTest() {
         setPrompt('');
         recs.forEach(({ r }) => r.stop());
         const blobs = await Promise.all(recs.map(({ done }) => done));
+        stillHere();
         // About 4 KB a second when there is sound; far less means the recording is silent.
         const silent = maxRms < SILENT_RMS;
         const secs = ((performance.now() - startedAt) / 1000).toFixed(1);
@@ -237,6 +264,7 @@ export function MicTest() {
       const poll = setInterval(() => (browserVoice ||= !!window.speechSynthesis?.speaking), 100);
       await speak('Now say it a second time.');
       clearInterval(poll);
+      stillHere();
       log(`Read aloud in ${Math.round(performance.now() - spokeAt)} ms with the ${browserVoice ? 'browser' : 'server'} voice; mic now ${trackState(first)}`);
       const { blobs: [after, command], silent: afterSilent } = await listen(first, '2 of 3', true);
       first.getTracks().forEach((t) => t.stop());
@@ -244,6 +272,7 @@ export function MicTest() {
       // 3. A new microphone stream opened after the speech.
       setStep('again', 'run');
       await speak('And once more.');
+      stillHere();
       const second = await open('New mic after speech');
       const fresh = second ? await listen(second, '3 of 3', false) : null;
       second?.getTracks().forEach((t) => t.stop());
@@ -268,6 +297,7 @@ export function MicTest() {
         send('2 command', command, { purpose: 'trigger' }),
         ...(fresh ? [send('3 new mic', fresh.blobs[0], { questionId: '1' })] : []),
       ]);
+      stillHere();
       const [r1, , , r3] = results;
       const answers = [r1, r3].filter((r): r is { text: string } => !!r && 'text' in r);
       const unreachable = [r1, r3].filter((r) => r && 'error' in r).length;
@@ -289,9 +319,11 @@ export function MicTest() {
         finish('words', 'problem', "There was nothing to send to the speech service because we couldn't hear you.");
       }
     } catch (err) {
+      if (err === LEFT) return; // nothing to show or save for a test left part way
       log(`FAIL: ${err instanceof Error ? `${err.name}: ${err.message}` : String(err)}`);
       advice.push('The test stopped part way because of an unexpected error.');
     } finally {
+      if (leftRef.current) return;
       log(`Result: ${STEP_ORDER.map((id) => `${id}=${outcome[id] ?? 'not run'}`).join('; ')}`);
       const result: MicTestResult = {
         at: new Date().toISOString(),

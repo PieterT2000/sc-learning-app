@@ -7,4 +7,4 @@
 - [docs/pr-conventions.md](docs/pr-conventions.md): branch names, PR titles, commit messages and descriptions
 - [docs/deployment.md](docs/deployment.md): merging to `main` does not deploy on its own; run `git syncdeploy` after each merge
 
-Before a pull request, run `npx tsc --noEmit`, `npm run test:scoring`, `npm run test:progress`, `npm run test:camera`, `npm run test:stt`, `npm run test:jumpin` and `npm run build` (the same checks as CI).
+Before a pull request, run `npx tsc --noEmit`, `npm run test:scoring`, `npm run test:progress`, `npm run test:camera`, `npm run test:stt`, `npm run test:jumpin`, `npm run test:guard` and `npm run build` (the same checks as CI).
