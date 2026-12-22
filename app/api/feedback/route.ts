@@ -1,5 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { FEEDBACK_MODEL, MAX_LISTED_MISSING } from '@/lib/scoringConfig';
+import { AI_FEEDBACK_ENABLED, FEEDBACK_MODEL, MAX_LISTED_MISSING } from '@/lib/scoringConfig';
+import { guard, tooLarge } from '@/lib/apiGuard';
+import seed from '@/lib/seed.json';
+
+/** Only real catechism answers are sent to the model, so the route can't be used as a general chatbot. */
+const ANSWERS = new Set(seed.map((q) => q.answer));
+const MAX_TRANSCRIPT_LEN = 1500;
 
 // Node runtime to match /api/transcribe - same reasoning (reliable fetch +
 // FormData; both can move to Edge later).
@@ -26,7 +32,10 @@ const SYSTEM_PROMPT =
  */
 export async function POST(req: NextRequest) {
   const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return NextResponse.json({ feedback: null });
+  if (!AI_FEEDBACK_ENABLED || !apiKey) return NextResponse.json({ feedback: null });
+  const refused = guard(req, 'feedback');
+  if (refused) return refused;
+  if (tooLarge(req, 8_000)) return NextResponse.json({ feedback: null });
 
   try {
     const body = await req.json();
@@ -39,7 +48,14 @@ export async function POST(req: NextRequest) {
       negated,
     } = body ?? {};
 
-    if (!reference || typeof transcript !== 'string') {
+    if (
+      !ANSWERS.has(reference) ||
+      typeof transcript !== 'string' ||
+      transcript.length > MAX_TRANSCRIPT_LEN ||
+      !Array.isArray(missingWords) ||
+      !missingWords.every((w: unknown) => typeof w === 'string' && w.length < 40) ||
+      ![ideasCovered, ideasTotal].every((n) => n === undefined || Number.isInteger(n))
+    ) {
       return NextResponse.json({ feedback: null });
     }
 

@@ -71,6 +71,8 @@ npm run test:scoring
 npm run test:progress
 npm run test:camera
 npm run test:stt
+npm run test:jumpin
+npm run test:guard
 npm run build
 ```
 

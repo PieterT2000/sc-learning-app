@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { DEFAULT_ANSWER_CHAIN, DEFAULT_TRIGGER_CHAIN, createCooldown, failureStatus, parseChain, runChain } from '@/lib/stt/chain';
 import { PROVIDERS, isConfigured, runProvider } from '@/lib/stt/providers';
+import { guard, tooLarge } from '@/lib/apiGuard';
 
 // Using the Node.js runtime (not Edge) for this prototype: it has the most
 // reliable FormData/Blob handling across environments. Swap to `edge` later
@@ -18,7 +19,14 @@ const cooldown = createCooldown();
  */
 const SERVICE_TIMEOUT_MS = 8_000;
 
+/** The longest listen (30 s, lib/handsFreeConfig.ts) at 32 kbit/s is about 120 KB; this leaves plenty of room. */
+const MAX_AUDIO_BYTES = 1_000_000;
+const tooBig = () => NextResponse.json({ error: 'Recording too large.' }, { status: 413 });
+
 export async function POST(req: NextRequest) {
+  const refused = guard(req, 'transcribe');
+  if (refused) return refused;
+  if (tooLarge(req, MAX_AUDIO_BYTES)) return tooBig();
   try {
     const incoming = await req.formData();
     const audio = incoming.get('audio');
@@ -26,6 +34,7 @@ export async function POST(req: NextRequest) {
     if (!audio || !(audio instanceof Blob)) {
       return NextResponse.json({ error: 'No audio file provided.' }, { status: 400 });
     }
+    if (audio.size > MAX_AUDIO_BYTES) return tooBig();
 
     // Important for cross-browser support: iOS Safari's MediaRecorder emits
     // audio/mp4 (sometimes audio/aac), not audio/webm;codecs=opus like
