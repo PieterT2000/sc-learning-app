@@ -18,16 +18,22 @@ export interface Limit {
   perDay: number;
 }
 
-/** Calls each IP may make. A hands-free session checks for voice commands after each phrase, hence transcribe's numbers. */
+/**
+ * Calls each IP may make. Answers and voice-command checks count apart, as they use separate services.
+ * Generous, because a class or a church on one Wi-Fi shares an IP address: one learner answers about
+ * twice a minute and has a phrase checked for a voice command every few seconds.
+ */
 export const LIMITS = {
-  transcribe: { perMinute: 60, perDay: 1500 },
-  tts: { perMinute: 60, perDay: 1500 },
-  feedback: { perMinute: 20, perDay: 300 },
+  answers: { perMinute: 60, perDay: 2000 },
+  commands: { perMinute: 150, perDay: 5000 },
+  tts: { perMinute: 120, perDay: 4000 },
+  feedback: { perMinute: 30, perDay: 1000 },
+  lab: { perMinute: 10, perDay: 200 },
 } satisfies Record<string, Limit>;
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
-/** Past this many tracked IPs, finished windows are cleared out so memory can't grow without end. */
+/** Past this many tracked callers, finished windows are cleared out (at most once a minute) so memory can't grow without end. */
 const PRUNE_AT = 5000;
 
 interface Window {
@@ -39,8 +45,13 @@ interface Window {
 export function createLimiter(limit: Limit) {
   const minute = new Map<string, Window>();
   const day = new Map<string, Window>();
+  let prunedAt = 0;
   const current = (map: Map<string, Window>, key: string, length: number, now: number) => {
-    if (map.size > PRUNE_AT) map.forEach((w, k) => now - w.start >= length && map.delete(k));
+    if (map.size > PRUNE_AT && now - prunedAt >= MINUTE) {
+      prunedAt = now;
+      minute.forEach((w, k) => now - w.start >= MINUTE && minute.delete(k));
+      day.forEach((w, k) => now - w.start >= DAY && day.delete(k));
+    }
     let w = map.get(key);
     if (!w || now - w.start >= length) map.set(key, (w = { start: now, count: 0 }));
     return w;
@@ -74,7 +85,21 @@ export function sameSite(origin: string | null, host: string | null): boolean {
 
 /** Vercel sets x-real-ip and puts the caller first in x-forwarded-for. */
 const ipOf = (req: NextRequest) =>
-  req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown';
+  callerKey(req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown');
+
+/**
+ * Who the limits count as one caller: an IPv4 address, or an IPv6 address's first four groups (its /64),
+ * since one home or phone is given a whole /64 and could otherwise use a fresh address for every call.
+ */
+export function callerKey(ip: string): string {
+  if (!ip.includes(':')) return ip;
+  if (ip.includes('.')) return ip.slice(ip.lastIndexOf(':') + 1); // an IPv4 address written as IPv6 (::ffff:1.2.3.4)
+  const [head, tail = ''] = ip.split('::');
+  const groups = head ? head.split(':') : [];
+  const fill = 8 - groups.length - (tail ? tail.split(':').length : 0);
+  const full = ip.includes('::') ? [...groups, ...Array(Math.max(fill, 0)).fill('0'), ...(tail ? tail.split(':') : [])] : groups;
+  return full.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
+}
 
 /** Call first in a guarded route: a response to send back if the call is refused, or null to go ahead. */
 export function guard(req: NextRequest, route: keyof typeof LIMITS): NextResponse | null {

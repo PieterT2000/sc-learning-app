@@ -50,15 +50,29 @@ export default function Home() {
   // The other screens, fetched once Home is drawn; a screen opened before they arrive shows when they do.
   const [screens, setScreens] = useState<typeof import('@/components/screens') | null>(null);
   // A failed fetch (a dropped connection) tries again, so the other screens don't stay dead until a reload.
+  // After a few failures while online the file has likely gone in a new deploy: reload once to get the new one.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
-    const load = (wait: number) =>
-      import('@/components/screens').then(setScreens, (err) => {
+    let cancelled = false;
+    const load = (tries: number) =>
+      import('@/components/screens').then((m) => {
+        sessionStorage.removeItem('screens-reloaded');
+        setScreens(m);
+      }, (err) => {
+        if (cancelled) return;
         console.error('Could not load the screens, trying again:', err);
-        timer = setTimeout(() => load(Math.min(wait * 2, 30_000)), wait);
+        if (tries >= 3 && navigator.onLine && !sessionStorage.getItem('screens-reloaded')) {
+          sessionStorage.setItem('screens-reloaded', '1');
+          location.reload();
+          return;
+        }
+        timer = setTimeout(() => load(tries + 1), Math.min(1000 * 2 ** tries, 30_000));
       });
-    load(1000);
-    return () => clearTimeout(timer);
+    load(0);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
   }, []);
 
   // Every permission is asked for up front: the microphone as the app opens (unless answers are

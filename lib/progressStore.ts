@@ -135,30 +135,33 @@ function save(state: ProgressState): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
+  } catch (err) {
     // Storage full: the old attempts' word chips are most of it, so let them go and keep the medals.
-    if (!dropOldChips(state)) return; // nothing left to drop, or storage blocked - progress isn't kept
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // still too big or blocked
+    // Blocked storage (a private window) throws too, but dropping chips there would only lose them.
+    const full = err instanceof DOMException && (err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED');
+    if (!full) return; // progress isn't kept
+    while (dropOldChips(state)) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        return;
+      } catch {
+        // still too big: drop more
+      }
     }
   }
 }
 
-/** Removes the word chips from the older half of every question's attempts. False if there were none to remove. */
+/**
+ * Removes the word chips from the oldest half of all attempts that still have them, across every question,
+ * so the newest answers keep theirs. False if there were none to remove.
+ */
 export function dropOldChips(state: ProgressState): boolean {
-  let dropped = false;
-  for (const q of Object.values(state.questions)) {
-    const old = q.history?.slice(0, Math.ceil((q.history?.length ?? 0) / 2)) ?? [];
-    for (const h of old) {
-      if (h.chips) {
-        delete h.chips;
-        dropped = true;
-      }
-    }
-  }
-  return dropped;
+  const withChips = Object.values(state.questions)
+    .flatMap((q) => q.history ?? [])
+    .filter((h) => h.chips)
+    .sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  withChips.slice(0, Math.ceil(withChips.length / 2)).forEach((h) => delete h.chips);
+  return withChips.length > 0;
 }
 
 /** Clears every medal and attempt. Settings are kept. */

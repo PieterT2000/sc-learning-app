@@ -19,16 +19,17 @@ const cooldown = createCooldown();
  */
 const SERVICE_TIMEOUT_MS = 8_000;
 
-/** The longest listen (30 s, lib/handsFreeConfig.ts) at 32 kbit/s is about 120 KB; this leaves plenty of room. */
-const MAX_AUDIO_BYTES = 1_000_000;
+/** A recording can run to 10 minutes (maxRecordingForeverMs in lib/handsFreeConfig.ts), about 2.4 MB at 32 kbit/s; this is the host's upload limit. */
+const MAX_AUDIO_BYTES = 4_500_000;
 const tooBig = () => NextResponse.json({ error: 'Recording too large.' }, { status: 413 });
 
 export async function POST(req: NextRequest) {
-  const refused = guard(req, 'transcribe');
-  if (refused) return refused;
   if (tooLarge(req, MAX_AUDIO_BYTES)) return tooBig();
   try {
     const incoming = await req.formData();
+    const trigger = incoming.get('purpose') === 'trigger';
+    const refused = guard(req, trigger ? 'commands' : 'answers');
+    if (refused) return refused;
     const audio = incoming.get('audio');
 
     if (!audio || !(audio instanceof Blob)) {
@@ -47,7 +48,6 @@ export async function POST(req: NextRequest) {
     // have their own limits, so those checks can't use up what answers are graded with. They get
     // no hints, so they aren't nudged into hearing things. Answers get the old words of that
     // question (only those words, never the answer itself, or it would "hear" a right answer).
-    const trigger = incoming.get('purpose') === 'trigger';
     const kind = trigger ? 'trigger' : 'answer';
     const ids = trigger
       ? parseChain(process.env.STT_TRIGGER_PROVIDERS, KNOWN, DEFAULT_TRIGGER_CHAIN)

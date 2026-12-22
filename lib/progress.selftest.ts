@@ -93,8 +93,12 @@ console.log('attempts and replay');
 
   // Storage full: the older half of the attempts lose their chips, the medals stay.
   s.questions[1].history!.forEach((h) => (h.chips = [[0, 'word']]));
-  check('old chips are dropped when storage fills', dropOldChips(s) && s.questions[1].history!.map((h) => !!h.chips).join() === 'false,false,true' && s.questions[1].best === 'bronze');
-  check('...and a second pass finds fewer', dropOldChips(s) === false);
+  s.questions[2].history = [{ level: 'silver', at: '2026-01-10T00:00:00Z', chips: [[0, 'word']] }];
+  const chipsLeft = () => [1, 2].map((id) => s.questions[id].history!.map((h) => (h.chips ? 1 : 0)).join('')).join(' ');
+  check('when storage fills, the oldest half of all chips go, across questions', dropOldChips(s) && chipsLeft() === '011 0' && s.questions[1].best === 'bronze', chipsLeft());
+  check('...then the next oldest', dropOldChips(s) && chipsLeft() === '001 0', chipsLeft());
+  check('...until none are left', dropOldChips(s) && !dropOldChips(s) && chipsLeft() === '000 0', chipsLeft());
+  delete s.questions[2].history;
 }
 
 console.log('sessions');

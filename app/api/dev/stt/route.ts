@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PROVIDERS, isConfigured, runProvider, type ProviderId } from '@/lib/stt/providers';
+import { guard } from '@/lib/apiGuard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,9 @@ export async function GET() {
 /** One recording, sent to every chosen service at once. */
 export async function POST(req: NextRequest) {
   if (!labOn()) return off();
+  // Each recording goes to every chosen service, so a preview site with the lab on is limited too.
+  const refused = guard(req, 'lab');
+  if (refused) return refused;
 
   const form = await req.formData();
   const audio = form.get('audio');

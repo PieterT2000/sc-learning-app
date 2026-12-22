@@ -84,6 +84,13 @@ export async function runChain(
 export function failureStatus(failed: ProviderResult[]): number {
   if (failed.length === 0) return 500; // nothing was configured
   if (failed.every((f) => f.status === 429)) return 429;
-  if (failed.every((f) => f.status === 400)) return 400;
+  if (failed.every((f) => f.status === 400 && refusedTheAudio(f.error))) return 400;
   return 502;
 }
+
+/**
+ * A 400 that is about the recording itself ("Invalid file format", "could not process file", "Audio file
+ * might be corrupted"), not about how the request is set up (a retired model, a bad setting), which would
+ * fail every answer and should turn speech off rather than ask again each time.
+ */
+export const refusedTheAudio = (error = '') => /\b(file|audio|media|corrupt\w*|decod\w*)\b/i.test(error);

@@ -158,7 +158,9 @@ async function chain(
   assert.equal(failureStatus([fail('openai-gpt-transcribe', 429), fail('groq-large-v3', 429)]), 429, 'all rate limited');
   assert.equal(failureStatus([fail('openai-gpt-transcribe', 500), fail('groq-large-v3', 429)]), 502, 'mixed');
   assert.equal(failureStatus([fail('openai-gpt-transcribe', undefined)]), 502, 'a timeout');
-  assert.equal(failureStatus([fail('openai-gpt-transcribe', 400), fail('groq-large-v3', 400)]), 400, 'every service refused the recording');
+  const bad = (id: ProviderId, error: string): ProviderResult => ({ ...fail(id, 400), error });
+  assert.equal(failureStatus([bad('openai-gpt-transcribe', '400: Invalid file format.'), bad('groq-large-v3', '400: could not process file - is it a valid media file?')]), 400, 'every service refused the recording');
+  assert.equal(failureStatus([bad('openai-gpt-transcribe', "400: Invalid value for 'response_format'"), bad('groq-large-v3', '400: model_decommissioned')]), 502, 'a set-up problem is not a bad recording');
   assert.equal(failureStatus([fail('openai-gpt-transcribe', 400), fail('groq-large-v3', 500)]), 502, 'refused by one, down at the other');
 
   console.log('all speech-to-text checks passed');
