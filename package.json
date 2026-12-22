@@ -11,7 +11,8 @@
     "test:progress": "ts-node --project lib/tsconfig.selftest.json lib/progress.selftest.ts",
     "test:camera": "ts-node --project lib/tsconfig.selftest.json lib/gridCamera.selftest.ts",
     "test:stt": "ts-node --project lib/tsconfig.selftest.json lib/stt/chain.selftest.ts",
-    "test:jumpin": "ts-node --project lib/tsconfig.selftest.json lib/jumpIn.selftest.ts"
+    "test:jumpin": "ts-node --project lib/tsconfig.selftest.json lib/jumpIn.selftest.ts",
+    "test:handsfree": "ts-node --project lib/tsconfig.selftest.json lib/handsFreeSteps.selftest.ts"
   },
   "dependencies": {
     "lucide-react": "^1.92.0",
