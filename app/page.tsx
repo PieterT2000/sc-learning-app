@@ -89,7 +89,7 @@ export default function Home() {
 
   // The phone's back gesture closes the top one of these, instead of leaving the app.
   // Escape leaves a session alone: a stray key press shouldn't end it.
-  useBackLayer(view !== 'home', () => backHome(), view !== 'session');
+  useBackLayer(view !== 'home', () => (view === 'summary' ? doneReviewing() : backHome()), view !== 'session');
   // The developer area opens from Settings, so Back returns there.
   useBackLayer(view === 'developer', () => backToSettings());
   // A session lasts until the practice screens are left for Home.
@@ -140,6 +140,13 @@ export default function Home() {
     beginRun(via, title, questions.map((q) => q.id));
     setEarlier(answeredIds());
     startSession(questions, from, true);
+  };
+
+  // Home lights up the panes of everything answered since it was last shown.
+  const doneReviewing = () => {
+    setGlint([...new Set(answeredIds())]);
+    setEarlier([]);
+    setView('home');
   };
 
   const endSession = (answers: SessionAnswer[], completed = false) => {
@@ -216,11 +223,7 @@ export default function Home() {
             setSessionTitle(title);
             continueSession('next', title, ids, from);
           }}
-          onDone={() => {
-            setGlint([...new Set(answeredIds())]);
-            setEarlier([]);
-            setView('home');
-          }}
+          onDone={doneReviewing}
         />
       )}
       {layers.map((layer, i) => (

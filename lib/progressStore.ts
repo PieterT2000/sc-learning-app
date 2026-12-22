@@ -131,7 +131,7 @@ export function loadProgress(): ProgressState {
   return emptyState();
 }
 
-function save(state: ProgressState): void {
+export function saveProgress(state: ProgressState): void {
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -280,7 +280,7 @@ export function recordAnswer(
     ],
   };
   state.totalAttempts += 1;
-  save(state);
+  saveProgress(state);
 
   return { before, after: best };
 }
@@ -299,7 +299,7 @@ export function recordSessionComplete(now: Date = new Date()): void {
     state.lastCompletedDate = today;
   }
   state.longestStreak = Math.max(state.longestStreak, state.streak);
-  save(state);
+  saveProgress(state);
 }
 
 // --- settings (kept separate from progress) ---------------------------------
