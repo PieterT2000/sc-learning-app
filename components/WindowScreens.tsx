@@ -558,9 +558,14 @@ export function WindowScreens({
     const times = attemptTimes(progress);
     const medals = Object.values(progress.questions).filter((q) => q.best !== 'none').length;
     const duration = replayMs(medals);
-    const date = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+    // Progress kept from the first version has no dates (time 0): it shows under the earliest date known.
+    const known = times.find((t) => t > 0);
+    const date = (t: number) => {
+      const at = t > 0 ? t : known;
+      return at ? `${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · ` : '';
+    };
     setReplay({ ...progress, questions: {} });
-    setHist(times.length ? `${date(times[0])} · 0 of ${TOTAL}` : '');
+    setHist(times.length ? `${date(times[0])}0 of ${TOTAL}` : '');
     // A moment on the empty window before it fills.
     playTimer.current = setTimeout(() => {
       const begun = performance.now();
@@ -569,7 +574,7 @@ export function WindowScreens({
         const cutT = times[Math.ceil(done * times.length) - 1] ?? -Infinity;
         const then = progressAt(progress, cutT);
         setReplay(then);
-        if (cutT > -Infinity) setHist(`${date(cutT)} · ${Object.keys(then.questions).length} of ${TOTAL}`);
+        if (cutT > -Infinity) setHist(`${date(cutT)}${Object.keys(then.questions).length} of ${TOTAL}`);
         if (done >= 1) {
           clearInterval(playTimer.current);
           playTimer.current = undefined;

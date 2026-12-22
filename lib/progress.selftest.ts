@@ -12,6 +12,7 @@ import {
   loadSettings,
   lowestMedal,
   attemptTimes,
+  dropOldChips,
   progressAt,
   replayMs,
   questionMark,
@@ -89,6 +90,11 @@ console.log('attempts and replay');
   check('attempts replay in date order', attemptTimes(s).join() === ['2026-01-01', '2026-01-15', '2026-02-01', '2026-03-01'].map((d) => Date.parse(d + 'T00:00:00Z')).join(), attemptTimes(s));
   check('a replay lasts 3 to 10 seconds', replayMs(0) === 3000 && replayMs(50) > 3000 && replayMs(50) < 10000 && replayMs(107) === 10000);
   check('...and keeps the best after a weaker attempt', at('2026-03-02')[1]?.best === 'gold' && at('2026-03-02')[1]?.last === 'silver');
+
+  // Storage full: the older half of the attempts lose their chips, the medals stay.
+  s.questions[1].history!.forEach((h) => (h.chips = [[0, 'word']]));
+  check('old chips are dropped when storage fills', dropOldChips(s) && s.questions[1].history!.map((h) => !!h.chips).join() === 'false,false,true' && s.questions[1].best === 'bronze');
+  check('...and a second pass finds fewer', dropOldChips(s) === false);
 }
 
 console.log('sessions');

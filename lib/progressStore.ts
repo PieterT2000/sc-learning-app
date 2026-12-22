@@ -136,8 +136,29 @@ function save(state: ProgressState): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // storage full or blocked - progress just isn't kept
+    // Storage full: the old attempts' word chips are most of it, so let them go and keep the medals.
+    if (!dropOldChips(state)) return; // nothing left to drop, or storage blocked - progress isn't kept
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // still too big or blocked
+    }
   }
+}
+
+/** Removes the word chips from the older half of every question's attempts. False if there were none to remove. */
+export function dropOldChips(state: ProgressState): boolean {
+  let dropped = false;
+  for (const q of Object.values(state.questions)) {
+    const old = q.history?.slice(0, Math.ceil((q.history?.length ?? 0) / 2)) ?? [];
+    for (const h of old) {
+      if (h.chips) {
+        delete h.chips;
+        dropped = true;
+      }
+    }
+  }
+  return dropped;
 }
 
 /** Clears every medal and attempt. Settings are kept. */
@@ -243,8 +264,8 @@ export function recordAnswer(
     lastAt: now,
     // Older data has no first attempt: its last attempt is the earliest date known.
     firstAt: prev ? prev.firstAt ?? prev.lastAt : now,
-    // ponytail: every attempt's chips stay in localStorage (a few hundred bytes each, so thousands
-    // of attempts fit); trim old chips or move them to a server if storage ever fills.
+    // Every attempt's chips stay in localStorage (a few hundred bytes each, so thousands of attempts
+    // fit); if storage fills, save() drops the older ones.
     history: [
       ...(prev?.history ?? []),
       {

@@ -77,8 +77,13 @@ export async function runChain(
   return { answered: null, failed };
 }
 
-/** The status to give the app when no service answered: 429 only if every one was rate limited. */
+/**
+ * The status to give the app when no service answered: 429 only if every one was rate limited,
+ * 400 only if every one refused the recording itself (the app then asks again instead of giving up on speech).
+ */
 export function failureStatus(failed: ProviderResult[]): number {
   if (failed.length === 0) return 500; // nothing was configured
-  return failed.every((f) => f.status === 429) ? 429 : 502;
+  if (failed.every((f) => f.status === 429)) return 429;
+  if (failed.every((f) => f.status === 400)) return 400;
+  return 502;
 }

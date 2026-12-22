@@ -383,6 +383,8 @@ export function HandsFreeMode({
    * Ends early on Next, or when the session ends.
    */
   const waitForNext = useCallback((ms: number | null) => {
+    // Stops early if the question changes meanwhile (Restart from the result).
+    const turn = turnRef.current;
     return new Promise<void>((resolve) => {
       let elapsed = 0;
       let last = performance.now();
@@ -391,7 +393,7 @@ export function HandsFreeMode({
         if (!pausedRef.current && !sheetOpenRef.current && !hiddenRef.current) elapsed += now - last;
         last = now;
         if (ms !== null) setRing(Math.min(1, elapsed / ms));
-        if (!activeRef.current || skipRequestedRef.current || (ms !== null && elapsed >= ms)) {
+        if (!activeRef.current || turn !== turnRef.current || skipRequestedRef.current || (ms !== null && elapsed >= ms)) {
           resolve();
           return;
         }
@@ -652,6 +654,9 @@ export function HandsFreeMode({
     async (scored: Grade, answerText: string, box = false) => {
       const q = questions[currentIndexRef.current];
       const settings = appliedRef.current;
+      // Restart from the result asks the question again: this result then stops where it is.
+      const turn = turnRef.current;
+      const current = () => activeRef.current && turn === turnRef.current;
       setTyping(false);
       setResult(scored);
       setRing(0);
@@ -687,22 +692,22 @@ export function HandsFreeMode({
         }
       )]);
       onSkipRef.current = undefined;
-      if (!activeRef.current) return;
+      if (!current()) return;
 
       for (const u of utterances) {
-        if (!activeRef.current || skipRequestedRef.current) break;
+        if (!current() || skipRequestedRef.current) break;
         await speak(u.text, u.rate ? { rate: u.rate } : undefined);
       }
       // The countdown starts once the medal has stopped moving.
-      while (activeRef.current && !skipRequestedRef.current && performance.now() < settleAt) {
+      while (current() && !skipRequestedRef.current && performance.now() < settleAt) {
         await new Promise((r) => setTimeout(r, 50));
       }
       await waitForNext(
         settings.handsFree ? CFG.resultCountdownMs[settings.feedbackLevel] : null
       );
 
+      if (!current()) return;
       skipRequestedRef.current = false;
-      if (!activeRef.current) return;
 
       if (currentIndexRef.current < questions.length - 1) {
         await moveRef.current('next', () => goToQuestion(currentIndexRef.current + 1));
@@ -870,7 +875,8 @@ export function HandsFreeMode({
   keysRef.current = {
     Enter: primary,
     ' ': () => tapStage(),
-    r: () => phase !== 'transcribing' && phase !== 'off' && repeatQuestion(),
+    // Not on a result, where the Restart button is hidden too.
+    r: () => phase !== 'transcribing' && phase !== 'result' && phase !== 'off' && repeatQuestion(),
     s: skipQuestion,
     Escape: () => endSession(),
   };

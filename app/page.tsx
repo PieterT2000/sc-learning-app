@@ -49,8 +49,16 @@ export default function Home() {
   const [pickerChosen, setPickerChosen] = useState<string[]>([]);
   // The other screens, fetched once Home is drawn; a screen opened before they arrive shows when they do.
   const [screens, setScreens] = useState<typeof import('@/components/screens') | null>(null);
+  // A failed fetch (a dropped connection) tries again, so the other screens don't stay dead until a reload.
   useEffect(() => {
-    import('@/components/screens').then(setScreens);
+    let timer: ReturnType<typeof setTimeout>;
+    const load = (wait: number) =>
+      import('@/components/screens').then(setScreens, (err) => {
+        console.error('Could not load the screens, trying again:', err);
+        timer = setTimeout(() => load(Math.min(wait * 2, 30_000)), wait);
+      });
+    load(1000);
+    return () => clearTimeout(timer);
   }, []);
 
   // Every permission is asked for up front: the microphone as the app opens (unless answers are

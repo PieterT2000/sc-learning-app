@@ -158,6 +158,8 @@ async function chain(
   assert.equal(failureStatus([fail('openai-gpt-transcribe', 429), fail('groq-large-v3', 429)]), 429, 'all rate limited');
   assert.equal(failureStatus([fail('openai-gpt-transcribe', 500), fail('groq-large-v3', 429)]), 502, 'mixed');
   assert.equal(failureStatus([fail('openai-gpt-transcribe', undefined)]), 502, 'a timeout');
+  assert.equal(failureStatus([fail('openai-gpt-transcribe', 400), fail('groq-large-v3', 400)]), 400, 'every service refused the recording');
+  assert.equal(failureStatus([fail('openai-gpt-transcribe', 400), fail('groq-large-v3', 500)]), 502, 'refused by one, down at the other');
 
   console.log('all speech-to-text checks passed');
 })();
