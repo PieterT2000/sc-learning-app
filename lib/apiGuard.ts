@@ -29,6 +29,8 @@ export const LIMITS = {
   tts: { perMinute: 120, perDay: 4000 },
   feedback: { perMinute: 30, perDay: 1000 },
   lab: { perMinute: 10, perDay: 200 },
+  // Each call is one email to support, out of an allowance of about 100 a day for everyone.
+  report: { perMinute: 5, perDay: 30 },
 } satisfies Record<string, Limit>;
 
 const MINUTE = 60_000;

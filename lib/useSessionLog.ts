@@ -18,6 +18,8 @@ export interface SessionAnswer {
   question: CatechismQuestion;
   result: Grade;
   transcript: string;
+  /** Typed or edited in the text box, not graded as heard. */
+  typed: boolean;
   /** How the question was marked before the session first asked it, and now. */
   before: Mark;
   after: Mark;
@@ -34,7 +36,7 @@ export function useSessionLog() {
     // A repeated question keeps its latest answer and its starting mark.
     answersRef.current = [
       ...answersRef.current.filter((a) => a !== earlier),
-      { question, result, transcript, before: earlier?.before ?? before, after },
+      { question, result, transcript, typed: box, before: earlier?.before ?? before, after },
     ];
   }, []);
 

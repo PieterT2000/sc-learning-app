@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, X } from 'lucide-react';
 import { LEVEL_RANK, type Level } from '@/lib/scoring';
 import { MARK_RANK, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { nextSession } from '@/lib/questionSets';
 import { abortSpeech, speak } from '@/lib/tts';
+import { loadReports, pendingSend, reportKey, sendReports, toggleReport } from '@/lib/gradeReport';
+import { useMedia } from '@/lib/useWide';
+import { GradeReports, type SendState } from './GradeReports';
 import { WordChips } from './WordChips';
 import { Tap } from './Tap';
 import { Medal } from './Medal';
@@ -18,10 +21,10 @@ type Filter = Level | 'up' | null;
 /** The overall mark went up this session (to a medal, not just to "no grade"). */
 const isUp = (a: SessionAnswer) => a.after !== 'none' && MARK_RANK[a.after] > MARK_RANK[a.before];
 
-function Detail({ a }: { a: SessionAnswer }) {
+function Detail({ a, flag }: { a: SessionAnswer; flag: { on: boolean; onToggle: () => void } }) {
   return (
     <>
-      <WordChips diffs={a.result.diffs} className="m-0 text-[15px] leading-[1.8]" />
+      <WordChips diffs={a.result.diffs} className="m-0 text-[15px] leading-[1.8]" flag={flag} />
       <div className="mt-2.5 border-l-[3px] border-line py-1 pl-3 text-sm leading-relaxed text-[#444]">
         {a.question.answer}
       </div>
@@ -54,6 +57,27 @@ export function SessionSummary({
   const [small, setSmall] = useState(false);
   const [showDetail] = useState(() => loadSettings().feedbackLevel !== 'none');
   const [filter, setFilter] = useState<Filter>(null);
+  // Grades flagged in this session or an earlier one, not yet sent.
+  const [reports, setReports] = useState(loadReports);
+  const flaggedKeys = new Set(reports.map(reportKey));
+  const [sendState, setSendState] = useState<SendState>(() => (pendingSend() ? 'sending' : 'idle'));
+  const follow = (send: Promise<boolean>) =>
+    void send.then((ok) => {
+      setReports(loadReports());
+      setSendState(ok ? 'sent' : 'failed');
+    });
+  // A send begun on an earlier review page may still be on its way.
+  useEffect(() => {
+    const send = pendingSend();
+    if (send) follow(send);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const sendFlagged = () => {
+    setSendState('sending');
+    follow(sendReports(reports));
+  };
+  // A short screen (a small phone, or one on its side) gets smaller medals.
+  const short = useMedia('(max-height: 620px)');
   const [revealed, setRevealed] = useState<Set<number>>(() => new Set());
   const [secs] = useState(() => Math.round((Date.now() - startedAt) / 1000));
   // A second tap on Next for the last question lands here: ignore the bottom buttons briefly.
@@ -134,11 +158,16 @@ export function SessionSummary({
   };
 
   // After a moment (once the opening animation is done) the medals move up on
-  // their own to make room for the answers to review.
+  // their own to make room for the answers to review, unless the page has been touched.
+  const autoMove = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
-    const timer = setTimeout(() => moveTo(true), 2200);
-    return () => clearTimeout(timer);
+    autoMove.current = setTimeout(() => moveTo(true), 2200);
+    return () => clearTimeout(autoMove.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  const stayPut = () => {
+    if (ready) clearTimeout(autoMove.current); // not for a second tap carried over from the session's Next
+  };
 
   // --- opening animation ---------------------------------------------------------
   // The title, progress bar and bottom bar sit where the session's did, so they stay
@@ -202,6 +231,7 @@ export function SessionSummary({
     const els = flipEls();
     els.forEach((e, i) => {
       const now = e.getBoundingClientRect();
+      if (!now.height || !first[i].height) return; // hidden in one of the views, on a very short screen
       e.style.transformOrigin = '0 0';
       e.style.transition = 'none';
       e.style.transform = `translate(${first[i].left - now.left}px, ${first[i].top - now.top}px) scale(${first[i].height / now.height})`;
@@ -230,25 +260,48 @@ export function SessionSummary({
     setTimeout(() => document.getElementById(`review-q-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
   };
 
-  // Back to the opening view: scroll up, or swipe down, at the top of the list.
+  // Between the two views: scroll up or swipe down at the top of the answers for the medals, and the
+  // other way there to return to the answers. Only a scroll or swipe that starts at that edge counts, so
+  // a fast scroll up through the list stops at its top. Mouse drags are left for selecting text.
+  const leftFilter = useRef<Filter>(null);
   const back = () => {
-    if (small && (listRef.current?.scrollTop ?? 0) === 0) {
-      setFilter(null);
-      moveTo(false);
-    }
+    if (!small) return;
+    leftFilter.current = filter;
+    setFilter(null);
+    moveTo(false);
   };
-  const swipe = {
-    onWheel: (e: React.WheelEvent) => e.deltaY < -8 && back(),
-    onPointerDown: (e: React.PointerEvent) => {
-      const y0 = e.clientY;
-      const up = (ev: PointerEvent) => {
-        window.removeEventListener('pointerup', up);
-        window.removeEventListener('pointercancel', up);
-        if (ev.type === 'pointerup' && ev.clientY - y0 > 60) back();
-      };
-      window.addEventListener('pointerup', up);
-      window.addEventListener('pointercancel', up);
+  const forward = () => {
+    if (small) return;
+    setFilter(leftFilter.current);
+    moveTo(true);
+  };
+  const gesture = useRef({ wheelAt: -Infinity, armed: false, y: 0 });
+  /** direction: 1 for scrolling on down (to the answers), -1 for back up (to the medals). */
+  const edgeGesture = (atEdge: () => boolean, direction: 1 | -1, go: () => void) => ({
+    onWheel: (e: React.WheelEvent) => {
+      const g = gesture.current;
+      // Wheel events close together are one scroll, momentum and all.
+      if (e.timeStamp - g.wheelAt > 200) g.armed = atEdge();
+      g.wheelAt = e.timeStamp;
+      if (g.armed && e.deltaY * direction > 8 && atEdge()) {
+        g.armed = false;
+        go();
+      }
     },
+    onTouchStart: (e: React.TouchEvent) => {
+      gesture.current.armed = atEdge();
+      gesture.current.y = e.touches[0].clientY;
+    },
+    onTouchEnd: (e: React.TouchEvent) => {
+      const g = gesture.current;
+      if (g.armed && (g.y - e.changedTouches[0].clientY) * direction > 60) go();
+      g.armed = false;
+    },
+  });
+  const listAtTop = () => (listRef.current?.scrollTop ?? 0) <= 0;
+  const medalsAtEnd = () => {
+    const el = topRef.current;
+    return !el || el.scrollTop + el.clientHeight >= el.scrollHeight - 1;
   };
 
   // empty: greyed out (the improved figure only; medals stay in full colour at 0).
@@ -264,7 +317,13 @@ export function SessionSummary({
     // Laid out as the session was, its list of questions in the same place, now with every medal.
     <div className="fixed inset-0 z-10 bg-page lg:flex lg:justify-center lg:gap-12 lg:px-10">
       {questions.length > 1 && <SessionRail questions={questions} given={new Map(answers.map((a) => [a.question.id, a.result.level]))} onPick={showQuestion} />}
-      <div ref={pageRef} className="relative mx-auto flex h-full max-w-[420px] flex-col lg:mx-0 lg:max-w-[640px] lg:flex-1">
+      <div
+        ref={pageRef}
+        onPointerDownCapture={stayPut}
+        onWheelCapture={stayPut}
+        onKeyDownCapture={stayPut}
+        className="relative mx-auto flex h-full max-w-[420px] flex-col lg:mx-0 lg:max-w-[640px] lg:flex-1"
+      >
         <div className="flex-none px-[22px] pt-4">
           <h1 ref={h1Ref} className="mb-3.5 truncate text-[19px] font-semibold text-ink">{title}</h1>
           <div ref={barRef}>
@@ -275,17 +334,18 @@ export function SessionSummary({
         <div className="relative flex min-h-0 flex-1 flex-col">
           <div
             ref={topRef}
-            {...swipe}
-            className={`touch-none px-[22px] ${
-              small ? 'flex-none border-b border-line pb-2 pt-1' : 'flex flex-1 flex-col justify-center'
+            {...(small ? edgeGesture(listAtTop, -1, back) : edgeGesture(medalsAtEnd, 1, forward))}
+            // The big view scrolls if a short screen can't hold it; its auto margins centre it when it fits.
+            className={`px-[22px] ${
+              small ? 'flex-none touch-none border-b border-line pb-2 pt-1' : 'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain'
             }`}
           >
-            <h2 ref={doneRef} className={`text-center font-semibold text-ink ${small ? 'mt-2 text-[17px]' : 'mb-9 text-[28px]'}`}>
+            <h2 ref={doneRef} className={`text-center font-semibold text-ink ${small ? 'mt-2 text-[17px] [@media(max-height:480px)]:hidden' : short ? 'mb-3 mt-auto pt-2 text-[22px]' : 'mb-9 mt-auto text-[28px]'}`}>
               <span data-flip className="inline-block">
-                Session complete
+                {completed || !unanswered.length ? 'Session complete' : 'Session ended'}
               </span>
             </h2>
-            <div ref={medalsRef} className={`grid ${small ? 'mt-1 grid-cols-4 gap-1' : 'grid-cols-2 gap-x-2.5 gap-y-[30px]'}`}>
+            <div ref={medalsRef} className={`grid ${small ? 'mt-1 grid-cols-4 gap-1' : short ? 'grid-cols-2 gap-x-2.5 gap-y-2 [@media(max-height:480px)]:grid-cols-4' : 'grid-cols-2 gap-x-2.5 gap-y-[30px]'}`}>
               {LEVELS.map((l) => {
                 const n = count(l);
                 return (
@@ -295,12 +355,12 @@ export function SessionSummary({
                     aria-pressed={filter === l}
                     disabled={n === 0}
                     aria-label={`${n} ${l === 'none' ? 'with no grade' : l}`}
-                    className={`flex items-center justify-center text-ink ${small ? 'gap-2 py-[7px]' : 'gap-3.5'} ${tile(filter === l)}`}
+                    className={`flex items-center justify-center text-ink ${small ? 'gap-2 py-[7px]' : short ? 'gap-2.5' : 'gap-3.5'} ${tile(filter === l)}`}
                   >
                     <span data-flip className="inline-flex">
-                      <Medal level={l} size={small ? 28 : 72} />
+                      <Medal level={l} size={small ? 28 : short ? 40 : 72} />
                     </span>
-                    <b data-flip className={`inline-block font-semibold tabular-nums leading-none ${small ? 'text-xl' : 'text-[46px]'}`}>
+                    <b data-flip className={`inline-block font-semibold tabular-nums leading-none ${small ? 'text-xl' : short ? 'text-[26px]' : 'text-[46px]'}`}>
                       {Math.round(n * tally)}
                     </b>
                   </button>
@@ -310,7 +370,7 @@ export function SessionSummary({
 
             <div
               ref={statsRef}
-              className={`grid grid-cols-3 ${small ? 'mt-1 pt-0.5' : 'mt-9 border-y border-line py-3.5'}`}
+              className={`grid flex-none grid-cols-3 ${small ? 'mt-1 pt-0.5 [@media(max-height:480px)]:hidden' : short ? 'mt-3 border-y border-line py-1' : 'mt-9 border-y border-line py-3.5'}`}
             >
               {[
                 [String(answers.length), 'answered'],
@@ -340,19 +400,29 @@ export function SessionSummary({
               </button>
             </div>
 
-            <p ref={hintRef} className={`text-center text-muted ${small ? 'mt-0.5' : 'mt-6'}`}>
+            <p ref={hintRef} className={`text-center text-muted ${small ? 'mt-0.5 [@media(max-height:480px)]:hidden' : short ? 'mt-2' : 'mt-6'}`}>
               <span data-flip className={`inline-block ${small ? 'text-xs' : 'text-[15px]'}`}>
                 <Tap /> a medal to filter
               </span>
             </p>
+            {!small && (
+              <button
+                type="button"
+                onClick={forward}
+                className={`mx-auto mb-auto flex flex-none cursor-pointer items-center gap-1 border-0 bg-transparent px-3 text-[15px] font-medium text-accent ${short ? 'mt-1 py-1' : 'mt-4 py-2'}`}
+              >
+                Show answers <ChevronDown size={18} strokeWidth={2.25} aria-hidden />
+              </button>
+            )}
           </div>
 
           {small && (
             <div
               ref={listRef}
-              {...swipe}
-              className="min-h-0 flex-1 animate-rise overflow-y-auto motion-reduce:animate-none px-[22px] pb-5 pt-1 [scrollbar-width:none]"
+              {...edgeGesture(listAtTop, -1, back)}
+              className="min-h-0 flex-1 animate-rise overflow-y-auto overscroll-contain motion-reduce:animate-none px-[22px] pb-5 pt-1 [scrollbar-width:none]"
             >
+              <GradeReports reports={reports} state={sendState} onChange={setReports} onSend={sendFlagged} />
               {!showDetail && list.length + unansweredList.length > 0 && (
                 <p className="pt-3 text-center text-xs text-muted"><Tap /> a question to see its answer</p>
               )}
@@ -375,8 +445,9 @@ export function SessionSummary({
                     <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{q.question}</p>
                   </>
                 );
-                const detail = a ? (
-                  <Detail a={a} />
+                const report = a && { questionId: id, transcript: a.transcript, level: a.result.level, typed: a.typed };
+                const detail = a && report ? (
+                  <Detail a={a} flag={{ on: flaggedKeys.has(reportKey(report)), onToggle: () => setReports(toggleReport(report)) }} />
                 ) : (
                   <div className="border-l-[3px] border-line py-1 pl-3 text-sm leading-relaxed text-[#444]">{q.answer}</div>
                 );

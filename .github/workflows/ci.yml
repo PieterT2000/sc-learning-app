@@ -40,5 +40,8 @@ jobs:
       - name: API limit self-tests
         run: npm run test:guard
 
+      - name: Grade report self-tests
+        run: npm run test:report
+
       - name: Build
         run: npm run build

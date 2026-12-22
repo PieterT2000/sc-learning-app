@@ -21,6 +21,7 @@ import {
 } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { logEvent } from '@/lib/sessionStore';
+import { isFlagged, reportKey, toggleReport, type GradeReport } from '@/lib/gradeReport';
 import { hasMouse } from '@/lib/hasMouse';
 import { WordChips } from './WordChips';
 import { Medal } from './Medal';
@@ -229,6 +230,7 @@ export function HandsFreeMode({
   const [ring, setRing] = useState(0);
   const [muted, setMuted] = useState(false); // listening: tapped to mute
   const [paused, setPaused] = useState(false); // result: tapped to pause the countdown
+  const [flagged, setFlagged] = useState(false); // result: the grade is marked to be reported
   const [sheetOpen, setSheetOpen] = useState(false);
   const [resultView, setResultView] = useState<'mid' | 'compact'>('mid');
   const [typedTurn, setTypedTurn] = useState(0); // bumped when a question opens straight on the answer box
@@ -275,6 +277,7 @@ export function HandsFreeMode({
   const heldSinceRef = useRef<number | null>(null); // when listening was last put on hold
   const resultTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const resultAtRef = useRef(0); // when the result appeared
+  const reportRef = useRef<Omit<GradeReport, 'at'>>(); // the result on screen, as it would be reported
   const turnRef = useRef(0); // changes with each question, so a superseded one stops
   // Plays the animation for skipping, restarting or moving on, around the change of question (set below).
   const moveRef = useRef<(kind: Move, go: () => Promise<void>) => Promise<void>>((_, go) => go());
@@ -674,6 +677,8 @@ export function HandsFreeMode({
       resultAtRef.current = performance.now();
 
       record(q, scored, answerText, box);
+      reportRef.current = { questionId: q.id, transcript: answerText, level: scored.level, typed: box };
+      setFlagged(isFlagged(reportRef.current));
       // The review page reads this out on arrival: fetch it now so it starts at once.
       if (currentIndexRef.current === questions.length - 1) prefetchSpeech(SESSION_DONE_LINE);
 
@@ -1293,6 +1298,12 @@ export function HandsFreeMode({
   const small = phase === 'result' || typing || (phase === 'editing' && hasMouse());
   const grey = ((isListening || phase === 'asking') && muted) || (phase === 'result' && paused);
 
+  // On a result: marks the grade to be reported from the review page. It interrupts nothing.
+  const toggleFlag = () => {
+    const report = reportRef.current;
+    if (report) setFlagged(toggleReport(report).some((r) => reportKey(r) === reportKey(report)));
+  };
+
   // One segment per question in session order, coloured by this session's grade.
   // Rebuilt only when an answer is added, not on every mic-level frame.
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1533,7 +1544,7 @@ export function HandsFreeMode({
                       {result.feedback}
                     </p>
                   )}
-                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" />
+                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
                 </div>
               )}
             </>

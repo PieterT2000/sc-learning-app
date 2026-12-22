@@ -5,6 +5,7 @@ import { useWide } from '@/lib/useWide';
 import { ArrowDownUp, ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
 import { MARK_LABELS, MARK_BLURBS, resetProgress, todayKey } from '@/lib/progressStore';
 import { clearSessions } from '@/lib/sessionStore';
+import { clearReports } from '@/lib/gradeReport';
 import { exportProgress, importProgress, parseProgressFile } from '@/lib/progressFile';
 import { saveFile } from '@/lib/saveFile';
 import { gradeAnswer } from '@/lib/scoring';
@@ -114,6 +115,7 @@ export function SettingsScreen({
     if (!armed) return setArmed(true);
     resetProgress();
     clearSessions();
+    clearReports(); // they hold what was said
     onBack(); // Home shows the cleared window
   };
 
