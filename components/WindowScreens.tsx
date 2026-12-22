@@ -145,6 +145,8 @@ function spanOf(el: Element | null | undefined): Span | null {
 
 // Whether Home has played its opening since the app opened.
 let introPlayed = false;
+// The progress the window last showed, so Home can light up a session's panes from where they were.
+let lastSeen: ProgressState | null = null;
 
 export function WindowScreens({
   mode,
@@ -254,6 +256,11 @@ export function WindowScreens({
   // Back from the review page: the title fades in, the window grows into place, the
   // panes of the questions just answered light up in order, then the buttons rise.
   const glintIds = useRef(glint);
+  // Read as Home first renders, before the effect below records the new progress.
+  const [seenBefore] = useState(() => lastSeen);
+  useEffect(() => {
+    if (progress) lastSeen = progress;
+  }, [progress]);
   useLayoutEffect(() => {
     const ids = glintIds.current;
     const root = rootRef.current;
@@ -271,6 +278,22 @@ export function WindowScreens({
       .map((id) => win.querySelector(`path[data-q="${id}"]`))
       .filter((el): el is SVGPathElement => !!el);
     const step = Math.min(70, 900 / panes.length);
+    const PANES_AT = 750; // once the window has grown into place
+    // The glass starts as it was before the session, and each pane takes its new colour as its flash peaks.
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const before = seenBefore;
+    if (before) {
+      const shownNow = { ...progress, questions: { ...progress.questions } };
+      for (const id of ids) {
+        if (before.questions[id]) shownNow.questions[id] = before.questions[id];
+        else delete shownNow.questions[id];
+      }
+      setReplay(shownNow);
+      ids.forEach((id, i) =>
+        timers.push(setTimeout(() => setReplay((r) => r && { ...r, questions: { ...r.questions, [id]: progress.questions[id] } }), PANES_AT + i * step + 280))
+      );
+      timers.push(setTimeout(() => setReplay(null), PANES_AT + ids.length * step + 280));
+    }
     panes.forEach((el, i) => {
       el.style.transformBox = 'fill-box'; // swell from the pane's own centre
       el.style.transformOrigin = 'center';
@@ -279,10 +302,14 @@ export function WindowScreens({
         { fillOpacity: 0, transform: 'scale(1)' },
         { fillOpacity: 0.75, transform: 'scale(1.7)', offset: 0.4 },
         { fillOpacity: 0, transform: 'scale(1)' },
-      ], 700, 450 + i * step);
+      ], 700, PANES_AT + i * step);
     });
     rest.forEach((el, i) => run(el, [{ opacity: 0, transform: 'translateY(14px)' }, {}], 380, 260 + i * 70));
-    return () => made.forEach((a) => a.cancel());
+    return () => {
+      made.forEach((a) => a.cancel());
+      timers.forEach(clearTimeout);
+      setReplay(null);
+    };
     // Only on the first frame Home is drawn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress === null]);
