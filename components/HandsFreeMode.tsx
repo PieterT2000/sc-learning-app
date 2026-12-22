@@ -192,6 +192,9 @@ export const SessionRail = memo(function SessionRail({
   );
 });
 
+// Set once the mic has been granted, for as long as the app stays open (checkMic).
+let micGranted = false;
+
 export function HandsFreeMode({
   title,
   questions,
@@ -571,10 +574,16 @@ export function HandsFreeMode({
 
   // Asks for the mic as the session opens, so any permission prompt comes before the first question, then lets go
   // of it until the first listen. A refusal is remembered: the session carries on typed and doesn't ask again.
+  // Once granted it isn't checked again: on a phone (seen on Android) a clip played straight after the mic closes is
+  // silent for its first second or so while the audio leaves call mode, which cut off the first question of a retry
+  // (its clip is cached, so it plays at once).
+  // Each listen opens the mic itself and carries on typed if it can't.
   const checkMic = useCallback(async () => {
+    if (micGranted) return;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       stream.getTracks().forEach((t) => t.stop());
+      micGranted = true;
       micAvailableRef.current = true;
     } catch (err) {
       console.error(err);
