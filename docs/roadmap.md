@@ -31,7 +31,7 @@ Still to build:
 - [ ] Supabase project: auth, Postgres, row-level security on every user table
 - [ ] Update the privacy policy (`components/PrivacyPolicy.tsx`) before accounts ship: it says there are no accounts and that progress never leaves the device
 - [ ] Anonymous use by default; signing in (magic link or Google) moves local progress to the account
-- [ ] Turn `lib/progressStore.ts` into a storage interface: `localStorage` when signed out, Supabase when signed in
+- [ ] Sync progress and session history to the account, keeping `localStorage` as the main copy ([ADR 0001](adr/0001-accounts-data.md), proposed)
 
 ### 2. Streaks, badges, groups and leaderboards
 
