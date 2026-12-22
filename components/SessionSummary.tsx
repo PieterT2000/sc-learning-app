@@ -7,6 +7,8 @@ import { MARK_RANK, loadSettings, type CatechismQuestion } from '@/lib/progressS
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { nextSession } from '@/lib/questionSets';
 import { abortSpeech, speak } from '@/lib/tts';
+import { loadReports, reportKey, toggleReport } from '@/lib/gradeReport';
+import { GradeReports } from './GradeReports';
 import { WordChips } from './WordChips';
 import { Tap } from './Tap';
 import { Medal } from './Medal';
@@ -18,10 +20,10 @@ type Filter = Level | 'up' | null;
 /** The overall mark went up this session (to a medal, not just to "no grade"). */
 const isUp = (a: SessionAnswer) => a.after !== 'none' && MARK_RANK[a.after] > MARK_RANK[a.before];
 
-function Detail({ a }: { a: SessionAnswer }) {
+function Detail({ a, flag }: { a: SessionAnswer; flag: { on: boolean; onToggle: () => void } }) {
   return (
     <>
-      <WordChips diffs={a.result.diffs} className="m-0 text-[15px] leading-[1.8]" />
+      <WordChips diffs={a.result.diffs} className="m-0 text-[15px] leading-[1.8]" flag={flag} />
       <div className="mt-2.5 border-l-[3px] border-line py-1 pl-3 text-sm leading-relaxed text-[#444]">
         {a.question.answer}
       </div>
@@ -54,6 +56,9 @@ export function SessionSummary({
   const [small, setSmall] = useState(false);
   const [showDetail] = useState(() => loadSettings().feedbackLevel !== 'none');
   const [filter, setFilter] = useState<Filter>(null);
+  // Grades flagged in this session or an earlier one, not yet sent.
+  const [reports, setReports] = useState(loadReports);
+  const flaggedKeys = new Set(reports.map(reportKey));
   const [revealed, setRevealed] = useState<Set<number>>(() => new Set());
   const [secs] = useState(() => Math.round((Date.now() - startedAt) / 1000));
   // A second tap on Next for the last question lands here: ignore the bottom buttons briefly.
@@ -353,6 +358,7 @@ export function SessionSummary({
               {...swipe}
               className="min-h-0 flex-1 animate-rise overflow-y-auto motion-reduce:animate-none px-[22px] pb-5 pt-1 [scrollbar-width:none]"
             >
+              <GradeReports reports={reports} onChange={setReports} />
               {!showDetail && list.length + unansweredList.length > 0 && (
                 <p className="pt-3 text-center text-xs text-muted"><Tap /> a question to see its answer</p>
               )}
@@ -375,8 +381,9 @@ export function SessionSummary({
                     <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{q.question}</p>
                   </>
                 );
-                const detail = a ? (
-                  <Detail a={a} />
+                const report = a && { questionId: id, transcript: a.transcript, level: a.result.level, typed: a.typed };
+                const detail = a && report ? (
+                  <Detail a={a} flag={{ on: flaggedKeys.has(reportKey(report)), onToggle: () => setReports(toggleReport(report)) }} />
                 ) : (
                   <div className="border-l-[3px] border-line py-1 pl-3 text-sm leading-relaxed text-[#444]">{q.answer}</div>
                 );

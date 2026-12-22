@@ -21,7 +21,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function PrivacyPolicy() {
   return (
     <>
-      <p className="mt-1 text-[13px] text-muted">Last updated 21 December 2026</p>
+      <p className="mt-1 text-[13px] text-muted">Last updated 22 December 2026</p>
 
       <Section title="Sent externally">
         <ul className="list-disc space-y-2 pl-5">
@@ -35,6 +35,12 @@ export function PrivacyPolicy() {
             <a className={link} href="https://privacy.microsoft.com/en-us/privacystatement">Microsoft Azure Speech</a> to be 
             turned into speech. If Azure is not available, the browser's voice will be used. 
             This includes catechism questions and spoken feedback regarding your answer.
+          </li>
+          <li>
+            If you <strong className="font-semibold text-ink">report a grade</strong> and tap Send, the question number, what you said or typed
+            for it, the grade given and the grade you expected are emailed to {SUPPORT_EMAIL} through{' '}
+            <a className={link} href="https://resend.com/legal/privacy-policy">Resend</a>. No audio or progress is included, and nothing is sent
+            until you tap Send.
           </li>
         </ul>
         <p>

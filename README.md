@@ -105,6 +105,8 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays.
 
+**Reporting a grade.** The flag beside the ⓘ under a graded answer, on a result or on the review page, marks it without interrupting practice. The review page lists what is flagged, takes the grade it should have been, and Send emails them to support (`app/api/report`, `lib/gradeReport.ts`). The email holds the question, what was said or typed and both grades, which is enough to reproduce it, since grading is done by code. It needs `RESEND_API_KEY` from a [Resend](https://resend.com) account registered with the support address: its shared sender can only write to that address, so no domain is needed.
+
 **Jump in** (`lib/jumpIn.ts`) says on its button what it will start and why, for example "Jump in · Q14–19, 6 to strengthen". For someone with no answers it starts at Q1–6. Otherwise it picks up a session left unfinished in the last three days, or runs the 6 questions that most need work: those with no grade or only Bronze, ones that slipped, ones not practised for two weeks, then new questions up to a session ahead of the furthest answered. The numbers to tune are at the top of that file, and `npm run test:jumpin` checks the rules.
 
 ### Install and offline

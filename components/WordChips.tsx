@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Info } from 'lucide-react';
+import { Flag, Info } from 'lucide-react';
 import { Sheet } from './SettingsSheet';
 import type { WordOp } from '@/lib/scoring';
 
@@ -28,11 +28,14 @@ export function WordChips({
   diffs,
   className = 'mb-3 rounded-xl bg-card p-5 text-base leading-[1.8]',
   info = true,
+  flag,
 }: {
   diffs: Array<{ op: WordOp; word: string }>;
   className?: string;
   /** Show the i that explains the chips. */
   info?: boolean;
+  /** A flag beside the i, to report the grade as wrong (lib/gradeReport.ts). */
+  flag?: { on: boolean; onToggle: () => void };
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -58,15 +61,34 @@ export function WordChips({
           </span>
         );
       })}
-      {info && (
-        <button
-          onClick={() => setOpen(true)}
-          aria-label="About your graded answer"
-          className="press-icon inline-flex h-7 w-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 align-middle text-accent"
-        >
-          <Info size={16} aria-hidden />
-        </button>
-      )}
+      {/* Kept together, so the flag never wraps away from the i. */}
+      <span className="whitespace-nowrap">
+        {info && (
+          <button
+            onClick={() => setOpen(true)}
+            aria-label="About your graded answer"
+            className="press-icon inline-flex h-7 w-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 align-middle text-accent"
+          >
+            <Info size={16} aria-hidden />
+          </button>
+        )}
+        {flag && (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation(); // on a result, a tap elsewhere pauses the countdown
+              flag.onToggle();
+            }}
+            aria-pressed={flag.on}
+            aria-label={flag.on ? 'Flagged to report. Remove the flag' : 'Grade wrong? Flag it to report'}
+            title={flag.on ? 'Flagged to report' : 'Grade wrong?'}
+            className="press-icon inline-flex h-7 min-w-7 cursor-pointer items-center justify-center gap-1 border-0 bg-transparent p-0 align-middle text-[12px] font-medium text-accent"
+          >
+            <Flag size={16} fill={flag.on ? 'currentColor' : 'none'} aria-hidden />
+            {flag.on && <span aria-hidden>Flagged</span>}
+          </button>
+        )}
+      </span>
       {info &&
         typeof document !== 'undefined' &&
         // Placed against the screen, like the Settings page's sheets, since the chips may sit in a scrolled list.
@@ -77,6 +99,11 @@ export function WordChips({
                 In your graded answer, each word will be a coloured chip. Green is correct, red is incorrect, and grey is missing.
               </p>
               <WordChips diffs={EXAMPLE} info={false} className="mt-3 rounded-xl bg-card p-4 text-[15px] leading-[1.8]" />
+              {flag && (
+                <p className="mt-3 text-[15px] leading-relaxed text-[#444]">
+                  Think the grade is wrong? Tap the flag beside the i, then send it from the review page.
+                </p>
+              )}
             </Sheet>
           </div>,
           document.body,

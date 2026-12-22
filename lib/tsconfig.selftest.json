@@ -7,5 +7,5 @@
     "types": ["node"]
   },
   "ts-node": { "transpileOnly": true },
-  "include": ["scoring.selftest.ts", "scoring.ts", "scoringConfig.ts", "gradingDictionary.json", "wordDiff.ts", "corrections.ts", "speechPauses.ts", "transcriptCleanup.ts", "handsFreeConfig.ts", "progress.selftest.ts", "progressStore.ts", "feedbackLevels.ts", "questionSets.ts", "triggerPhrase.ts", "mishearings.ts", "gridCamera.ts", "gridCamera.selftest.ts", "stt/chain.ts", "stt/chain.selftest.ts", "jumpIn.ts", "jumpIn.selftest.ts", "sessionStore.ts", "progressFile.ts", "levels.ts", "apiGuard.ts", "apiGuard.selftest.ts"]
+  "include": ["scoring.selftest.ts", "scoring.ts", "scoringConfig.ts", "gradingDictionary.json", "wordDiff.ts", "corrections.ts", "speechPauses.ts", "transcriptCleanup.ts", "handsFreeConfig.ts", "progress.selftest.ts", "progressStore.ts", "feedbackLevels.ts", "questionSets.ts", "triggerPhrase.ts", "mishearings.ts", "gridCamera.ts", "gridCamera.selftest.ts", "stt/chain.ts", "stt/chain.selftest.ts", "jumpIn.ts", "jumpIn.selftest.ts", "sessionStore.ts", "progressFile.ts", "levels.ts", "apiGuard.ts", "apiGuard.selftest.ts", "gradeReport.ts", "gradeReport.selftest.ts", "seed.json"]
 }
