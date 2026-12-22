@@ -8,6 +8,21 @@ import { transcribeAudio, TranscribeError } from '@/lib/transcribeAudio';
 import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, speechLevel, unlockAfterInterruption } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
 import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
+import {
+  afterListen,
+  afterMiss,
+  canRestart,
+  canSkip,
+  finishOutcome,
+  isListeningPhase,
+  listenFrame,
+  newListen,
+  opensTyped,
+  primaryAction,
+  resumeListen,
+  type Heard,
+  type Phase,
+} from '@/lib/handsFreeSteps';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { ArrowRight, Check, ChevronsRight, Ellipsis, MicOff, RotateCcw, X } from 'lucide-react';
 
@@ -36,17 +51,6 @@ const tapWord = () => (hasMouse() ? 'Click' : 'Tap');
 
 // Lucide icons, drawn a little thinner than their default 2 to sit with Noto Serif.
 const ICON = { strokeWidth: 2.25, 'aria-hidden': true } as const;
-
-type Phase =
-  | 'off'
-  | 'asking'
-  | 'listening'
-  | 'stalled'
-  | 'capturing'
-  | 'transcribing'
-  | 'no-answer'
-  | 'editing' // "Edit text before submitting", or typing because there's no mic / transcription
-  | 'result';
 
 /** The circle's size and centre on the stage, and its ring width and inner gap. */
 type Orb = { cx: number; cy: number; s: number; rw: number; gap: number };
@@ -259,9 +263,7 @@ export function HandsFreeMode({
   const loudestRef = useRef(0); // the loudest the mic got while listening to this answer
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
   const currentIndexRef = useRef(0);
-  const hasSpokenRef = useRef(false);
-  const listenStartRef = useRef(0);
-  const silenceStartRef = useRef<number | null>(null);
+  const listenRef = useRef(newListen(0)); // the listen under way: when it began, and whether and when they went quiet
   const captureFinishedRef = useRef(false); // guards against double-firing finishCapture
   const skipRequestedRef = useRef(false); // set while showing a result, when the user taps Next
   const onSkipRef = useRef<() => void>(); // wakes a result still waiting for its feedback sentence
@@ -277,7 +279,7 @@ export function HandsFreeMode({
   const moveRef = useRef<(kind: Move, go: () => Promise<void>) => Promise<void>>((_, go) => go());
 
   const question = questions[index];
-  const isListening = phase === 'listening' || phase === 'capturing' || phase === 'stalled';
+  const isListening = isListeningPhase(phase);
 
   const stopListener = useCallback(() => {
     listenerRef.current?.stop();
@@ -331,8 +333,7 @@ export function HandsFreeMode({
       setMicLevel(0);
     } else if (!held && recorder.state === 'paused') {
       recorder.resume();
-      listenStartRef.current += now - (heldSinceRef.current ?? now);
-      if (silenceStartRef.current !== null) silenceStartRef.current += now - (heldSinceRef.current ?? now);
+      resumeListen(listenRef.current, now - (heldSinceRef.current ?? now));
       heldSinceRef.current = null;
       startListener();
     }
@@ -427,10 +428,9 @@ export function HandsFreeMode({
     };
   }, []);
 
-  const finishCapture = useCallback((outcome: 'answered' | 'no-answer') => {
+  const finishCapture = useCallback((asked: 'answered' | 'no-answer') => {
     if (captureFinishedRef.current) return;
-    // Submit tapped the instant listening began: too short a clip to transcribe.
-    if (outcome === 'answered' && performance.now() - listenStartRef.current < 500) outcome = 'no-answer';
+    const outcome = finishOutcome(asked, performance.now() - listenRef.current.startedAt);
     captureFinishedRef.current = true;
 
     vadRef.current?.stop();
@@ -505,14 +505,10 @@ export function HandsFreeMode({
     chunksRef.current = [];
     captureFinishedRef.current = false;
     saidSubmitRef.current = false;
-    hasSpokenRef.current = false;
-    silenceStartRef.current = null;
     heldSinceRef.current = null;
-    listenStartRef.current = performance.now();
+    listenRef.current = newListen(performance.now());
     loudestRef.current = 0;
-    const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(
-      appliedRef.current.listenWait
-    );
+    const timings = listenTimings(appliedRef.current.listenWait);
 
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -534,35 +530,10 @@ export function HandsFreeMode({
       const speaking = rms > CFG.speechRmsThreshold;
       listenerRef.current?.sample(speaking, now);
 
-      if (speaking) {
-        if (!hasSpokenRef.current) {
-          hasSpokenRef.current = true;
-          setPhase('capturing');
-        }
-        silenceStartRef.current = null;
-        setRing(0);
-      } else if (hasSpokenRef.current) {
-        // They've spoken at least once - watch for them trailing off.
-        if (silenceStartRef.current === null) silenceStartRef.current = now;
-        else if (trailingSilenceMs !== null) {
-          setRing(Math.min(1, (now - silenceStartRef.current) / trailingSilenceMs));
-          if (now - silenceStartRef.current > trailingSilenceMs) {
-            finishCapture('answered');
-            return;
-          }
-        }
-      } else {
-        // Nobody's said anything yet.
-        if (now - listenStartRef.current > CFG.stallMs) setPhase('stalled');
-        if (noSpeechMs !== null && now - listenStartRef.current > noSpeechMs) {
-          finishCapture('no-answer');
-          return;
-        }
-      }
-
-      if (now - listenStartRef.current > maxRecordingMs) {
-        finishCapture(hasSpokenRef.current ? 'answered' : 'no-answer');
-      }
+      const change = listenFrame(listenRef.current, speaking, now, timings);
+      if (change.phase) setPhase(change.phase);
+      if (change.ring !== undefined) setRing(change.ring);
+      if (change.finish) finishCapture(change.finish);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finishCapture, startListener, syncHold, releaseMic]);
@@ -612,7 +583,7 @@ export function HandsFreeMode({
 
       // Typed answers (Type, no mic, or STT down) don't wait for the question to be read:
       // the answer box opens at once and the question is read over it.
-      if (appliedRef.current.answerStyle === 'type' || !micAvailableRef.current || sttDownRef.current) {
+      if (opensTyped(appliedRef.current.answerStyle, micAvailableRef.current, sttDownRef.current)) {
         startTyping();
         setTypedTurn((n) => n + 1);
         void speak(questions[qIndex].question);
@@ -632,7 +603,7 @@ export function HandsFreeMode({
     noAnswerCountRef.current += 1;
     // After a second miss on the same question, stop re-asking into the void -
     // offer to type it instead.
-    if (noAnswerCountRef.current >= 2) {
+    if (afterMiss(noAnswerCountRef.current) === 'offer-typing') {
       setTypeFallback(true);
       startTyping(false); // leaves "Try speaking again" in view
       await speak('Still not catching that. You can type the answer instead.');
@@ -719,51 +690,45 @@ export function HandsFreeMode({
     const q = questions[currentIndexRef.current];
     const turn = turnRef.current;
     setPhase('transcribing');
-    let heard: string;
     const mimeType = mimeTypeRef.current || 'audio/webm';
     const recorded = new Blob(chunksRef.current, { type: chunksRef.current[0]?.type || mimeType });
     const { blob, head } = await labelAudio(recorded);
-    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${micStateRef.current}, voice commands ${listenerRef.current ? 'on' : 'off'}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
-    // A recording with no sound in it (a few bytes of file ending) isn't the service being down:
-    // ask again, and after a second miss offer typing, as for any answer not heard.
+    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenRef.current.startedAt) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${micStateRef.current}, voice commands ${listenerRef.current ? 'on' : 'off'}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
+    let heard: Heard;
     if (blob.size < MIN_RECORDING_BYTES) {
       setSttDetail(`Nothing was recorded (${facts})`);
+      heard = { kind: 'empty-recording' };
+    } else {
+      try {
+        const said = await transcribeAudio(blob, `answer.${extensionForMimeType(blob.type || mimeType)}`, q.id);
+        const { text, found } = saidSubmitRef.current ? stripSubmit(said) : { text: said, found: false };
+        heard = { kind: 'heard', text, saidSubmit: found };
+      } catch (err) {
+        console.error(err);
+        setSttDetail(`${err instanceof Error ? err.message : String(err)} (${facts})`);
+        heard = { kind: 'refused', status: err instanceof TranscribeError ? err.status : undefined };
+      }
+      if (!activeRef.current || turn !== turnRef.current) return; // skipped or restarted meanwhile
+    }
+
+    const next = afterListen(heard, appliedRef.current.answerStyle);
+    if (next === 'ask-again') {
       await handleNoAnswer();
       return;
     }
-    try {
-      heard = await transcribeAudio(blob, `answer.${extensionForMimeType(blob.type || mimeType)}`, q.id);
-    } catch (err) {
-      console.error(err);
-      setSttDetail(`${err instanceof Error ? err.message : String(err)} (${facts})`);
-      // The service said the file itself was no good: that is this recording, not an outage.
-      if (err instanceof TranscribeError && err.status === 400) {
-        if (activeRef.current && turn === turnRef.current) await handleNoAnswer();
-        return;
-      }
-      if (!activeRef.current || turn !== turnRef.current) return;
+    if (next === 'speech-down') {
       // Transcription service unreachable (rate limit / outage). Stop recording
       // for the rest of the session and let them type - the diff and scoring
       // are identical either way.
       sttDownRef.current = true;
       setDegraded((d) => d || 'stt-down');
-      // Nothing is recorded from here on.
       teardownAudio();
       startTyping();
       return;
     }
-    if (!activeRef.current || turn !== turnRef.current) return; // skipped or restarted meanwhile
-    const { text, found: saidSubmit } = saidSubmitRef.current ? stripSubmit(heard) : { text: heard, found: false };
-
-    // Groq reached but returned nothing usable - treat as a miss. Just
-    // "Submit" is different: they don't know it, so grade it and move on.
-    if (!text.trim() && !saidSubmit) {
-      await handleNoAnswer();
-      return;
-    }
-
+    const text = heard.kind === 'heard' ? heard.text : '';
     noAnswerCountRef.current = 0;
-    if (appliedRef.current.answerStyle === 'review' && text.trim()) {
+    if (next === 'edit') {
       setDraft(text);
       setPhase('editing');
       return;
@@ -836,7 +801,7 @@ export function HandsFreeMode({
   // Moves on without grading this question.
   const skipQuestion = useCallback(() => {
     // Not once the answer is being checked.
-    if (phase === 'transcribing' || phase === 'result' || (isListening && captureFinishedRef.current)) return;
+    if (!canSkip(phase, captureFinishedRef.current)) return;
     logEvent({ kind: 'skip', q: questions[currentIndexRef.current].id });
     abortSpeech();
     teardownAudio();
@@ -845,7 +810,7 @@ export function HandsFreeMode({
     } else {
       endSession();
     }
-  }, [goToQuestion, teardownAudio, endSession, questions, phase, isListening]);
+  }, [goToQuestion, teardownAudio, endSession, questions, phase]);
 
   commandRef.current = (command) => {
     if (!activeRef.current) return;
@@ -859,10 +824,10 @@ export function HandsFreeMode({
 
   // The big button in the middle of the bottom controls: Submit, or Next on a result.
   const primary = () => {
-    if (isListening) finishCapture('answered');
-    else if (phase === 'editing') void submitDraft();
-    // Submit becomes Next in place: a double tap on Submit shouldn't skip the result.
-    else if (phase === 'result' && performance.now() - resultAtRef.current > 600) requestSkip();
+    const action = primaryAction(phase, performance.now() - resultAtRef.current);
+    if (action === 'finish-listen') finishCapture('answered');
+    else if (action === 'submit-draft') void submitDraft();
+    else if (action === 'next') requestSkip();
   };
   // On a computer, Enter does the same, Space pauses, R restarts, S skips and Escape ends the session,
   // unless a button, box or the Options sheet has the keyboard.
@@ -870,7 +835,7 @@ export function HandsFreeMode({
   keysRef.current = {
     Enter: primary,
     ' ': () => tapStage(),
-    r: () => phase !== 'transcribing' && phase !== 'off' && repeatQuestion(),
+    r: () => canRestart(phase) && repeatQuestion(),
     s: skipQuestion,
     Escape: () => endSession(),
   };
