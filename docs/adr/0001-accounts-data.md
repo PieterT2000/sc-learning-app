@@ -28,7 +28,7 @@ Keep `localStorage` as the main copy on every device, signed in or not. When sig
 
 | | |
 | --- | --- |
-| Complexity | Medium: one sync module and one merge function |
+| Complexity | Medium: one sync module; the merge already exists (`lib/progressFile.ts`, used by Import progress) |
 | Change to callers | None |
 | Offline | Works as now; changes wait and are sent when the connection is back |
 | Risk | The merge must be right, but it can be checked by a self-test like the others |
@@ -53,25 +53,27 @@ Keep `localStorage` as the main copy on every device, signed in or not. When sig
 
 ## Trade-off analysis
 
-B looks simpler on paper but costs the most: every caller changes, and offline use forces a device copy and a merge on it anyway. A does that merge once, on purpose, and leaves the callers alone. The merge is easy because the data is almost all additions:
+B looks simpler on paper but costs the most: every caller changes, and offline use forces a device copy and a merge on it anyway. A does that merge once, on purpose, and leaves the callers alone.
 
-- **Attempts:** join the two lists, drop duplicates (same question, same time), sort by time. Work out each question's `best`, `last`, `attempts` and `firstAt` again from the joined list. For questions answered before attempts were kept (no `history`), take the higher `best`.
-- **Sessions:** join by session id. For a session on both sides, join their runs by start time and their events by time.
-- **Streak and session counts:** work them out again from the joined sessions rather than adding the two counters, which would count a session twice.
-- **Settings:** the most recently changed copy wins, as a whole.
+The merge already exists: Import progress's merge option (`mergeProgress` and `mergeSessions` in `lib/progressFile.ts`) joins two copies, and sync uses the same functions. It works because the data is almost all additions:
+
+- **Attempts:** the two lists are joined, the same attempt is kept once, and the result is sorted by time; the higher `best` and the newer `last` are kept.
+- **Sessions:** joined by session id; where both have one, the one with more in it is kept. A session id is its start time on one device, so the same session on two devices only happens when one copy came from the other.
+- **Streak:** taken from whichever copy finished a session last. Enough for now; rebuild it day by day from the sessions when streaks are shown.
+- **Settings:** the most recently changed copy wins, as a whole. This is the one part not in `progressFile.ts`.
 
 On the server, one row a user for each store (progress, sessions, settings) holding the JSON, with Supabase row-level security so a user reads and writes only their own row. A write sends the merged copy with the version number it was read at; if another device wrote first, read again, merge again and retry.
 
 ## Consequences
 
 - Easier: callers, offline use and the signed-out experience don't change. Accounts can be built and tested without touching the screens.
-- Harder: the merge has to be right. It gets a self-test (`npm run test:sync`) covering two devices answering the same question, the same session seen from two devices, data from before attempts were kept, and a retry after another device wrote first.
+- Harder: the merge has to be right, now for every sync rather than an occasional import. `npm run test:progress` already checks it; add a retry after another device wrote first.
 - Each store's data shape becomes a contract with the server: changing it needs a migration on both sides, as the `-v4` key and `migrateLegacy` already do on the device.
 - To revisit: if attempts ever grow past a few megabytes a user, move attempts to their own table, one row an attempt, and keep the rest as JSON.
 
 ## Action items
 
 1. Once accepted, mark this ADR accepted in the roadmap item that links to it.
-2. Write the merge as pure functions in `lib/sync.ts`, with its self-test, before any server code.
+2. Add the settings merge beside `mergeProgress` and `mergeSessions`, with checks in `npm run test:progress`.
 3. Add the Supabase tables and row-level security, then the background sync: on sign-in, on opening the app, and after each change, waiting a few seconds so a session sends once rather than after every answer.
 4. Update the privacy policy before accounts ship (already on the roadmap).
