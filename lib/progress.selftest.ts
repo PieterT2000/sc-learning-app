@@ -19,6 +19,7 @@ import {
   recordSessionComplete,
 } from './progressStore';
 import { nextSession, setsCovering } from './questionSets';
+import { exportProgress, importProgress, parseProgressFile } from './progressFile';
 import { activeSessionId, beginRun, beginSession, endRun, endSession, firstAnswers, loadSessions, logEvent, unreached } from './sessionStore';
 
 // progressStore only touches window.localStorage, so a Map stands in for it.
@@ -182,6 +183,43 @@ console.log('\nsession history (sessionStore.ts)');
   check('areas: a whole category', ids(Array.from({ length: 37 }, (_, i) => 45 + i)) === 'c6');
   check('areas: a lone question gives its section', ids([46]) === 's14');
   check('areas: two sections', ids([45, 46, 47, 48, 49, 50, 51, 52]) === 's14,s15');
+}
+
+console.log('export and import');
+{
+  store.clear();
+  recordAnswer(1, 'bronze');
+  recordAnswer(2, 'silver');
+  beginSession('jump-in', 'A', [1, 2], undefined, new Date(Date.UTC(2026, 0, 1)));
+  endSession();
+  const file = parseProgressFile(JSON.stringify(exportProgress()));
+  check('an export reads back', Object.keys(file.progress.questions).length === 2 && file.sessions.length === 1);
+  let bad = '';
+  try {
+    parseProgressFile('{"hello":1}');
+  } catch (e) {
+    bad = (e as Error).message;
+  }
+  check('a file that is not an export is refused', bad.includes("isn't"), bad);
+
+  // The other device carried on from the same start: more on Q1, and Q3 too.
+  store.clear();
+  importProgress(file, 'replace');
+  recordAnswer(1, 'gold');
+  recordAnswer(3, 'bronze');
+  beginSession('window', 'B', [3], undefined, new Date(Date.UTC(2026, 0, 2)));
+  endSession();
+  const other = exportProgress();
+
+  importProgress(file, 'replace');
+  check('replace puts back exactly the file', JSON.stringify(loadProgress()) === JSON.stringify(file.progress) && loadSessions().length === 1);
+  importProgress(other, 'merge');
+  const p = loadProgress();
+  check('merge keeps the best medal', mark(1) === 'gold' && mark(2) === 'silver' && mark(3) === 'bronze');
+  check('merge counts shared attempts once', p.questions[1].attempts === 2 && p.questions[1].history!.length === 2 && p.totalAttempts === 4, p);
+  check('merge joins session history', loadSessions().map((s) => s.from).join() === 'jump-in,window');
+  importProgress(other, 'merge');
+  check('merging the same file again changes nothing', loadProgress().totalAttempts === 4 && loadSessions().length === 2);
 }
 
 console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
