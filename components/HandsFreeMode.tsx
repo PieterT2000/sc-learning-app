@@ -1544,7 +1544,7 @@ export function HandsFreeMode({
                       {result.feedback}
                     </p>
                   )}
-                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} />
+                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
                 </div>
               )}
             </>

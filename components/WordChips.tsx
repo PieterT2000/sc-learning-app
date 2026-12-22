@@ -29,6 +29,7 @@ export function WordChips({
   className = 'mb-3 rounded-xl bg-card p-5 text-base leading-[1.8]',
   info = true,
   flag,
+  onInfo,
 }: {
   diffs: Array<{ op: WordOp; word: string }>;
   className?: string;
@@ -36,6 +37,8 @@ export function WordChips({
   info?: boolean;
   /** A flag beside the i, to report the grade as wrong (lib/gradeReport.ts). */
   flag?: { on: boolean; onToggle: () => void };
+  /** The i was tapped: a result pauses here, so it doesn't move on while the explanation is read. */
+  onInfo?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -65,7 +68,11 @@ export function WordChips({
       <span className="whitespace-nowrap">
         {info && (
           <button
-            onClick={() => setOpen(true)}
+            onClick={(e) => {
+              e.stopPropagation(); // on a result, a tap elsewhere pauses and resumes
+              onInfo?.();
+              setOpen(true);
+            }}
             aria-label="About your graded answer"
             className="press-icon inline-flex h-7 w-7 cursor-pointer items-center justify-center border-0 bg-transparent p-0 align-middle text-accent"
           >
@@ -93,7 +100,8 @@ export function WordChips({
         typeof document !== 'undefined' &&
         // Placed against the screen, like the Settings page's sheets, since the chips may sit in a scrolled list.
         createPortal(
-          <div className={`fixed inset-0 z-50 mx-auto max-w-[420px] lg:max-w-none ${open ? '' : 'pointer-events-none'}`}>
+          // React passes a portal's clicks up to the chips' parents, where a tap pauses or resumes a result: stop them here.
+          <div onClick={(e) => e.stopPropagation()} className={`fixed inset-0 z-50 mx-auto max-w-[420px] lg:max-w-none ${open ? '' : 'pointer-events-none'}`}>
             <Sheet open={open} onClose={() => setOpen(false)} title="Graded answer">
               <p className="mt-2 text-[15px] leading-relaxed text-[#444]">
                 In your graded answer, each word will be a coloured chip. Green is correct, red is incorrect, and grey is missing.
@@ -101,7 +109,7 @@ export function WordChips({
               <WordChips diffs={EXAMPLE} info={false} className="mt-3 rounded-xl bg-card p-4 text-[15px] leading-[1.8]" />
               {flag && (
                 <p className="mt-3 text-[15px] leading-relaxed text-[#444]">
-                  Think the grade is wrong? Tap the flag beside the i, then send it from the review page.
+                  Think the grade is wrong? Tap the flag then send it to us from the review page at the end of the session.
                 </p>
               )}
             </Sheet>
