@@ -1,10 +1,12 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useWide } from '@/lib/useWide';
-import { ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
-import { MARK_LABELS, MARK_BLURBS, resetProgress } from '@/lib/progressStore';
+import { ArrowDownUp, ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
+import { MARK_LABELS, MARK_BLURBS, resetProgress, todayKey } from '@/lib/progressStore';
 import { clearSessions } from '@/lib/sessionStore';
+import { exportProgress, importProgress, parseProgressFile } from '@/lib/progressFile';
+import { saveFile } from '@/lib/saveFile';
 import { gradeAnswer } from '@/lib/scoring';
 import { MARK_STYLE } from './markStyles';
 import { Tap } from './Tap';
@@ -13,12 +15,13 @@ import { WordChips } from './WordChips';
 import { MicTest } from './MicTest';
 import { PrivacyPolicy } from './PrivacyPolicy';
 
-type Open = 'options' | 'grading' | 'mic' | 'privacy' | 'reset' | null;
+type Open = 'options' | 'grading' | 'backup' | 'mic' | 'privacy' | 'reset' | null;
 type Panel = Exclude<Open, null>;
 
 const TITLES: Record<Panel, string> = {
   options: 'Learning options',
   grading: 'How grading works',
+  backup: 'Export or import progress',
   mic: 'Microphone test',
   privacy: 'Privacy policy',
   reset: 'Reset progress',
@@ -60,6 +63,7 @@ const GROUPS: [string, Row[]][] = [
       { id: 'options', label: 'Learning options', icon: MoreHorizontal },
       { id: 'grading', label: 'How grading works', icon: Medal },
       { page: 'history', label: 'Session history', icon: History },
+      { id: 'backup', label: 'Export or import progress', icon: ArrowDownUp },
     ],
   ],
   ['Help', [{ id: 'mic', label: 'Microphone test', icon: Mic }]],
@@ -86,12 +90,22 @@ export function SettingsScreen({
   // On a wide screen, the row shown beside the list.
   const [side, setSide] = useState<Panel>('options');
   const [armed, setArmed] = useState(false); // Reset needs a second tap
+  // Import: replacing needs a second tap too; `importMsg` says how the last import went.
+  const [replaceArmed, setReplaceArmed] = useState(false);
+  const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const importMode = useRef<'replace' | 'merge'>('merge');
+  const disarm = () => {
+    setArmed(false);
+    setReplaceArmed(false);
+    setImportMsg(null);
+  };
   const close = () => {
     setOpen(null);
-    setArmed(false);
+    disarm();
   };
   const pick = (id: Panel) => {
-    setArmed(false);
+    disarm();
     if (wide) setSide(id);
     else setOpen(id);
   };
@@ -102,6 +116,25 @@ export function SettingsScreen({
     clearSessions();
     onBack(); // Home shows the cleared window
   };
+
+  const chooseFile = (mode: 'replace' | 'merge') => {
+    setImportMsg(null);
+    if (mode === 'replace' && !replaceArmed) return setReplaceArmed(true);
+    setReplaceArmed(false);
+    importMode.current = mode;
+    fileInput.current?.click();
+  };
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      const data = parseProgressFile(await file.text());
+      importProgress(data, importMode.current);
+      setImportMsg({ ok: true, text: importMode.current === 'replace' ? 'Your progress was replaced with the file.' : 'The file was merged into your progress.' });
+    } catch (e) {
+      setImportMsg({ ok: false, text: (e as Error).message });
+    }
+  };
+  const backupButton = 'mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] text-base font-medium lg:max-w-[320px]';
 
   // What each row shows, in its sheet or beside the list. `shown` is false while it's out of sight.
   const panel = (id: Panel, shown: boolean): ReactNode => {
@@ -132,6 +165,45 @@ export function SettingsScreen({
             <p className="mt-4 border-t border-line pt-3 text-[13px] text-muted">
               Chips: green is correct, red is incorrect, grey is missing. Your window keeps the best medal each question has reached.
             </p>
+          </>
+        );
+      case 'backup':
+        return (
+          <>
+            <p className="mt-3 text-[15px] text-ink">Save your window and session history to a file, to keep or to move to another device.</p>
+            <button
+              onClick={() => saveFile(new File([JSON.stringify(exportProgress())], `catechism-progress-${todayKey()}.json`, { type: 'application/json' })).catch(() => {})}
+              className={`${backupButton} border-accent bg-accent text-white`}
+            >
+              Export progress
+            </button>
+            <p className="mt-5 border-t border-line pt-3 text-[15px] text-ink">
+              Import a file: merge keeps the best of both, replace swaps what is on this device for the file.
+            </p>
+            <button onClick={() => chooseFile('merge')} className={`${backupButton} border-accent bg-white text-accent`}>
+              Import and merge
+            </button>
+            <button
+              onClick={() => chooseFile('replace')}
+              className={`${backupButton} block border-diff-bad ${replaceArmed ? 'bg-diff-bad text-white' : 'bg-white text-diff-bad'}`}
+            >
+              {replaceArmed ? <><Tap /> again to replace your progress</> : 'Import and replace'}
+            </button>
+            <input
+              ref={fileInput}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(e) => {
+                onFile(e.target.files?.[0]);
+                e.target.value = ''; // so the same file can be picked again
+              }}
+            />
+            {importMsg && (
+              <p role="status" className={`mt-3 text-[15px] ${importMsg.ok ? 'text-ink' : 'text-diff-bad'}`}>
+                {importMsg.text}
+              </p>
+            )}
           </>
         );
       case 'mic':

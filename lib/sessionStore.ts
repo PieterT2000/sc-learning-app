@@ -64,7 +64,7 @@ export function loadSessions(): SessionRecord[] {
   }
 }
 
-function save(sessions: SessionRecord[]): void {
+export function saveSessions(sessions: SessionRecord[]): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
   } catch {
@@ -95,7 +95,7 @@ function update(change: (s: SessionRecord, run: SessionRun | undefined) => void)
   const s = sessions.find((x) => x.id === activeId);
   if (!s) return;
   change(s, s.runs[s.runs.length - 1]);
-  save(sessions);
+  saveSessions(sessions);
 }
 
 function newRun(via: RunVia, title: string, ids: number[], now: string): SessionRun {
@@ -109,7 +109,7 @@ export function beginSession(from: SessionOrigin, title: string, ids: number[], 
   const at = now.toISOString();
   // Start times are unique enough: two Starts can't fall in the same millisecond.
   const id = at;
-  save([...loadSessions(), { id, from, ...(rerunOf && { rerunOf }), startedAt: at, runs: [newRun('start', title, ids, at)] }]);
+  saveSessions([...loadSessions(), { id, from, ...(rerunOf && { rerunOf }), startedAt: at, runs: [newRun('start', title, ids, at)] }]);
   activeId = id;
   return id;
 }
