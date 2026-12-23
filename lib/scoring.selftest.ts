@@ -81,6 +81,22 @@ is('Q14 "not obeying" is an accepted phrase, not a reversal', 14, "Sin is not ob
   const g = grade(2, 'The Bible is our rule');
   check('the substitute is reported', g.swaps.some((s) => s.expected === 'Word of God' && s.said === 'Bible'), g.swaps);
 }
+// The wrong form of a word still gets its idea across, so no idea is reported missing.
+for (const [id, word, said] of [
+  [43, 'brought', 'bringing'],
+  [57, 'made', 'making'],
+  [73, 'steal', 'stolen'],
+  [96, 'showed', 'showing'],
+  [32, 'justification', 'justified'],
+] as const) {
+  const answer = seed[id - 1].answer;
+  const g = grade(id, answer.replace(word, said));
+  check(
+    `Q${id} "${said}" for "${word}" is Bronze with no idea missing`,
+    answer.includes(word) && g.level === 'bronze' && g.missingIdeas.length === 0,
+    [g.level, g.feedback]
+  );
+}
 
 console.log('no grade');
 is('Q4 missing two attributes', 4, 'God is a Spirit, infinite, and unchangeable, in his being, wisdom, power, holiness, justice, and goodness', 'none');
