@@ -14,9 +14,6 @@
  *   forever, or is stopping the recording by hand.
  * - audioBitsPerSecond: low bitrate is plenty for speech, and keeps even a
  *   10-minute recording under the host's ~4.5 MB upload limit.
- * - resultCountdownMs: with Hands-free on, how long the ring around the medal
- *   takes to count down to the next question, once the result has been read
- *   aloud. Longer when there is more on screen to read.
  */
 export const HANDS_FREE_CONFIG = {
   speechRmsThreshold: 0.02,
@@ -25,10 +22,9 @@ export const HANDS_FREE_CONFIG = {
   maxRecordingMs: 3 * 60_000,
   maxRecordingForeverMs: 10 * 60_000,
   audioBitsPerSecond: 32_000,
-  resultCountdownMs: { none: 3000, limited: 5000, full: 7000 },
 };
 
-/** How long a quiet pause lasts before hands-free checks the answer (Options sheet). */
+/** How long a quiet pause lasts before the answer is checked (Options sheet). */
 /** Whole seconds from 1 to 30, or 'forever'. */
 export type ListenWait = `${number}` | 'forever';
 
@@ -39,13 +35,34 @@ export const FOREVER_STEP = 31;
 
 export const listenWaitStep = (w: ListenWait) => (w === 'forever' ? FOREVER_STEP : Number(w));
 export const listenWaitFromStep = (n: number): ListenWait => (n >= FOREVER_STEP ? 'forever' : `${n}`);
-export const listenWaitLabel = (w: ListenWait) => (w === 'forever' ? '∞' : `${w}s`);
+export const secondsLabel = (n: string) => (n === '1' ? '1 second' : `${n} seconds`);
 
 /** Any saved value as a valid wait: rounded and kept to 1–30 seconds, or the default if unreadable. */
 export function normaliseListenWait(v: unknown): ListenWait {
   if (v === 'forever') return v;
   const n = Math.round(Number(v));
   return Number.isFinite(n) && n > 0 ? `${Math.min(n, 30)}` : DEFAULT_LISTEN_WAIT;
+}
+
+/**
+ * How long after a result, once it has been read out, the next question comes by itself: whole seconds from 0
+ * (don't wait) to 30, or 'never' (wait for Next). The ring around the medal counts it down.
+ */
+export type NextWait = `${number}` | 'never';
+
+export const DEFAULT_NEXT_WAIT: NextWait = '5';
+
+/** The slider runs 0–30 seconds; one step past 30 waits for Next. */
+export const NEVER_STEP = 31;
+
+export const nextWaitStep = (w: NextWait) => (w === 'never' ? NEVER_STEP : Number(w));
+export const nextWaitFromStep = (n: number): NextWait => (n >= NEVER_STEP ? 'never' : `${n}`);
+export const nextWaitMs = (w: NextWait) => (w === 'never' ? null : Number(w) * 1000);
+
+export function normaliseNextWait(v: unknown): NextWait {
+  if (v === 'never') return v;
+  const n = typeof v === 'string' && v.trim() ? Math.round(Number(v)) : NaN;
+  return Number.isFinite(n) && n >= 0 ? `${Math.min(n, 30)}` : DEFAULT_NEXT_WAIT;
 }
 
 export interface ListenTimings {

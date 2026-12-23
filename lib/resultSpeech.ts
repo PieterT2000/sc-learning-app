@@ -1,6 +1,6 @@
 import { briefVerdict, type Grade } from './scoring';
 import { fetchFeedbackText } from './feedbackClient';
-import type { FeedbackLevel } from './feedbackLevels';
+import type { Settings } from './progressStore';
 import { AI_FEEDBACK_ENABLED } from './scoringConfig';
 
 export interface Utterance {
@@ -8,27 +8,39 @@ export interface Utterance {
   rate?: number;
 }
 
+/** Which parts of a result are read out after the grade, which always is. */
+export interface SpokenParts {
+  /** How to improve the answer: the feedback sentence. */
+  tip: boolean;
+  correct: boolean;
+}
+
 /**
- * What to say out loud about a graded answer. The grade comes first; Full adds
- * the feedback sentence (word chips can't be spoken, so Limited says the same
- * as None), and `readAnswer` adds the catechism answer. When most of an answer
- * is missing, the answer itself is the feedback, so it is read out at Full and
- * Limited, but not at None. With AI feedback switched on, full feedback on an ungraded answer waits
- * for the model's phrasing (which falls back to the fixed sentences) and hands
- * it to `onFeedback` so the screen matches.
+ * The parts to read out. "Read what is shown on screen" follows the screen, where the marked answer is read as the
+ * feedback sentence: coloured words can't be spoken.
+ */
+export function spokenParts(s: Settings): SpokenParts {
+  return s.readScreen
+    ? { tip: s.showMarked, correct: s.showCorrect }
+    : { tip: s.sayTip, correct: s.sayCorrect };
+}
+
+/**
+ * What to say out loud about a graded answer: the grade, then how to improve it and the catechism answer, as
+ * chosen. When most of an answer is missing, the answer itself is how to improve it. With AI feedback switched on,
+ * an ungraded answer waits for the model's phrasing (which falls back to the fixed sentences) and hands it to
+ * `onFeedback`.
  */
 export async function resultUtterances(
   grade: Grade,
   correctAnswer: string,
   answerText: string,
-  level: FeedbackLevel,
-  readAnswer: boolean,
+  say: SpokenParts,
   onFeedback: (feedback: string) => void
 ): Promise<Utterance[]> {
-  const utterances: Utterance[] = [];
-
-  utterances.push({ text: briefVerdict(grade) });
-  if (level === 'full' && grade.level !== 'gold' && !grade.answerAsFeedback) {
+  const utterances: Utterance[] = [{ text: briefVerdict(grade) }];
+  // Gold has nothing to improve, and its verdict already says so.
+  if (say.tip && grade.level !== 'gold' && !grade.answerAsFeedback) {
     let { feedback } = grade;
     // For Bronze and Silver the fixed sentences say exactly what the next grade
     // needs. The model is only ever asked to explain a miss.
@@ -39,7 +51,7 @@ export async function resultUtterances(
     utterances.push({ text: feedback });
   }
 
-  if (readAnswer || (grade.answerAsFeedback && level !== 'none')) {
+  if (say.correct || (say.tip && grade.answerAsFeedback)) {
     utterances.push({ text: `The answer is. ${correctAnswer}`, rate: 0.9 });
   }
 

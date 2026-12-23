@@ -1,7 +1,8 @@
 /**
  * "This grade seems wrong" reports. A learner flags a result while practising (HandsFreeMode.tsx)
  * or on the review page (SessionSummary.tsx); flags wait in localStorage until they press Send,
- * when app/api/report emails them to support. Grading is done by code, so the question and what
+ * when app/api/report emails them to support. A flag not sent by the time the review page is left
+ * is discarded (app/page.tsx). Grading is done by code, so the question and what
  * was said are enough to reproduce a grade and turn it into a test case.
  */
 import { gradeAnswer } from './scoring';

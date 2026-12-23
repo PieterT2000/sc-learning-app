@@ -28,7 +28,7 @@ Each question keeps the best grade it has reached.
 - Gold, Silver and Bronze grading, with a word-by-word comparison
 - Progress for every question, and a summary at the end of each session
 - Choosing which questions a session covers (all, divisions, sections), or Jump in, which recommends where to start from past sessions and gaps in what's known
-- Spoken feedback after each answer, at a level you choose
+- Spoken feedback after each answer, with the parts you choose
 - Typing the answer instead, when the mic or speech-to-text isn't available
 - Installable on a phone home screen (PWA)
 - A privacy policy
