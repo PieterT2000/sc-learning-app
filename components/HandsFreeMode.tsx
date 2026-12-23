@@ -2,12 +2,12 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
-import { resultUtterances } from '@/lib/resultSpeech';
+import { resultUtterances, spokenParts } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType, labelAudio, isAppleMobile } from '@/lib/audioFormat';
 import { transcribeAudio, TranscribeError } from '@/lib/transcribeAudio';
 import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, speechLevel, unlockAfterInterruption } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
-import { HANDS_FREE_CONFIG as CFG, listenTimings } from '@/lib/handsFreeConfig';
+import { DEFAULT_LISTEN_WAIT, HANDS_FREE_CONFIG as CFG, listenTimings, nextWaitMs } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { ArrowRight, Check, ChevronsRight, Ellipsis, MicOff, RotateCcw, X } from 'lucide-react';
 
@@ -294,7 +294,7 @@ export function HandsFreeMode({
     const stream = streamRef.current;
     // Voice commands ("Submit", "Skip", ...) can be switched off in Options.
     // On an iPhone a second recorder on the same stream is the suspect for answers coming back empty, so no voice commands there.
-    if (!appliedRef.current.sayDone || !stream || listenerRef.current || isAppleMobile()) return;
+    if (!appliedRef.current.voiceCommands || !stream || listenerRef.current || isAppleMobile()) return;
     listenerRef.current = startTriggerListener(stream, mimeTypeRef.current, (command) =>
       commandRef.current(command)
     );
@@ -384,8 +384,8 @@ export function HandsFreeMode({
   }, [questions]);
 
   /**
-   * After a result: with Hands-free on, the ring counts down `ms` (stopping
-   * while paused or while Settings is open); with it off, waits for Next.
+   * After a result: the ring counts down `ms` (stopping while paused or while
+   * Settings is open); with no `ms`, waits for Next.
    * Ends early on Next, or when the session ends.
    */
   const waitForNext = useCallback((ms: number | null) => {
@@ -396,10 +396,12 @@ export function HandsFreeMode({
       let last = performance.now();
       const tick = () => {
         const now = performance.now();
-        if (!pausedRef.current && !sheetOpenRef.current && !hiddenRef.current) elapsed += now - last;
+        const held = pausedRef.current || sheetOpenRef.current || hiddenRef.current;
+        if (!held) elapsed += now - last;
         last = now;
-        if (ms !== null) setRing(Math.min(1, elapsed / ms));
-        if (!activeRef.current || turn !== turnRef.current || skipRequestedRef.current || (ms !== null && elapsed >= ms)) {
+        if (ms) setRing(Math.min(1, elapsed / ms));
+        // Held also with no wait at all, so a tap still keeps the result on screen.
+        if (!activeRef.current || turn !== turnRef.current || skipRequestedRef.current || (ms !== null && !held && elapsed >= ms)) {
           resolve();
           return;
         }
@@ -518,8 +520,9 @@ export function HandsFreeMode({
     heldSinceRef.current = null;
     listenStartRef.current = performance.now();
     loudestRef.current = 0;
+    // With "Speak and edit" the silence only brings up the text to edit, so it isn't a choice there.
     const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(
-      appliedRef.current.listenWait
+      appliedRef.current.answerStyle === 'review' ? DEFAULT_LISTEN_WAIT : appliedRef.current.listenWait
     );
 
     recorder.ondataavailable = (e) => {
@@ -621,21 +624,24 @@ export function HandsFreeMode({
       skipRequestedRef.current = false;
       if (!retry) noAnswerCountRef.current = 0;
 
+      const aloud = appliedRef.current.readQuestion;
       // The next question's audio is fetched while this one is asked and answered.
-      prefetchSpeech(questions[qIndex + 1]?.question);
+      if (aloud) prefetchSpeech(questions[qIndex + 1]?.question);
 
       // Typed answers (Type, no mic, or STT down) don't wait for the question to be read:
       // the answer box opens at once and the question is read over it.
       if (appliedRef.current.answerStyle === 'type' || !micAvailableRef.current || sttDownRef.current) {
         startTyping();
         setTypedTurn((n) => n + 1);
-        void speak(questions[qIndex].question);
+        if (aloud) void speak(questions[qIndex].question);
         return;
       }
 
       setPhase('asking');
-      await speak(questions[qIndex].question);
-      if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
+      if (aloud) {
+        await speak(questions[qIndex].question);
+        if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
+      }
       // The mic opens now, and the circle grows into the listening circle once it has.
       void startCapture();
     },
@@ -683,12 +689,13 @@ export function HandsFreeMode({
       if (currentIndexRef.current === questions.length - 1) prefetchSpeech(SESSION_DONE_LINE);
 
       // The medal sits in the middle a moment, then makes room for the chips.
-      const settleAt = performance.now() + (settings.feedbackLevel === 'none' ? 900 : 2400);
-      if (settings.feedbackLevel !== 'none') {
+      const detail = settings.showMarked || settings.showCorrect;
+      const settleAt = performance.now() + (detail ? 2400 : 900);
+      if (detail) {
         resultTimerRef.current = setTimeout(() => setResultView('compact'), 1500);
       }
 
-      // Read the result aloud (hands-free is meant to work with the screen
+      // Read the result aloud (a session is meant to work with the screen
       // off). Any of it can be cut short by tapping Next.
       skipRequestedRef.current = false;
 
@@ -698,8 +705,7 @@ export function HandsFreeMode({
         scored,
         q.answer,
         answerText,
-        settings.feedbackLevel,
-        settings.readAnswer,
+        spokenParts(settings),
         (feedback) => {
           addFeedback(q.id, feedback);
           setResult((cur) => (cur ? { ...cur, feedback } : cur));
@@ -716,9 +722,7 @@ export function HandsFreeMode({
       while (current() && !skipRequestedRef.current && performance.now() < settleAt) {
         await new Promise((r) => setTimeout(r, 50));
       }
-      await waitForNext(
-        settings.handsFree ? CFG.resultCountdownMs[settings.feedbackLevel] : null
-      );
+      await waitForNext(nextWaitMs(settings.nextWait));
 
       if (!current()) return;
       skipRequestedRef.current = false;
@@ -818,7 +822,9 @@ export function HandsFreeMode({
   }, [syncHold, teardownAudio, startCapture]);
 
   // The first question's audio is fetched while the session opens.
-  useEffect(() => prefetchSpeech(questions[0]?.question), [questions]);
+  useEffect(() => {
+    if (loadSettings().readQuestion) prefetchSpeech(questions[0]?.question);
+  }, [questions]);
 
   // From Jump in, the opening animation plays first; null once it has finished.
   const [intro, setIntro] = useState(() =>
@@ -917,11 +923,14 @@ export function HandsFreeMode({
     if (isListening || phase === 'asking') toggleMute();
     else if (phase === 'result') togglePause();
   };
+  // Whether the next question comes by itself: a tap on a result then pauses, rather than mutes.
+  const auto = applied.nextWait !== 'never';
+
   // The same as tapping the middle, for keyboard and screen-reader users.
   const stageAction = isListening || phase === 'asking'
     ? { label: muted ? 'Unmute' : 'Mute', pressed: muted }
     : phase === 'result'
-      ? applied.handsFree
+      ? auto
         ? { label: paused ? 'Resume countdown' : 'Pause countdown', pressed: paused }
         : { label: paused ? 'Unmute' : 'Mute', pressed: paused }
       : null;
@@ -1449,7 +1458,7 @@ export function HandsFreeMode({
               <div ref={voiceRef} className="absolute inset-0">
                 <div
                   className={`absolute inset-0 rounded-full transition-opacity ${
-                    phase === 'result' && !applied.handsFree ? 'opacity-0' : ''
+                    phase === 'result' && !nextWaitMs(applied.nextWait) ? 'opacity-0' : ''
                   }`}
                   style={{
                     background: `conic-gradient(${grey ? '#a3a3a3' : '#3d5a80'} 0 ${ring * 100}%, #e4e1da ${ring * 100}% 100%)`,
@@ -1498,12 +1507,12 @@ export function HandsFreeMode({
               )}
               {/* Sparks and ripples are added here by the animations above. */}
               <div ref={burstRef} className="absolute inset-0" aria-hidden />
-              {phase === 'result' && paused && !applied.handsFree && (
+              {phase === 'result' && paused && !auto && (
                 <div className="absolute inset-0 flex items-center justify-center" role="img" aria-label="Muted">
                   <MicOff size={44} {...ICON} className="text-accent" />
                 </div>
               )}
-              {phase === 'result' && paused && applied.handsFree && (
+              {phase === 'result' && paused && auto && (
                 <div className="absolute inset-0 flex items-center justify-center" style={{ gap: orb.s * 0.07 }} role="img" aria-label="Paused">
                   <i className="rounded-sm bg-accent" style={{ width: orb.s * 0.075, height: orb.s * 0.26 }} />
                   <i className="rounded-sm bg-accent" style={{ width: orb.s * 0.075, height: orb.s * 0.26 }} />
@@ -1539,12 +1548,21 @@ export function HandsFreeMode({
                   className="absolute inset-x-[26px] bottom-0 animate-rise overflow-y-auto pb-4 motion-reduce:animate-none"
                   style={{ top: orbs.compact.cy + 34 + 22 }}
                 >
-                  {applied.feedbackLevel === 'full' && level !== 'gold' && (
+                  {/* Left out when the tip is only the correct answer and that is shown below. */}
+                  {applied.showMarked && level !== 'gold' && !(applied.showCorrect && result.answerAsFeedback) && (
                     <p className="mb-4 rounded-r-xl border-l-[3px] border-accent bg-accent-soft p-3 text-[15px] leading-normal text-[#444]">
                       {result.feedback}
                     </p>
                   )}
-                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
+                  {applied.showMarked && (
+                    <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
+                  )}
+                  {applied.showCorrect && (
+                    <div className={`border-l-[3px] border-line py-1 pl-3 ${applied.showMarked ? 'mt-3' : ''}`}>
+                      <h2 className="text-[11px] uppercase tracking-[1.2px] text-muted">Correct answer</h2>
+                      <p className="mt-0.5 text-[15px] leading-relaxed text-[#444]">{question.answer}</p>
+                    </div>
+                  )}
                 </div>
               )}
             </>

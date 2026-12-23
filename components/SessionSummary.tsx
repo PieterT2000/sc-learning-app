@@ -55,9 +55,12 @@ export function SessionSummary({
   onDone: () => void;
 }) {
   const [small, setSmall] = useState(false);
-  const [showDetail] = useState(() => loadSettings().feedbackLevel !== 'none');
+  const [showDetail] = useState(() => {
+    const s = loadSettings();
+    return s.showMarked || s.showCorrect;
+  });
   const [filter, setFilter] = useState<Filter>(null);
-  // Grades flagged in this session or an earlier one, not yet sent.
+  // Grades flagged in this session and not yet sent.
   const [reports, setReports] = useState(loadReports);
   const flaggedKeys = new Set(reports.map(reportKey));
   const [sendState, setSendState] = useState<SendState>(() => (pendingSend() ? 'sending' : 'idle'));
@@ -456,7 +459,7 @@ export function SessionSummary({
                     {showDetail ? (
                       head
                     ) : (
-                      // With feedback off the answer stays hidden until its question is tapped.
+                      // With only the grade shown after an answer, the rest stays hidden until the question is tapped.
                       <button
                         type="button"
                         aria-expanded={revealed.has(id)}

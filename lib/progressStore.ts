@@ -9,12 +9,13 @@
  */
 import seedQuestions from './seed.json';
 import {
-  DEFAULT_FEEDBACK_LEVEL,
-  FEEDBACK_LEVELS,
-  migrateFeedbackLevel,
-  type FeedbackLevel,
-} from './feedbackLevels';
-import { DEFAULT_LISTEN_WAIT, normaliseListenWait, type ListenWait } from './handsFreeConfig';
+  DEFAULT_LISTEN_WAIT,
+  DEFAULT_NEXT_WAIT,
+  normaliseListenWait,
+  normaliseNextWait,
+  type ListenWait,
+  type NextWait,
+} from './handsFreeConfig';
 import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './levels';
 // Type only, so Home doesn't load the grading dictionary.
 import type { WordOp } from './scoring';
@@ -305,29 +306,42 @@ export function recordSessionComplete(now: Date = new Date()): void {
 // --- settings (kept separate from progress) ---------------------------------
 
 export interface Settings {
-  /** How much is shown and said after each answer: full, limited or none. */
-  feedbackLevel: FeedbackLevel;
-  /** Read the catechism answer aloud after the result. */
-  readAnswer: boolean;
-  /** How long a quiet pause lasts before the answer is checked. */
-  listenWait: ListenWait;
   /** Speak, speak and edit the words before submitting ('review'), or type (the microphone is never opened). */
   answerStyle: AnswerStyle;
-  /** After the result, count down to the next question by itself. Off: tap Next. */
-  handsFree: boolean;
+  /** How long a quiet pause lasts before the answer is checked. */
+  listenWait: ListenWait;
+  /**
+   * What the result shows besides the grade: the answer given, marked word by word with a tip on improving it,
+   * and the catechism's answer.
+   */
+  showMarked: boolean;
+  showCorrect: boolean;
+  /** Read out whatever the result shows, in place of the two choices below. */
+  readScreen: boolean;
+  /** What the result says after the grade: how to improve the answer, and the catechism's answer. */
+  sayTip: boolean;
+  sayCorrect: boolean;
+  /** Read each question aloud as it is asked. */
+  readQuestion: boolean;
+  /** How long after the result the next question comes by itself. */
+  nextWait: NextWait;
   /** Voice commands ("Submit", "Skip", "Restart", "End session"). */
-  sayDone: boolean;
+  voiceCommands: boolean;
 }
 
 export type AnswerStyle = 'hands-free' | 'review' | 'type';
 
 const DEFAULT_SETTINGS: Settings = {
-  feedbackLevel: DEFAULT_FEEDBACK_LEVEL,
-  readAnswer: false,
-  listenWait: DEFAULT_LISTEN_WAIT,
   answerStyle: 'hands-free',
-  handsFree: true,
-  sayDone: true,
+  listenWait: DEFAULT_LISTEN_WAIT,
+  showMarked: true,
+  showCorrect: false,
+  readScreen: false,
+  sayTip: true,
+  sayCorrect: false,
+  readQuestion: true,
+  nextWait: DEFAULT_NEXT_WAIT,
+  voiceCommands: false,
 };
 
 export function loadSettings(): Settings {
@@ -335,21 +349,37 @@ export function loadSettings(): Settings {
   try {
     const raw = window.localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return normaliseSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) });
+    return normaliseSettings(JSON.parse(raw));
   } catch {
     return DEFAULT_SETTINGS;
   }
 }
 
-/** Brings settings saved by older versions up to date. */
-export function normaliseSettings(s: Settings): Settings {
-  const out = { ...s };
-  if (!FEEDBACK_LEVELS.some((f) => f.id === out.feedbackLevel)) {
-    const { level, readAnswer } = migrateFeedbackLevel(out.feedbackLevel);
-    out.feedbackLevel = level;
-    out.readAnswer = out.readAnswer || readAnswer;
+/**
+ * Choices saved by older versions: a feedback level (full, limited or none, and before those brief, repeat and
+ * full-repeat), "read answer back" and "hands-free".
+ */
+function fromOldSettings(saved: Record<string, unknown>): Partial<Settings> {
+  const old: Partial<Settings> = {};
+  const level = saved.feedbackLevel;
+  if (typeof level === 'string') {
+    old.showMarked = level !== 'none';
+    old.sayTip = !['none', 'limited', 'brief', 'repeat'].includes(level);
   }
-  out.listenWait = normaliseListenWait(out.listenWait);
+  if (saved.readAnswer === true || level === 'repeat' || level === 'full-repeat') old.sayCorrect = true;
+  if (saved.handsFree === false) old.nextWait = 'never';
+  return old;
+}
+
+/** Whatever was saved, by this version or an older one, as a full set of settings. */
+export function normaliseSettings(saved: Record<string, unknown>): Settings {
+  const out: Settings = { ...DEFAULT_SETTINGS, ...fromOldSettings(saved) };
+  for (const key of Object.keys(out) as (keyof Settings)[]) {
+    if (typeof saved[key] === typeof out[key]) Object.assign(out, { [key]: saved[key] });
+  }
+  if (!['hands-free', 'review', 'type'].includes(out.answerStyle)) out.answerStyle = DEFAULT_SETTINGS.answerStyle;
+  out.listenWait = normaliseListenWait(saved.listenWait ?? out.listenWait);
+  out.nextWait = normaliseNextWait(out.nextWait);
   return out;
 }
 

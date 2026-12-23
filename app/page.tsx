@@ -8,6 +8,7 @@ import { goTo } from '@/lib/pageTransition';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
+import { clearReports } from '@/lib/gradeReport';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { beginRun, beginSession, endRun, endSession as closeSessionRecord, loadSessions, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
 
@@ -102,6 +103,7 @@ export default function Home() {
   // own animation (lib/startFromButton.ts).
   const startSession = (questions: CatechismQuestion[], from: DOMRect | null = null, fromReview = false) => {
     primeVoices();
+    clearReports(); // flags are for one session: none left by a reload or a closed tab carries in
     setIntroFrom(from);
     setKeepDock(fromReview);
     setSessionQuestions(questions);
@@ -144,6 +146,7 @@ export default function Home() {
 
   // Home lights up the panes of everything answered since it was last shown.
   const doneReviewing = () => {
+    clearReports(); // the review page was the place to send them
     setGlint([...new Set(answeredIds())]);
     setEarlier([]);
     setView('home');

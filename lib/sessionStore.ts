@@ -100,7 +100,7 @@ function update(change: (s: SessionRecord, run: SessionRun | undefined) => void)
 
 function newRun(via: RunVia, title: string, ids: number[], now: string): SessionRun {
   const settings = loadSettings();
-  return { via, title, ids, startedAt: now, handsFree: settings.handsFree, editBeforeSubmit: settings.answerStyle === 'review', events: [] };
+  return { via, title, ids, startedAt: now, handsFree: settings.nextWait !== 'never', editBeforeSubmit: settings.answerStyle === 'review', events: [] };
 }
 
 /** A Start: ends any session still open and begins a new one with its first run. */
