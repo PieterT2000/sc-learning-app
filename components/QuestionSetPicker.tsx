@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
+import { ALL_SET_ID, areasTitle, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
 import { loadProgress, type ProgressState } from '@/lib/progressStore';
 import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 import { Tap } from './Tap';
@@ -81,13 +81,13 @@ export function QuestionSetPicker({
 
   // Chosen areas never overlap, so their ranges can simply be joined.
   const ids = chosen.flatMap((s) => Array.from({ length: s.to - s.from + 1 }, (_, i) => s.from + i));
-  const title = chosen.map((s) => s.label).join(', ');
+  const title = areasTitle(chosen) ?? chosen.map((s) => s.label).join(', ');
 
   const start = (inline: boolean) => (
     <StartBar
       show={chosen.length > 0}
-      label={chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}
-      detail={`${ids.length} question${ids.length === 1 ? '' : 's'} · ${chosen.length === 1 ? range(chosen[0]) : title}`}
+      label={areasTitle(chosen) ?? `${chosen.length} areas`}
+      detail={`${ids.length} question${ids.length === 1 ? '' : 's'} · ${chosen.map(range).join(', ')}`}
       onStart={(from) => onStart(ids, title, from)}
       inline={inline}
     />
