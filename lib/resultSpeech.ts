@@ -12,17 +12,23 @@ export interface Utterance {
 export interface SpokenParts {
   /** How to improve the answer: the feedback sentence. */
   tip: boolean;
+  /** The catechism answer. */
   correct: boolean;
+  /** The catechism answer when most of the answer given was missing, since it is then the feedback. */
+  answerAsTip: boolean;
 }
 
 /**
- * The parts to read out. "Read what is shown on screen" follows the screen, where the marked answer is read as the
- * feedback sentence: coloured words can't be spoken.
+ * The parts to read out. With one level for both, Full says the feedback sentence and Limited only the grade (the
+ * marked words can't be spoken); with the heard level chosen apart, Full adds the catechism answer and Limited says
+ * the feedback sentence.
  */
 export function spokenParts(s: Settings): SpokenParts {
-  return s.readScreen
-    ? { tip: s.showMarked, correct: s.showCorrect }
-    : { tip: s.sayTip, correct: s.sayCorrect };
+  if (s.separateFeedback) {
+    const said = s.heardLevel !== 'none';
+    return { tip: said, correct: s.heardLevel === 'full', answerAsTip: said };
+  }
+  return { tip: s.feedbackLevel === 'full', correct: false, answerAsTip: s.feedbackLevel !== 'none' };
 }
 
 /**
@@ -51,7 +57,7 @@ export async function resultUtterances(
     utterances.push({ text: feedback });
   }
 
-  if (say.correct || (say.tip && grade.answerAsFeedback)) {
+  if (say.correct || (say.answerAsTip && grade.answerAsFeedback)) {
     utterances.push({ text: `The answer is. ${correctAnswer}`, rate: 0.9 });
   }
 

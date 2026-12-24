@@ -28,7 +28,7 @@ Each question keeps the best grade it has reached.
 - Gold, Silver and Bronze grading, with a word-by-word comparison
 - Progress for every question, and a summary at the end of each session
 - Choosing which questions a session covers (all, divisions, sections), or Jump in, which recommends where to start from past sessions and gaps in what's known
-- Spoken feedback after each answer, with the parts you choose
+- Spoken feedback after each answer, at a level you choose
 - Typing the answer instead, when the mic or speech-to-text isn't available
 - Installable on a phone home screen (PWA)
 - A privacy policy
@@ -44,8 +44,9 @@ Progress is stored on the device only.
 
 ## Key choices
 
-- **OpenAI `gpt-transcribe` for speech-to-text, with Groq Whisper large-v3 behind it.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. If one service is rate limited or down, the next is tried; if none answers, the app falls back to typing, not to the browser's speech recognition. Hearing voice commands (“Submit”, “Skip”, “Restart”, “End session”, the bottom buttons’ labels) in Hands-Free uses the small, cheap models (Groq's Whisper turbo, then OpenAI's mini model): the words since the last pause are checked.
+- **OpenAI `gpt-transcribe` for speech-to-text, with Groq Whisper large-v3 behind it.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. If one service is rate limited or down, the next is tried; if none answers, the app falls back to typing, not to the browser's speech recognition.
 - **Grading is done by code, not by an AI model.** The same answer always gets the same grade. Feedback is in fixed sentences. A Groq language model can phrase the feedback for an answer with no grade, but is switched off while testers try the fixed wording.
+- **No setting turns sound off.** The question is always read aloud and the grade always said; anyone who doesn't want sound turns their volume down.
 - **Azure neural voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
 - **A web app, not an app-store app.** Shared by link, installed from the browser.
 - **Free tiers where they last, a small paid service where they don't.** Azure Speech F0 (500,000 characters a month) and Vercel are free. Groq's free plan is too small to rely on (about 100 requests a day for each speech model), so OpenAI speech-to-text, at about $0.0045 a minute of speech, takes the answers.

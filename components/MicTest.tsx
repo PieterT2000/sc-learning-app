@@ -14,7 +14,7 @@ import { startVoiceActivityMonitor } from '@/lib/voiceActivity';
  *
  * It runs the same steps as a session, one after another: the microphone before and after the
  * question is read aloud, and again on a new stream; the level meter that hears when you stop;
- * the answer recording with the voice-command recording beside it; and each sent to /api/transcribe.
+ * the answer recording; and each sent to /api/transcribe.
  * What each step did is also written down as a report, which can be emailed to support or copied,
  * so a problem on a phone we don't have can be sent back.
  */
@@ -173,8 +173,8 @@ export function MicTest() {
 
       // Records the stream with the level meter running, as a session's listening does, until
       // QUIET_MS of quiet after speech; if no speech is heard (a dead mic), gives up after
-      // NO_SPEECH_MS. `withCommand` adds the voice-command listener's second recorder alongside.
-      const listen = async (stream: MediaStream, label: string, withCommand: boolean) => {
+      // NO_SPEECH_MS.
+      const listen = async (stream: MediaStream, label: string) => {
         const record = () => {
           const chunks: Blob[] = [];
           const r = new MediaRecorder(stream, options);
@@ -185,7 +185,7 @@ export function MicTest() {
           r.start();
           return { r, done };
         };
-        const recs = withCommand ? [record(), record()] : [record()];
+        const recs = [record()];
         let maxRms = 0;
         let heardAt = 0;
         let lastLoudAt = 0;
@@ -250,7 +250,7 @@ export function MicTest() {
       }
       finish('mic', 'ok');
       setStep('before', 'run');
-      const { blobs: [before], silent: beforeSilent } = await listen(first, '1 of 3', false);
+      const { blobs: [before], silent: beforeSilent } = await listen(first, '1 of 3');
       if (beforeSilent) {
         finish('before', 'problem', "We couldn't hear you. Check that you spoke up and that nothing is covering the microphone.");
       } else {
@@ -266,7 +266,7 @@ export function MicTest() {
       clearInterval(poll);
       stillHere();
       log(`Read aloud in ${Math.round(performance.now() - spokeAt)} ms with the ${browserVoice ? 'browser' : 'server'} voice; mic now ${trackState(first)}`);
-      const { blobs: [after, command], silent: afterSilent } = await listen(first, '2 of 3', true);
+      const { blobs: [after], silent: afterSilent } = await listen(first, '2 of 3');
       first.getTracks().forEach((t) => t.stop());
 
       // 3. A new microphone stream opened after the speech.
@@ -274,7 +274,7 @@ export function MicTest() {
       await speak('And once more.');
       stillHere();
       const second = await open('New mic after speech');
-      const fresh = second ? await listen(second, '3 of 3', false) : null;
+      const fresh = second ? await listen(second, '3 of 3') : null;
       second?.getTracks().forEach((t) => t.stop());
       const againOk = !!fresh && !fresh.silent;
 
@@ -294,11 +294,10 @@ export function MicTest() {
       const results = await Promise.all([
         send('1 before speech', before, { questionId: '1' }),
         send('2 after speech', after, { questionId: '1' }),
-        send('2 command', command, { purpose: 'trigger' }),
         ...(fresh ? [send('3 new mic', fresh.blobs[0], { questionId: '1' })] : []),
       ]);
       stillHere();
-      const [r1, , , r3] = results;
+      const [r1, , r3] = results;
       const answers = [r1, r3].filter((r): r is { text: string } => !!r && 'text' in r);
       const unreachable = [r1, r3].filter((r) => r && 'error' in r).length;
       const matches = answers.some((r) => /glorif|chief end/i.test(r.text));

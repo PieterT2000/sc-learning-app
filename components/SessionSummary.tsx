@@ -55,10 +55,7 @@ export function SessionSummary({
   onDone: () => void;
 }) {
   const [small, setSmall] = useState(false);
-  const [showDetail] = useState(() => {
-    const s = loadSettings();
-    return s.showMarked || s.showCorrect;
-  });
+  const [showDetail] = useState(() => loadSettings().feedbackLevel !== 'none');
   const [filter, setFilter] = useState<Filter>(null);
   // Grades flagged in this session and not yet sent.
   const [reports, setReports] = useState(loadReports);

@@ -171,7 +171,6 @@ In order:
 All the approved screens are built. These changes were made while building them:
 
 - **Home:** Start is "Jump in" in the middle of the page, under "Tap the window to view your progress", with a "Practise Category" button below it. Catechism and Settings are text links. The window is still the flat wireframe version, with a pale sky and drifting clouds instead of the weather.
-- **Options sheet:** has a Voice commands toggle under Answering, moved from the old Settings page.
 - **Settings:** only Learning options and Reset progress are built.
 - **Window's page:** Share has no separate Message button; the phone's share menu covers it.
 - **Catechism:** the number of columns is whatever keeps the squares closest to square (8 on most phones), and the grid can be pinched and dragged at any zoom. The Start button and icons are blue.

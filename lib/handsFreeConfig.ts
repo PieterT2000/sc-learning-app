@@ -35,6 +35,8 @@ export const FOREVER_STEP = 31;
 
 export const listenWaitStep = (w: ListenWait) => (w === 'forever' ? FOREVER_STEP : Number(w));
 export const listenWaitFromStep = (n: number): ListenWait => (n >= FOREVER_STEP ? 'forever' : `${n}`);
+/** A wait as the sliders show it: 10s, or ∞ for no limit. */
+export const waitLabel = (w: ListenWait | NextWait) => (w === 'forever' || w === 'never' ? '∞' : `${w}s`);
 export const secondsLabel = (n: string) => (n === '1' ? '1 second' : `${n} seconds`);
 
 /** Any saved value as a valid wait: rounded and kept to 1–30 seconds, or the default if unreadable. */

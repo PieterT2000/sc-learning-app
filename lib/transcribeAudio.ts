@@ -10,14 +10,6 @@ export async function transcribeAudio(
   return send(formData);
 }
 
-/** A few words checked for a voice command, with a faster model than the answer gets. */
-export async function transcribeSnippet(blob: Blob, filename: string): Promise<string> {
-  const formData = new FormData();
-  formData.append('audio', blob, filename);
-  formData.append('purpose', 'trigger');
-  return send(formData);
-}
-
 /** Past this, give up and treat the service as unreachable rather than wait forever. */
 const TIMEOUT_MS = 20_000;
 
