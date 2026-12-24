@@ -82,6 +82,7 @@ npm run build
 
 - **Listening:** OpenAI `gpt-transcribe`, with Groq Whisper behind it, turns speech into text (`app/api/transcribe`, `lib/stt/`). The route tries each service in turn and moves on after a rate limit, an error or 8 seconds. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
 - **Reading aloud:** Azure Speech (`app/api/tts`). If Azure fails for any reason, the app switches to the browser's voice and the session carries on.
+- **Long answers:** the mic stays open for at most 2 minutes for one answer, not counting time paused by tapping the middle (`maxRecordingMs` in `lib/handsFreeConfig.ts`). After 1 minute a note says a tap pauses, and for the last 10 seconds a note counts down. At 2 minutes the recording is thrown away without being sent and the question is asked again. `/api/transcribe` refuses recordings over 2 MB, so a long recording can't be sent another way to run up the speech-to-text bill.
 - **No mic or no speech service:** if mic permission is denied, no speech service can be reached, or two attempts in a row catch nothing, the session switches to a box for typing the answer. The browser's own speech recognition is not used as a fallback, because it gets archaic words wrong.
 
 ### Grading
@@ -108,6 +109,8 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 ### Progress
 
 Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays.
+
+**Retry** on a result asks the question again at once. The new answer replaces the earlier one in the session (the bar at the top, the review page and session history), and both are saved to the question's progress.
 
 **Reporting a grade.** The flag beside the ⓘ under a graded answer, on a result or on the review page, marks it without interrupting practice. The review page lists what is flagged, takes the grade it should have been, and Send emails them to support (`app/api/report`, `lib/gradeReport.ts`). Flags not sent are discarded on leaving the review page. The email holds the question, what was said or typed and both grades, which is enough to reproduce it, since grading is done by code. It needs `RESEND_API_KEY` from a [Resend](https://resend.com) account registered with the support address: its shared sender can only write to that address, so no domain is needed.
 

@@ -24,11 +24,14 @@ export type RunVia = 'start' | 'retry-below-gold' | 'retry-ungraded' | 'next';
  * Something that happened to a question, in order:
  * answer: graded (`box`: typed or edited in the text box rather than spoken as is);
  * skip: moved on without an answer; restart: the answer thrown away and the question asked again;
+ * retry: Retry tapped on a result, asking the question again (its next answer replaces this one in the session);
+ * too-long: the mic was open for the longest allowed, so the recording was thrown away and the question asked again;
  * cut-short: Next tapped on a result, before the countdown or reading aloud ended.
  */
+type PlainEvent = 'skip' | 'restart' | 'retry' | 'too-long' | 'cut-short';
 export type SessionEvent =
   | { kind: 'answer'; q: number; at: string; level: Level; box?: boolean }
-  | { kind: 'skip' | 'restart' | 'cut-short'; q: number; at: string };
+  | { kind: PlainEvent; q: number; at: string };
 
 export interface SessionRun {
   via: RunVia;
@@ -119,7 +122,7 @@ export function beginRun(via: RunVia, title: string, ids: number[], now = new Da
   update((s) => s.runs.push(newRun(via, title, ids, now.toISOString())));
 }
 
-export function logEvent(e: { kind: 'skip' | 'restart' | 'cut-short'; q: number } | { kind: 'answer'; q: number; level: Level; box?: boolean }, now = new Date()): void {
+export function logEvent(e: { kind: PlainEvent; q: number } | { kind: 'answer'; q: number; level: Level; box?: boolean }, now = new Date()): void {
   update((_, run) => run?.events.push({ ...e, at: now.toISOString() } as SessionEvent));
 }
 
@@ -144,10 +147,10 @@ export function endSession(now = new Date()): void {
 
 // --- reading ------------------------------------------------------------------
 
-/** Each question's first graded answer in a run (a restart has thrown away nothing graded). */
-export function firstAnswers(run: SessionRun): Map<number, Level> {
+/** The answer that counts for each question in a run: its latest, so a retry replaces the answer before it. */
+export function lastAnswers(run: SessionRun): Map<number, Level> {
   const out = new Map<number, Level>();
-  for (const e of run.events) if (e.kind === 'answer' && !out.has(e.q)) out.set(e.q, e.level);
+  for (const e of run.events) if (e.kind === 'answer') out.set(e.q, e.level);
   return out;
 }
 

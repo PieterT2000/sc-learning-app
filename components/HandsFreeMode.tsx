@@ -44,6 +44,7 @@ type Phase =
   | 'capturing'
   | 'transcribing'
   | 'no-answer'
+  | 'too-long' // the mic was open for the longest allowed: the recording is thrown away and the question asked again
   | 'editing' // "Edit text before submitting", or typing because there's no mic / transcription
   | 'result';
 
@@ -226,6 +227,9 @@ export function HandsFreeMode({
   const [typeFallback, setTypeFallback] = useState(false); // two misses in a row: typing instead
   // The ring: fills during silence while listening, counts down to the next question on a result.
   const [ring, setRing] = useState(0);
+  // While listening: the note that a tap pauses (after a minute), and the seconds left before listening stops.
+  const [hint, setHint] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [muted, setMuted] = useState(false); // listening: tapped to mute
   const [paused, setPaused] = useState(false); // result: tapped to pause the countdown
   const [flagged, setFlagged] = useState(false); // result: the grade is marked to be reported
@@ -259,6 +263,8 @@ export function HandsFreeMode({
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
   const currentIndexRef = useRef(0);
   const hasSpokenRef = useRef(false);
+  const hintShownRef = useRef(false); // the pause note has been shown in this listen
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout>>();
   const listenStartRef = useRef(0);
   const silenceStartRef = useRef<number | null>(null);
   const captureFinishedRef = useRef(false); // guards against double-firing finishCapture
@@ -412,7 +418,13 @@ export function HandsFreeMode({
     };
   }, []);
 
-  const finishCapture = useCallback((outcome: 'answered' | 'no-answer') => {
+  const clearListenNotes = useCallback(() => {
+    clearTimeout(hintTimerRef.current);
+    setHint(false);
+    setSecondsLeft(null);
+  }, []);
+
+  const finishCapture = useCallback((outcome: 'answered' | 'no-answer' | 'too-long') => {
     if (captureFinishedRef.current) return;
     // Submit tapped the instant listening began: too short a clip to transcribe.
     if (outcome === 'answered' && performance.now() - listenStartRef.current < 500) outcome = 'no-answer';
@@ -422,6 +434,7 @@ export function HandsFreeMode({
     vadRef.current = null;
     setMicLevel(0);
     setRing(0);
+    clearListenNotes();
 
     const recorder = recorderRef.current;
     if (!recorder || recorder.state === 'inactive') return releaseMic();
@@ -433,6 +446,7 @@ export function HandsFreeMode({
       releaseMic();
       if (!activeRef.current) return;
       if (outcome === 'no-answer') void handleNoAnswer();
+      else if (outcome === 'too-long') void handleTooLong();
       else void handleAnswer();
     };
     recorder.stop();
@@ -489,11 +503,13 @@ export function HandsFreeMode({
     chunksRef.current = [];
     captureFinishedRef.current = false;
     hasSpokenRef.current = false;
+    hintShownRef.current = false;
+    clearListenNotes();
     silenceStartRef.current = null;
     heldSinceRef.current = null;
     listenStartRef.current = performance.now();
     loudestRef.current = 0;
-    const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(appliedRef.current.listenWait);
+    const { trailingSilenceMs, noSpeechMs } = listenTimings(appliedRef.current.listenWait);
 
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -539,12 +555,22 @@ export function HandsFreeMode({
         }
       }
 
-      if (now - listenStartRef.current > maxRecordingMs) {
-        finishCapture(hasSpokenRef.current ? 'answered' : 'no-answer');
+      // Time on hold doesn't count: listenStartRef moves on by it (syncHold), and this doesn't run meanwhile.
+      const elapsed = now - listenStartRef.current;
+      if (elapsed > CFG.hintAfterMs && !hintShownRef.current) {
+        hintShownRef.current = true;
+        setHint(true);
+        hintTimerRef.current = setTimeout(() => setHint(false), 3000);
       }
+      const left = CFG.maxRecordingMs - elapsed;
+      if (left <= CFG.endWarningMs) {
+        setSecondsLeft(Math.max(1, Math.ceil(left / 1000)));
+        setRing(Math.min(1, 1 - left / CFG.endWarningMs)); // the ring fills as the last seconds run out
+      }
+      if (left <= 0) finishCapture(hasSpokenRef.current ? 'too-long' : 'no-answer');
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishCapture, syncHold, releaseMic]);
+  }, [finishCapture, syncHold, releaseMic, clearListenNotes]);
 
   // Asks for the mic as the session opens, so any permission prompt comes before the first question, then lets go
   // of it until the first listen. A refusal is remembered: the session carries on typed and doesn't ask again.
@@ -582,6 +608,7 @@ export function HandsFreeMode({
       setTyping(false);
       setTypeFallback(false);
       setRing(0);
+      clearListenNotes();
       setResultView('mid');
       clearTimeout(resultTimerRef.current);
       mutedRef.current = false;
@@ -610,7 +637,7 @@ export function HandsFreeMode({
       // The mic opens now, and the circle grows into the listening circle once it has.
       void startCapture();
     },
-    [startCapture, startTyping, questions]
+    [startCapture, startTyping, clearListenNotes, questions]
   );
 
   const handleNoAnswer = useCallback(async () => {
@@ -630,6 +657,16 @@ export function HandsFreeMode({
     await goToQuestion(currentIndexRef.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [goToQuestion, startTyping]);
+
+  // The mic was open for the longest allowed: what was recorded is thrown away, unsent, and the question asked again.
+  const handleTooLong = useCallback(async () => {
+    logEvent({ kind: 'too-long', q: questions[currentIndexRef.current].id });
+    setPhase('too-long');
+    const turn = turnRef.current;
+    await speak("That went over two minutes, so let's try the question again. Next time, you can tap the screen to pause and have a think.");
+    if (!activeRef.current || turn !== turnRef.current) return; // skipped meanwhile
+    await moveRef.current('restart', () => goToQuestion(currentIndexRef.current));
+  }, [goToQuestion, questions]);
 
   // Everything downstream of "we have a scored answer" - shared by the spoken
   // path (handleAnswer) and the edit screen (submitDraft).
@@ -818,6 +855,18 @@ export function HandsFreeMode({
     void moveRef.current('restart', () => goToQuestion(currentIndexRef.current));
   }, [goToQuestion, teardownAudio, questions]);
 
+  // Retry on a result: asks the question again at once. Its new answer replaces this one in the session (useSessionLog);
+  // progress keeps both.
+  const retryQuestion = useCallback(() => {
+    if (movingRef.current) return; // a double tap
+    logEvent({ kind: 'retry', q: questions[currentIndexRef.current].id });
+    turnRef.current += 1; // stops this result's reading and countdown before the animation ends
+    abortSpeech();
+    clearTimeout(resultTimerRef.current);
+    void moveRef.current('restart', () => goToQuestion(currentIndexRef.current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goToQuestion, questions]);
+
   // Moves on without grading this question.
   const skipQuestion = useCallback(() => {
     // Not once the answer is being checked.
@@ -845,8 +894,8 @@ export function HandsFreeMode({
   keysRef.current = {
     Enter: primary,
     ' ': () => tapStage(),
-    // Not on a result, where the Restart button is hidden too.
-    r: () => phase !== 'transcribing' && phase !== 'result' && phase !== 'off' && repeatQuestion(),
+    // On a result, Retry takes Restart's place.
+    r: () => (phase === 'result' ? retryQuestion() : phase !== 'transcribing' && phase !== 'off' && repeatQuestion()),
     s: skipQuestion,
     Escape: () => endSession(),
   };
@@ -1135,7 +1184,7 @@ export function HandsFreeMode({
 
   // While the question is read, the narrator's ring swells and settles with the voice.
   const voiceRef = useRef<HTMLDivElement>(null);
-  const narrating = phase === 'off' || phase === 'asking' || phase === 'no-answer';
+  const narrating = phase === 'off' || phase === 'asking' || phase === 'no-answer' || phase === 'too-long';
   useEffect(() => {
     const el = voiceRef.current;
     if (!narrating || !el || reduced()) return;
@@ -1353,13 +1402,22 @@ export function HandsFreeMode({
             >
               Question {question.id}
             </div>
-            <h1
-              className={`font-semibold transition-all ${MOVE} ${
-                small ? 'text-xl leading-[1.25] lg:text-2xl' : 'text-[34px] leading-[1.2] tracking-[-0.3px] lg:text-[40px]'
-              } ${grey ? 'text-[#6b6b6b]' : 'text-ink'}`}
-            >
-              {question.question}
-            </h1>
+            {phase === 'too-long' ? (
+              <div role="status">
+                <h1 className="text-[34px] font-semibold leading-[1.2] tracking-[-0.3px] text-ink lg:text-[40px]">Over two minutes</h1>
+                <p className="mt-3 text-lg leading-normal text-[#444]">
+                  Let’s try the question again. Next time, {tapWord().toLowerCase()} the screen to pause and have a think.
+                </p>
+              </div>
+            ) : (
+              <h1
+                className={`font-semibold transition-all ${MOVE} ${
+                  small ? 'text-xl leading-[1.25] lg:text-2xl' : 'text-[34px] leading-[1.2] tracking-[-0.3px] lg:text-[40px]'
+                } ${grey ? 'text-[#6b6b6b]' : 'text-ink'}`}
+              >
+                {question.question}
+              </h1>
+            )}
             {phase === 'editing' && (
               <>
                 <AnswerEditor
@@ -1391,6 +1449,23 @@ export function HandsFreeMode({
               </>
             )}
           </div>
+
+          {/* While listening: after a minute, that a tap pauses (fading after 3 seconds); then the seconds left */}
+          {isListening && box.w > 0 && (
+            <div
+              aria-live="polite"
+              className={`pointer-events-none absolute inset-x-0 z-[2] flex justify-center transition-opacity duration-500 ${
+                hint || secondsLeft !== null ? 'opacity-100' : 'opacity-0'
+              }`}
+              style={{ top: Math.max(listenEnd, orbs.listen.cy - orbs.listen.s / 2 - 52) }}
+            >
+              <span className="rounded-full bg-accent-soft px-4 py-2 text-sm text-accent shadow-sm">
+                {secondsLeft !== null
+                  ? `Listening stops in ${secondsLeft} second${secondsLeft === 1 ? '' : 's'}`
+                  : `${tapWord()} to pause and have a think`}
+              </span>
+            </div>
+          )}
 
           {/* The listening circle, which becomes the medal */}
           {box.w > 0 && (
@@ -1526,6 +1601,12 @@ export function HandsFreeMode({
             {phase !== 'result' && applied.answerStyle !== 'type' && (
               // Clears what was heard, reads the question again and listens again. Nothing to clear when answers are typed.
               <DockButton label="Restart" onClick={(e) => { spin(e, [{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], 650); repeatQuestion(); }} disabled={phase === 'transcribing' || phase === 'off'}>
+                <RotateCcw size={21} {...ICON} />
+              </DockButton>
+            )}
+            {phase === 'result' && (
+              // Asks the question again now, rather than at the end of the session.
+              <DockButton label="Retry" onClick={(e) => { spin(e, [{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], 650); retryQuestion(); }}>
                 <RotateCcw size={21} {...ICON} />
               </DockButton>
             )}

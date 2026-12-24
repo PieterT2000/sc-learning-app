@@ -8,19 +8,22 @@
  *   listening).
  * - minNoSpeechMs: however short the chosen wait, give at least this long to
  *   *start* answering before treating it as "no answer".
- * - maxRecordingMs: failsafe in case silence is never detected (noisy room).
- *   Generous, because the longest answers run to about 100 words.
- * - maxRecordingForeverMs: the same failsafe when the user chose to wait
- *   forever, or is stopping the recording by hand.
- * - audioBitsPerSecond: low bitrate is plenty for speech, and keeps even a
- *   10-minute recording under the host's ~4.5 MB upload limit.
+ * - maxRecordingMs: the longest the mic stays open for one answer, not counting
+ *   time paused. Past it the recording is thrown away (nothing is sent to
+ *   speech-to-text) and the question is asked again. The longest answers, about
+ *   100 words, take well under a minute to say. /api/transcribe refuses
+ *   anything much longer (MAX_AUDIO_BYTES).
+ * - hintAfterMs: after this long listening, a note says a tap pauses.
+ * - endWarningMs: this long before maxRecordingMs, a note counts down to it.
+ * - audioBitsPerSecond: low bitrate is plenty for speech.
  */
 export const HANDS_FREE_CONFIG = {
   speechRmsThreshold: 0.02,
   stallMs: 5000,
   minNoSpeechMs: 10_000,
-  maxRecordingMs: 3 * 60_000,
-  maxRecordingForeverMs: 10 * 60_000,
+  maxRecordingMs: 2 * 60_000,
+  hintAfterMs: 60_000,
+  endWarningMs: 10_000,
   audioBitsPerSecond: 32_000,
 };
 
@@ -72,21 +75,15 @@ export interface ListenTimings {
   trailingSilenceMs: number | null;
   /** Quiet with nothing said at all that counts as a miss. null = never. */
   noSpeechMs: number | null;
-  maxRecordingMs: number;
 }
 
 export function listenTimings(wait: ListenWait): ListenTimings {
   if (wait === 'forever') {
-    return {
-      trailingSilenceMs: null,
-      noSpeechMs: null,
-      maxRecordingMs: HANDS_FREE_CONFIG.maxRecordingForeverMs,
-    };
+    return { trailingSilenceMs: null, noSpeechMs: null };
   }
   const ms = Number(wait) * 1000;
   return {
     trailingSilenceMs: ms,
     noSpeechMs: Math.max(ms, HANDS_FREE_CONFIG.minNoSpeechMs),
-    maxRecordingMs: HANDS_FREE_CONFIG.maxRecordingMs,
   };
 }

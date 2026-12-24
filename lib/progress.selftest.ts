@@ -24,7 +24,7 @@ import { resultUtterances, spokenParts } from './resultSpeech';
 import { gradeAnswer } from './scoring';
 import { nextSession, setsCovering } from './questionSets';
 import { exportProgress, importProgress, parseProgressFile } from './progressFile';
-import { activeSessionId, beginRun, beginSession, endRun, endSession, firstAnswers, loadSessions, logEvent, unreached } from './sessionStore';
+import { activeSessionId, beginRun, beginSession, endRun, endSession, lastAnswers, loadSessions, logEvent, unreached } from './sessionStore';
 
 // progressStore only touches window.localStorage, so a Map stands in for it.
 const store = new Map<string, string>();
@@ -217,7 +217,7 @@ console.log('\nsession history (sessionStore.ts)');
   check('a session keeps where it started and each run', s.id === id && s.from === 'categories' && s.runs.length === 2 && s.runs[1].via === 'next', s);
   check('Next carries on the same session', loadSessions().length === 1);
   check('the answer is tied to its session', loadProgress().questions[45].history!.at(-1)!.session === id);
-  check('first answers per question', JSON.stringify([...firstAnswers(s.runs[0])]) === JSON.stringify([[45, 'gold'], [46, 'silver']]));
+  check('answers per question', JSON.stringify([...lastAnswers(s.runs[0])]) === JSON.stringify([[45, 'gold'], [46, 'silver']]));
   check('unreached leaves out skipped questions', JSON.stringify(unreached(s.runs[0])) === '[48]', unreached(s.runs[0]));
   check('ending closes the open run and the session', s.endedAt === t(80).toISOString() && s.runs[1].endedAt === s.endedAt && activeSessionId() === null);
   logEvent({ kind: 'skip', q: 1 });
@@ -225,6 +225,21 @@ console.log('\nsession history (sessionStore.ts)');
   const ids = (xs: number[]) => setsCovering(xs).map((x) => x.id).join();
   check('areas: a whole category', ids(Array.from({ length: 37 }, (_, i) => 45 + i)) === 'c6');
   check('areas: a lone question gives its section', ids([46]) === 's14');
+  // Retry on a result: the retried answer replaces the first in the session, and progress keeps both.
+  store.clear();
+  beginSession('categories', 'The First Commandment', [45, 46], undefined, t(0));
+  recordAnswer(45, 'silver', undefined, activeSessionId());
+  logEvent({ kind: 'answer', q: 45, level: 'silver' }, t(10));
+  logEvent({ kind: 'retry', q: 45 }, t(15));
+  logEvent({ kind: 'too-long', q: 45 }, t(140));
+  recordAnswer(45, 'bronze', undefined, activeSessionId());
+  logEvent({ kind: 'answer', q: 45, level: 'bronze' }, t(150));
+  endSession(t(160));
+  const [r] = loadSessions()[0].runs;
+  check('a retry: the latest answer counts in the session', lastAnswers(r).get(45) === 'bronze', [...lastAnswers(r)]);
+  check('a retry: the question still counts as reached', JSON.stringify(unreached(r)) === '[46]', unreached(r));
+  const p45 = loadProgress().questions[45];
+  check('a retry: progress keeps both attempts and the best grade', p45.attempts === 2 && p45.history!.length === 2 && p45.best === 'silver' && p45.last === 'bronze', p45);
   check('areas: two sections', ids([45, 46, 47, 48, 49, 50, 51, 52]) === 's14,s15');
 }
 
