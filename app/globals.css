@@ -226,16 +226,26 @@ html[data-nav='back']::view-transition-new(root) {
 @media (min-width: 1024px) { .cat-grid .d { padding: 40px max(48px, calc(50% - 800px)) 96px; } }
 /* Previous and Next sit in the open box's bottom corners and stay put while the question scrolls. */
 .cat-grid .nav {
-  position: absolute; inset: auto 0 0; z-index: 2; display: flex; justify-content: space-between; padding: 40px max(30px, calc(50% - 800px)) 16px; /* under the text's edges on a wide screen */
+  position: absolute; inset: auto 0 0; z-index: 2; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 40px max(30px, calc(50% - 800px)) 16px; /* under the text's edges on a wide screen */
   background: linear-gradient(transparent, var(--fill) 50%); opacity: var(--p); /* the question fades out under it */
 }
 .cat-grid .nav button {
   display: flex; flex-direction: column; align-items: center; padding: 4px; border: 0; background: none; cursor: pointer;
   font-size: 11px; line-height: 1.1; color: #9a968c;
 }
+.cat-grid .nav > :first-child { justify-self: start; }
+.cat-grid .nav > :last-child { justify-self: end; }
+/* Hide answer, in the middle: a pill in the accent's soft tint, as the page's other quiet buttons. */
+.cat-grid .nav .flip {
+  flex-direction: row; gap: 6px; padding: 8px 16px; border: 1.5px solid #d0cec8; border-radius: 999px; background: #faf9f6;
+  font-size: 14px; color: #3d5a80; transition: background 0.15s, border-color 0.15s;
+}
+.cat-grid .nav .flip[aria-pressed='true'] { background: #f0f4f8; border-color: #3d5a80; }
+.cat-grid .nav .flip:active { filter: brightness(0.94); }
 /* Easier to see and hit with a mouse. */
 @media (min-width: 1024px) {
   .cat-grid .nav { padding-inline: max(42px, calc(50% - 806px)); } /* the arrows line up with the text */
   .cat-grid .nav button { flex-direction: row; gap: 4px; font-size: 14px; color: #3d5a80; }
-  .cat-grid .nav button:not(:first-child) { flex-direction: row-reverse; } /* "Next ›" */
+  .cat-grid .nav button:last-child { flex-direction: row-reverse; } /* "Next ›" */
+  .cat-grid .nav .flip { gap: 6px; font-size: 15px; }
 }

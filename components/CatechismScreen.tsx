@@ -402,12 +402,15 @@ export function CatechismScreen({
     paint();
   };
 
+  const swiped = useRef(false);
   const onPointerUp = (e: PointerEvent) => {
     const sw = swipe.current;
     swipe.current = null;
+    swiped.current = false;
     if (open !== null && sw && e.type === 'pointerup') {
       const { x, y } = local(e);
       const dx = x - sw.x;
+      swiped.current = Math.hypot(dx, y - sw.y) > 10; // a mouse drag still clicks: not a tap on the open question
       const to = open + (dx < 0 ? 1 : -1);
       if (Math.abs(dx) > 50 && Math.abs(dx) > 1.5 * Math.abs(y - sw.y) && to >= 1 && to <= questions.length) openQ(to);
       return;
@@ -515,19 +518,6 @@ export function CatechismScreen({
             }
           >
             {questions.map((q) => {
-              const hideButton = (
-                // On a phone just the icon; the words too on a wide screen.
-                <button
-                  onClick={() => setHide(!hide)}
-                  aria-label={hide ? 'Show answer' : 'Hide answer'}
-                  className="flex cursor-pointer items-center gap-[0.35em] rounded-full border-[1.5px] border-line bg-card p-[7px] text-[15px] font-normal tracking-normal text-ink lg:px-[0.7em] lg:py-[0.3em]"
-                >
-                  {hide ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
-                  <span className="hidden lg:inline" aria-hidden>
-                    {hide ? 'Show answer' : 'Hide answer'}
-                  </span>
-                </button>
-              );
               const refs = scripture[q.id] ?? [];
               const shown = detail?.id === q.id || leaving?.id === q.id;
               return (
@@ -549,24 +539,35 @@ export function CatechismScreen({
                       ) : (
                         <span />
                       )}
-                      {q.id < questions.length && (
+                      {/* Hide answer, between Previous and Next: the page works as a flash card. */}
+                      <button onClick={() => setHide(!hide)} aria-pressed={hide} className="flip">
+                        {hide ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
+                        {hide ? 'Show answer' : 'Hide answer'}
+                      </button>
+                      {q.id < questions.length ? (
                         <button onClick={() => openQ(q.id + 1)}>
                           <ChevronRight size={16} aria-hidden />
                           Next
                         </button>
+                      ) : (
+                        <span />
                       )}
                     </div>
                   )}
                   {shown && (
                     // On a wide screen the proof texts sit in a second column beside the answer.
-                    <div className="d text-ink">
+                    // A tap anywhere on the question, answer or references hides the answer, or shows it again (not a swipe, nor a button's tap).
+                    <div
+                      className="d cursor-pointer text-ink"
+                      onClick={(e) => {
+                        if (!swiped.current && !(e.target as HTMLElement).closest('button')) setHide((h) => !h);
+                      }}
+                    >
                       <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3] lg:mb-[0.6em] lg:text-[clamp(38px,3.8vw,62px)] lg:leading-[1.12] lg:tracking-[-0.02em]">
-                        {/* Hide answer sits in the question's top corner, the question wrapping round it. */}
-                        <span className="float-right ml-[0.5em] mt-[0.1em] lg:mt-[0.2em]">{hideButton}</span>
                         <span className="text-accent">{q.id}.</span> {q.question}
                       </div>
                       <div className={`relative ${hide ? 'hid' : ''}`}>
-                        <div className="shut" onClick={() => setHide(false)} aria-hidden={!hide}>
+                        <div className="shut" aria-hidden={!hide}>
                           <span className="lg:text-[17px]">
                             <Tap /> to reveal
                           </span>
