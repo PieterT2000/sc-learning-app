@@ -156,3 +156,21 @@ export function setsCovering(ids: number[]): QuestionSet[] {
   }
   return out.sort((a, b) => a.from - b.from);
 }
+
+/** The whole areas these questions make up, with none left over; else null. */
+export function wholeAreas(ids: number[]): QuestionSet[] | null {
+  const sets = setsCovering(ids);
+  // The sets don't overlap, so they hold exactly these questions only if their sizes add up to them.
+  const size = sets.reduce((n, s) => n + s.to - s.from + 1, 0);
+  return sets.length && size === new Set(ids).size ? sets : null;
+}
+
+/** "God and The Fall", "The First and Second Commandments"; null for more than three areas, too long for a button. */
+export function areasTitle(sets: QuestionSet[]): string | null {
+  if (!sets.length || sets.length > 3) return null;
+  const and = (xs: string[]) => (xs.length < 2 ? xs[0] : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+  const sorted = [...sets].sort((a, b) => a.from - b.from);
+  const nth = sorted.map((s) => /^The (\w+) Commandment$/.exec(s.label)?.[1]);
+  if (sorted.length > 1 && nth.every(Boolean)) return `The ${and(nth as string[])} Commandments`;
+  return and(sorted.map((s) => s.label));
+}

@@ -14,7 +14,7 @@ import {
   type ProgressState,
 } from '@/lib/progressStore';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
-import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
+import { areasTitle, idsForQuestionSet, QUESTION_SETS, questionSetById, wholeAreas } from '@/lib/questionSets';
 import { loadSessions } from '@/lib/sessionStore';
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
@@ -626,15 +626,12 @@ export function WindowScreens({
     setLastMark(m);
   };
   const picked = set ? questionSetById(set) : null;
-  const startLabel = picked
-    ? picked.id === 'all'
-      ? 'The whole catechism'
-      : picked.label
-    : ids.length === 1
-      ? `Question ${ids[0]}`
-      : `${ids.length} questions`;
-  const startSub = picked
-    ? `${ids.length} questions · ${range(picked.from, picked.to)}`
+  // Questions picked one by one that make up whole areas are named after them, as if the areas were picked.
+  const areas = picked ? [picked] : ids.length > 1 ? wholeAreas(ids) : null;
+  const named = areas && (areas[0].id === 'all' ? 'The whole catechism' : areasTitle(areas));
+  const startLabel = named ?? (ids.length === 1 ? `Question ${ids[0]}` : `${ids.length} questions`);
+  const startSub = areas?.length === 1
+    ? `${ids.length} questions · ${range(areas[0].from, areas[0].to)}`
     : ids.length === 1
       ? QUESTIONS.find((q) => q.id === ids[0])?.question
       : ids.map((q) => `Q${q}`).join(', ');
@@ -656,7 +653,7 @@ export function WindowScreens({
       show={sel.size > 0 && !selecting}
       label={startLabel}
       detail={startSub}
-      onStart={(from) => onStartQuestions(picked ? picked.label : startLabel, ids, from)}
+      onStart={(from) => onStartQuestions(areas?.length === 1 ? areas[0].label : startLabel, ids, from)}
       inline={inline}
     />
   );
