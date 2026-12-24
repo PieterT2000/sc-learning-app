@@ -67,8 +67,13 @@ const GROUPS: [string, Row[]][] = [
       { id: 'backup', label: 'Export or import progress', icon: ArrowDownUp },
     ],
   ],
-  ['Help', [{ id: 'mic', label: 'Microphone test', icon: Mic }]],
-  ['About', [{ id: 'privacy', label: 'Privacy policy', icon: ShieldCheck }]],
+  [
+    'Other',
+    [
+      { id: 'mic', label: 'Microphone test', icon: Mic },
+      { id: 'privacy', label: 'Privacy policy', icon: ShieldCheck },
+    ],
+  ],
   ['Developer', [{ page: 'developer', label: 'Developer area', icon: Wrench }]],
   ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
 ];
