@@ -27,6 +27,9 @@ export async function POST(req: NextRequest) {
   if (tooLarge(req, MAX_AUDIO_BYTES)) return tooBig();
   try {
     const incoming = await req.formData();
+    // Pages still open on a build from before voice commands were removed keep sending short clips to check for one.
+    // They get an empty reply, at no cost. Remove once those builds are gone.
+    if (incoming.get('purpose') === 'trigger') return NextResponse.json({ transcript: '' });
     const refused = guard(req, 'answers');
     if (refused) return refused;
     const audio = incoming.get('audio');

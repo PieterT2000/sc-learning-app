@@ -251,7 +251,6 @@ export function HandsFreeMode({
 
   const { record, addFeedback, answers } = useSessionLog();
 
-
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
@@ -280,6 +279,8 @@ export function HandsFreeMode({
   const question = questions[index];
   const isListening = phase === 'listening' || phase === 'capturing' || phase === 'stalled';
 
+  // Lets go of the mic between listens: on an iPhone an open mic turns down (or moves to the earpiece) whatever is
+  // read aloud, and keeps the "mic in use" light on.
   const releaseMic = useCallback(() => {
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
@@ -740,21 +741,19 @@ export function HandsFreeMode({
       return;
     }
     if (!activeRef.current || turn !== turnRef.current) return; // skipped or restarted meanwhile
-    const text = heard;
-
-    // Groq reached but returned nothing usable - treat as a miss.
-    if (!text.trim()) {
+    // Speech-to-text answered but returned nothing usable - treat as a miss.
+    if (!heard.trim()) {
       await handleNoAnswer();
       return;
     }
 
     noAnswerCountRef.current = 0;
-    if (appliedRef.current.answerStyle === 'review' && text.trim()) {
-      setDraft(text);
+    if (appliedRef.current.answerStyle === 'review') {
+      setDraft(heard);
       setPhase('editing');
       return;
     }
-    await presentResult(gradeAnswer(q, text), text);
+    await presentResult(gradeAnswer(q, heard), heard);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presentResult, handleNoAnswer, startTyping, teardownAudio, questions]);
 

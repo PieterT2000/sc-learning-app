@@ -185,7 +185,7 @@ export function MicTest() {
           r.start();
           return { r, done };
         };
-        const recs = [record()];
+        const rec = record();
         let maxRms = 0;
         let heardAt = 0;
         let lastLoudAt = 0;
@@ -216,14 +216,14 @@ export function MicTest() {
         vad.stop();
         setLevel(0);
         setPrompt('');
-        recs.forEach(({ r }) => r.stop());
-        const blobs = await Promise.all(recs.map(({ done }) => done));
+        rec.r.stop();
+        const blob = await rec.done;
         stillHere();
         // About 4 KB a second when there is sound; far less means the recording is silent.
         const silent = maxRms < SILENT_RMS;
         const secs = ((performance.now() - startedAt) / 1000).toFixed(1);
-        log(`${label}: ${secs} s, ended by ${endedBy}, loudest ${maxRms.toFixed(3)}, ${blobs.map((b) => `${b.size} bytes`).join(' + ')}, ${trackState(stream)}${silent ? '  SILENT' : ''}`);
-        return { blobs, silent };
+        log(`${label}: ${secs} s, ended by ${endedBy}, loudest ${maxRms.toFixed(3)}, ${blob.size} bytes, ${trackState(stream)}${silent ? '  SILENT' : ''}`);
+        return { blob, silent };
       };
 
       const send = async (name: string, blob: Blob, extra: Record<string, string>) => {
@@ -250,7 +250,7 @@ export function MicTest() {
       }
       finish('mic', 'ok');
       setStep('before', 'run');
-      const { blobs: [before], silent: beforeSilent } = await listen(first, '1 of 3');
+      const { blob: before, silent: beforeSilent } = await listen(first, '1 of 3');
       if (beforeSilent) {
         finish('before', 'problem', "We couldn't hear you. Check that you spoke up and that nothing is covering the microphone.");
       } else {
@@ -266,7 +266,7 @@ export function MicTest() {
       clearInterval(poll);
       stillHere();
       log(`Read aloud in ${Math.round(performance.now() - spokeAt)} ms with the ${browserVoice ? 'browser' : 'server'} voice; mic now ${trackState(first)}`);
-      const { blobs: [after], silent: afterSilent } = await listen(first, '2 of 3');
+      const { blob: after, silent: afterSilent } = await listen(first, '2 of 3');
       first.getTracks().forEach((t) => t.stop());
 
       // 3. A new microphone stream opened after the speech.
@@ -294,7 +294,7 @@ export function MicTest() {
       const results = await Promise.all([
         send('1 before speech', before, { questionId: '1' }),
         send('2 after speech', after, { questionId: '1' }),
-        ...(fresh ? [send('3 new mic', fresh.blobs[0], { questionId: '1' })] : []),
+        ...(fresh ? [send('3 new mic', fresh.blob, { questionId: '1' })] : []),
       ]);
       stillHere();
       const [r1, , r3] = results;

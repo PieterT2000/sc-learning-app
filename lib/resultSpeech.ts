@@ -14,8 +14,6 @@ export interface SpokenParts {
   tip: boolean;
   /** The catechism answer. */
   correct: boolean;
-  /** The catechism answer when most of the answer given was missing, since it is then the feedback. */
-  answerAsTip: boolean;
 }
 
 /**
@@ -25,10 +23,9 @@ export interface SpokenParts {
  */
 export function spokenParts(s: Settings): SpokenParts {
   if (s.separateFeedback) {
-    const said = s.heardLevel !== 'none';
-    return { tip: said, correct: s.heardLevel === 'full', answerAsTip: said };
+    return { tip: s.heardLevel !== 'none', correct: s.heardLevel === 'full' };
   }
-  return { tip: s.feedbackLevel === 'full', correct: false, answerAsTip: s.feedbackLevel !== 'none' };
+  return { tip: s.feedbackLevel === 'full', correct: false };
 }
 
 /**
@@ -57,7 +54,7 @@ export async function resultUtterances(
     utterances.push({ text: feedback });
   }
 
-  if (say.correct || (say.answerAsTip && grade.answerAsFeedback)) {
+  if (say.correct || (say.tip && grade.answerAsFeedback)) {
     utterances.push({ text: `The answer is. ${correctAnswer}`, rate: 0.9 });
   }
 

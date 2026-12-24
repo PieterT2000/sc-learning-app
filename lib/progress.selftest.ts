@@ -20,7 +20,8 @@ import {
   recordSessionComplete,
   type Settings,
 } from './progressStore';
-import { spokenParts } from './resultSpeech';
+import { resultUtterances, spokenParts } from './resultSpeech';
+import { gradeAnswer } from './scoring';
 import { nextSession, setsCovering } from './questionSets';
 import { exportProgress, importProgress, parseProgressFile } from './progressFile';
 import { activeSessionId, beginRun, beginSession, endRun, endSession, firstAnswers, loadSessions, logEvent, unreached } from './sessionStore';
@@ -153,6 +154,10 @@ console.log('settings migration');
   check('None stays None', n.feedbackLevel === 'none', n);
   check('Hands-free off becomes waiting for Next', n.nextWait === 'never', n);
   check('voice commands are dropped', !('sayDone' in n) && !('voiceCommands' in n), n);
+  store.set('catechism-voice-settings-v1', JSON.stringify({ showMarked: false, showCorrect: false, sayTip: true }));
+  check('the version before: neither answer shown becomes None', loadSettings().feedbackLevel === 'none');
+  store.set('catechism-voice-settings-v1', JSON.stringify({ showMarked: false, showCorrect: true }));
+  check('the version before: the correct answer shown becomes Full', loadSettings().feedbackLevel === 'full');
   store.set('catechism-voice-settings-v1', JSON.stringify({ handsFree: false, nextWait: '0' }));
   check('a saved review time wins over an old hands-free', loadSettings().nextWait === '0');
   store.set('catechism-voice-settings-v1', JSON.stringify({ separateFeedback: true, feedbackLevel: 'none', heardLevel: 'limited' }));
@@ -170,12 +175,12 @@ console.log('what is said after a result (resultSpeech.ts)');
 {
   const say = (p: Partial<Settings>) => spokenParts({ ...loadSettings(), ...p });
   const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
-  check('one level, Full: the feedback sentence', same(say({ feedbackLevel: 'full' }), { tip: true, correct: false, answerAsTip: true }));
-  check('one level, Limited: only the grade, or the answer when it is the feedback', same(say({ feedbackLevel: 'limited' }), { tip: false, correct: false, answerAsTip: true }));
-  check('one level, None: only the grade', same(say({ feedbackLevel: 'none' }), { tip: false, correct: false, answerAsTip: false }));
-  check('heard Full: grade, feedback and full answer', same(say({ separateFeedback: true, feedbackLevel: 'none', heardLevel: 'full' }), { tip: true, correct: true, answerAsTip: true }));
-  check('heard Limited: grade and feedback', same(say({ separateFeedback: true, heardLevel: 'limited' }), { tip: true, correct: false, answerAsTip: true }));
-  check('heard None: only grade', same(say({ separateFeedback: true, heardLevel: 'none' }), { tip: false, correct: false, answerAsTip: false }));
+  check('one level, Full: the feedback sentence', same(say({ feedbackLevel: 'full' }), { tip: true, correct: false }));
+  check('one level, Limited: only the grade', same(say({ feedbackLevel: 'limited' }), { tip: false, correct: false }));
+  check('one level, None: only the grade', same(say({ feedbackLevel: 'none' }), { tip: false, correct: false }));
+  check('heard Full: grade, feedback and full answer', same(say({ separateFeedback: true, feedbackLevel: 'none', heardLevel: 'full' }), { tip: true, correct: true }));
+  check('heard Limited: grade and feedback', same(say({ separateFeedback: true, heardLevel: 'limited' }), { tip: true, correct: false }));
+  check('heard None: only grade', same(say({ separateFeedback: true, heardLevel: 'none' }), { tip: false, correct: false }));
 }
 
 console.log('\nnext session (questionSets.ts)');
@@ -260,6 +265,27 @@ console.log('export and import');
   check('merging the same file again changes nothing', loadProgress().totalAttempts === 4 && loadSessions().length === 2);
 }
 
-console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
-process.exit(failures === 0 ? 0 : 1);
+void (async () => {
+  console.log('\nthe lines said after a result (resultSpeech.ts)');
+  // A Bronze answer, so no AI feedback is asked for; answerAsFeedback set either way.
+  const bronze = { ...gradeAnswer({ id: 1 }, 'to glorify God'), level: 'bronze' as const, feedback: 'Tip.' };
+  const said = async (p: Partial<Settings>, answerAsFeedback: boolean) =>
+    (await resultUtterances({ ...bronze, answerAsFeedback }, 'The answer.', 'to glorify God', spokenParts({ ...loadSettings(), ...p }), () => {}))
+      .slice(1) // the grade, always said first
+      .map((u) => (u.text === 'Tip.' ? 'tip' : 'answer'))
+      .join();
+  const sep = (heardLevel: 'full' | 'limited' | 'none') => ({ separateFeedback: true, heardLevel });
+  check('Full says the tip', (await said({ feedbackLevel: 'full' }, false)) === 'tip');
+  check('Limited says only the grade', (await said({ feedbackLevel: 'limited' }, false)) === '');
+  check('Limited says only the grade, even when the answer is the feedback', (await said({ feedbackLevel: 'limited' }, true)) === '');
+  check('Full says the answer when it is the feedback', (await said({ feedbackLevel: 'full' }, true)) === 'answer');
+  check('None says only the grade, even when the answer is the feedback', (await said({ feedbackLevel: 'none' }, true)) === '');
+  check('heard Full says the tip and the answer', (await said(sep('full'), false)) === 'tip,answer');
+  check('heard Full says the answer once when it is the feedback', (await said(sep('full'), true)) === 'answer');
+  check('heard Limited says the tip', (await said(sep('limited'), false)) === 'tip');
+  check('heard None says only the grade', (await said(sep('none'), true)) === '');
+
+  console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
+  process.exit(failures === 0 ? 0 : 1);
+})();
 

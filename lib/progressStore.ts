@@ -346,11 +346,16 @@ export function loadSettings(): Settings {
 /**
  * Whatever was saved, by this version or an older one, as a full set of settings. Older levels (brief, repeat,
  * full-repeat) become the level they turned into, and "hands-free" off becomes waiting for Next. Other old choices
- * (read answer back, read question aloud, voice commands, and the separate on-screen and out-loud parts) are dropped.
+ * (read answer back, read question aloud, voice commands, and the separate on-screen and out-loud parts) are dropped,
+ * except that showing neither the graded nor the correct answer becomes None.
  */
 export function normaliseSettings(saved: Record<string, unknown>): Settings {
   return {
-    feedbackLevel: migrateFeedbackLevel(saved.feedbackLevel),
+    // The version before saved no level, but "Graded answer" and "Correct answer" both off showed only the grade.
+    feedbackLevel:
+      saved.feedbackLevel === undefined && saved.showMarked === false && saved.showCorrect !== true
+        ? 'none'
+        : migrateFeedbackLevel(saved.feedbackLevel),
     separateFeedback: saved.separateFeedback === true,
     heardLevel: migrateFeedbackLevel(saved.heardLevel),
     answerStyle: ['hands-free', 'review', 'type'].includes(saved.answerStyle as string)

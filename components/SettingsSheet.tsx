@@ -30,6 +30,7 @@ const ANSWER_STYLES: ReadonlyArray<{ id: AnswerStyle; label: string }> = [
 function Toggle({ label, on, onChange, last }: { label: string; on: boolean; onChange: (on: boolean) => void; last?: boolean }) {
   return (
     <button
+      type="button"
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
@@ -189,7 +190,7 @@ export function LearningOptions({
       {s.separateFeedback && <div id="opt-visual" className={subgroup}>Visual</div>}
       <Radios
         name="feedback"
-        labelledBy={s.separateFeedback ? 'opt-visual' : 'opt-feedback'}
+        labelledBy={s.separateFeedback ? 'opt-feedback opt-visual' : 'opt-feedback'}
         options={FEEDBACK_LEVELS}
         value={s.feedbackLevel}
         onChange={(feedbackLevel) => set({ feedbackLevel })}
@@ -201,7 +202,7 @@ export function LearningOptions({
           <div id="opt-heard" className={subgroup}>Auditory</div>
           <Radios
             name="heard"
-            labelledBy="opt-heard"
+            labelledBy="opt-feedback opt-heard"
             options={HEARD_LEVELS}
             value={s.heardLevel}
             onChange={(heardLevel) => set({ heardLevel })}
@@ -229,6 +230,7 @@ export function LearningOptions({
         max={NEVER_STEP}
         step={1}
         value={nextWaitStep(s.nextWait)}
+        aria-valuetext={s.nextWait === 'never' ? 'Never, tap Next' : s.nextWait === '0' ? 'Don’t wait' : secondsLabel(s.nextWait)}
         aria-describedby="opt-next-text"
         onChange={(e) => set({ nextWait: nextWaitFromStep(Number(e.target.value)) })}
         className="mt-2.5 w-full cursor-pointer accent-accent"
