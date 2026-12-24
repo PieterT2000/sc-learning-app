@@ -19,8 +19,12 @@ const cooldown = createCooldown();
  */
 const SERVICE_TIMEOUT_MS = 8_000;
 
-/** A recording can run to 10 minutes (maxRecordingForeverMs in lib/handsFreeConfig.ts), about 2.4 MB at 32 kbit/s; this is the host's upload limit. */
-const MAX_AUDIO_BYTES = 4_500_000;
+/**
+ * The app stops listening at 2 minutes (maxRecordingMs in lib/handsFreeConfig.ts), about 0.5 MB at the 32 kbit/s it
+ * asks for. Some browsers record at a higher rate than asked, so this leaves room for that while refusing long
+ * recordings sent some other way, which would each cost several cents to transcribe.
+ */
+const MAX_AUDIO_BYTES = 2_000_000;
 const tooBig = () => NextResponse.json({ error: 'Recording too large.' }, { status: 413 });
 
 export async function POST(req: NextRequest) {

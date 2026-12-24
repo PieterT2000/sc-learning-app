@@ -42,10 +42,10 @@ function questionLines(run: SessionRun): { q: number; notes: string[]; level?: L
     const line = lines.get(e.q) ?? { q: e.q, notes: [] };
     lines.set(e.q, line);
     if (e.kind === 'answer') {
-      if (line.level) line.notes.push(MARK_LABELS[line.level]); // answered again after a restart
+      if (line.level) line.notes.push(MARK_LABELS[line.level]); // answered again after a retry
       line.level = e.level;
       if (e.box) line.notes.push('Typed');
-    } else line.notes.push({ skip: 'Skipped', restart: 'Restarted', 'cut-short': 'Tapped Next' }[e.kind]);
+    } else line.notes.push({ skip: 'Skipped', restart: 'Restarted', retry: 'Retried', 'too-long': 'Over 2 minutes', 'cut-short': 'Tapped Next' }[e.kind]);
   }
   return [...lines.values()];
 }
