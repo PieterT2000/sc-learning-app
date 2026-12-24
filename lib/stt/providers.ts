@@ -27,7 +27,7 @@ export interface ProviderInfo {
 
 export const PROVIDERS: ProviderInfo[] = [
   { id: 'groq-large-v3', vendor: 'Groq', label: 'Groq whisper-large-v3 (live app, answers)', hints: 'prompt', price: '$0.111/hr, 100 requests a day on the free plan' },
-  { id: 'groq-turbo', vendor: 'Groq', label: 'Groq whisper-large-v3-turbo (live app, commands)', hints: 'prompt', price: '$0.04/hr, 100 requests a day on the free plan' },
+  { id: 'groq-turbo', vendor: 'Groq', label: 'Groq whisper-large-v3-turbo', hints: 'prompt', price: '$0.04/hr, 100 requests a day on the free plan' },
   { id: 'azure-gb', vendor: 'Azure', label: 'Azure Speech, British English', hints: 'phrases', price: 'free for a few hours a month, then about $1/hr' },
   { id: 'azure-us', vendor: 'Azure', label: 'Azure Speech, American English', hints: 'phrases', price: 'free for a few hours a month, then about $1/hr' },
   { id: 'openai-whisper-1', vendor: 'OpenAI', label: 'OpenAI whisper-1', hints: 'prompt', price: 'about $0.006/min' },

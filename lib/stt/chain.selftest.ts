@@ -8,7 +8,6 @@ import assert from 'node:assert/strict';
 import {
   createCooldown,
   DEFAULT_ANSWER_CHAIN,
-  DEFAULT_TRIGGER_CHAIN,
   failureStatus,
   parseChain,
   runChain,
@@ -31,7 +30,7 @@ assert.deepEqual(
   ['groq-turbo'],
   'unknown names are dropped'
 );
-assert.deepEqual(parseChain('nonsense', KNOWN, DEFAULT_TRIGGER_CHAIN), DEFAULT_TRIGGER_CHAIN, 'nothing usable gives the default');
+assert.deepEqual(parseChain('nonsense', KNOWN, DEFAULT_ANSWER_CHAIN), DEFAULT_ANSWER_CHAIN, 'nothing usable gives the default');
 
 // --- runChain -----------------------------------------------------------------
 const ok = (id: ProviderId, text = 'hello'): ProviderResult => ({ id, text, ms: 10 });

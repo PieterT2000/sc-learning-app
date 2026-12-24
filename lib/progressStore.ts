@@ -8,6 +8,7 @@
  * until it's properly designed.
  */
 import seedQuestions from './seed.json';
+import { DEFAULT_FEEDBACK_LEVEL, migrateFeedbackLevel, type FeedbackLevel } from './feedbackLevels';
 import {
   DEFAULT_LISTEN_WAIT,
   DEFAULT_NEXT_WAIT,
@@ -306,42 +307,29 @@ export function recordSessionComplete(now: Date = new Date()): void {
 // --- settings (kept separate from progress) ---------------------------------
 
 export interface Settings {
+  /** How much is shown after each answer, and said too unless `separateFeedback` is on. */
+  feedbackLevel: FeedbackLevel;
+  /** Choose what is said apart from what is shown. */
+  separateFeedback: boolean;
+  /** What is said after each answer when `separateFeedback` is on. */
+  heardLevel: FeedbackLevel;
   /** Speak, speak and edit the words before submitting ('review'), or type (the microphone is never opened). */
   answerStyle: AnswerStyle;
   /** How long a quiet pause lasts before the answer is checked. */
   listenWait: ListenWait;
-  /**
-   * What the result shows besides the grade: the answer given, marked word by word with a tip on improving it,
-   * and the catechism's answer.
-   */
-  showMarked: boolean;
-  showCorrect: boolean;
-  /** Read out whatever the result shows, in place of the two choices below. */
-  readScreen: boolean;
-  /** What the result says after the grade: how to improve the answer, and the catechism's answer. */
-  sayTip: boolean;
-  sayCorrect: boolean;
-  /** Read each question aloud as it is asked. */
-  readQuestion: boolean;
   /** How long after the result the next question comes by itself. */
   nextWait: NextWait;
-  /** Voice commands ("Submit", "Skip", "Restart", "End session"). */
-  voiceCommands: boolean;
 }
 
 export type AnswerStyle = 'hands-free' | 'review' | 'type';
 
 const DEFAULT_SETTINGS: Settings = {
+  feedbackLevel: DEFAULT_FEEDBACK_LEVEL,
+  separateFeedback: false,
+  heardLevel: DEFAULT_FEEDBACK_LEVEL,
   answerStyle: 'hands-free',
   listenWait: DEFAULT_LISTEN_WAIT,
-  showMarked: true,
-  showCorrect: false,
-  readScreen: false,
-  sayTip: true,
-  sayCorrect: false,
-  readQuestion: true,
   nextWait: DEFAULT_NEXT_WAIT,
-  voiceCommands: false,
 };
 
 export function loadSettings(): Settings {
@@ -356,31 +344,26 @@ export function loadSettings(): Settings {
 }
 
 /**
- * Choices saved by older versions: a feedback level (full, limited or none, and before those brief, repeat and
- * full-repeat), "read answer back" and "hands-free".
+ * Whatever was saved, by this version or an older one, as a full set of settings. Older levels (brief, repeat,
+ * full-repeat) become the level they turned into, and "hands-free" off becomes waiting for Next. Other old choices
+ * (read answer back, read question aloud, voice commands, and the separate on-screen and out-loud parts) are dropped,
+ * except that showing neither the graded nor the correct answer becomes None.
  */
-function fromOldSettings(saved: Record<string, unknown>): Partial<Settings> {
-  const old: Partial<Settings> = {};
-  const level = saved.feedbackLevel;
-  if (typeof level === 'string') {
-    old.showMarked = level !== 'none';
-    old.sayTip = !['none', 'limited', 'brief', 'repeat'].includes(level);
-  }
-  if (saved.readAnswer === true || level === 'repeat' || level === 'full-repeat') old.sayCorrect = true;
-  if (saved.handsFree === false) old.nextWait = 'never';
-  return old;
-}
-
-/** Whatever was saved, by this version or an older one, as a full set of settings. */
 export function normaliseSettings(saved: Record<string, unknown>): Settings {
-  const out: Settings = { ...DEFAULT_SETTINGS, ...fromOldSettings(saved) };
-  for (const key of Object.keys(out) as (keyof Settings)[]) {
-    if (typeof saved[key] === typeof out[key]) Object.assign(out, { [key]: saved[key] });
-  }
-  if (!['hands-free', 'review', 'type'].includes(out.answerStyle)) out.answerStyle = DEFAULT_SETTINGS.answerStyle;
-  out.listenWait = normaliseListenWait(saved.listenWait ?? out.listenWait);
-  out.nextWait = normaliseNextWait(out.nextWait);
-  return out;
+  return {
+    // The version before saved no level, but "Graded answer" and "Correct answer" both off showed only the grade.
+    feedbackLevel:
+      saved.feedbackLevel === undefined && saved.showMarked === false && saved.showCorrect !== true
+        ? 'none'
+        : migrateFeedbackLevel(saved.feedbackLevel),
+    separateFeedback: saved.separateFeedback === true,
+    heardLevel: migrateFeedbackLevel(saved.heardLevel),
+    answerStyle: ['hands-free', 'review', 'type'].includes(saved.answerStyle as string)
+      ? (saved.answerStyle as AnswerStyle)
+      : DEFAULT_SETTINGS.answerStyle,
+    listenWait: normaliseListenWait(saved.listenWait),
+    nextWait: saved.nextWait === undefined && saved.handsFree === false ? 'never' : normaliseNextWait(saved.nextWait),
+  };
 }
 
 export function saveSettings(patch: Partial<Settings>): Settings {

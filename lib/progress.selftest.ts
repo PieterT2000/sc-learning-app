@@ -18,7 +18,10 @@ import {
   questionMark,
   recordAnswer,
   recordSessionComplete,
+  type Settings,
 } from './progressStore';
+import { resultUtterances, spokenParts } from './resultSpeech';
+import { gradeAnswer } from './scoring';
 import { nextSession, setsCovering } from './questionSets';
 import { exportProgress, importProgress, parseProgressFile } from './progressFile';
 import { activeSessionId, beginRun, beginSession, endRun, endSession, firstAnswers, loadSessions, logEvent, unreached } from './sessionStore';
@@ -131,35 +134,53 @@ console.log('v1 migration');
 console.log('settings migration');
 {
   store.clear();
-  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'full-repeat', listenWait: '3' }));
+  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'full-repeat', listenWait: '3', readAnswer: true }));
   const s = loadSettings();
-  check('Full + answer keeps the marked answer, the tip and the correct answer spoken', s.showMarked && s.sayTip && s.sayCorrect, s);
+  check('Full + answer becomes Full', s.feedbackLevel === 'full' && !s.separateFeedback, s);
+  check('read answer back is dropped', !('readAnswer' in s), s);
   check('a 3 second wait stays 3 seconds', s.listenWait === '3', s);
   store.set('catechism-voice-settings-v1', JSON.stringify({ listenWait: '1.5' }));
   check('a 1.5 second wait rounds to 2 seconds', loadSettings().listenWait === '2');
   store.set('catechism-voice-settings-v1', JSON.stringify({ listenWait: 'forever' }));
   check('no limit stays no limit', loadSettings().listenWait === 'forever');
   store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'brief' }));
-  const b = loadSettings();
-  check('Brief keeps the marked answer, with no tip', b.showMarked && !b.sayTip && !b.sayCorrect, b);
+  check('Brief becomes Limited', loadSettings().feedbackLevel === 'limited');
   store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'repeat', listenWait: 'bogus' }));
   const r = loadSettings();
-  check('Say answer keeps the correct answer spoken', !r.sayTip && r.sayCorrect, r);
+  check('Say answer becomes Limited', r.feedbackLevel === 'limited', r);
   check('an unknown wait falls back to 10 seconds', r.listenWait === '10', r);
   store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'none', handsFree: false, sayDone: true }));
   const n = loadSettings();
-  check('None shows only the grade', !n.showMarked && !n.showCorrect && !n.sayTip, n);
+  check('None stays None', n.feedbackLevel === 'none', n);
   check('Hands-free off becomes waiting for Next', n.nextWait === 'never', n);
-  check('voice commands start off, whatever was saved before', !n.voiceCommands, n);
-  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'none', showMarked: true, nextWait: '0' }));
-  const c = loadSettings();
-  check('a newer choice wins over an old level', c.showMarked && c.nextWait === '0', c);
-  store.set('catechism-voice-settings-v1', JSON.stringify({ answerStyle: 'sing', nextWait: 'soon', sayTip: 'yes' }));
+  check('voice commands are dropped', !('sayDone' in n) && !('voiceCommands' in n), n);
+  store.set('catechism-voice-settings-v1', JSON.stringify({ showMarked: false, showCorrect: false, sayTip: true }));
+  check('the version before: neither answer shown becomes None', loadSettings().feedbackLevel === 'none');
+  store.set('catechism-voice-settings-v1', JSON.stringify({ showMarked: false, showCorrect: true }));
+  check('the version before: the correct answer shown becomes Full', loadSettings().feedbackLevel === 'full');
+  store.set('catechism-voice-settings-v1', JSON.stringify({ handsFree: false, nextWait: '0' }));
+  check('a saved review time wins over an old hands-free', loadSettings().nextWait === '0');
+  store.set('catechism-voice-settings-v1', JSON.stringify({ separateFeedback: true, feedbackLevel: 'none', heardLevel: 'limited' }));
+  const sep = loadSettings();
+  check('separate levels are kept', sep.separateFeedback && sep.feedbackLevel === 'none' && sep.heardLevel === 'limited', sep);
+  store.set('catechism-voice-settings-v1', JSON.stringify({ answerStyle: 'sing', nextWait: 'soon', feedbackLevel: 'loud', separateFeedback: 'yes' }));
   const bad = loadSettings();
-  check('unreadable values fall back to the defaults', bad.answerStyle === 'hands-free' && bad.nextWait === '5' && bad.sayTip === true, bad);
+  check('unreadable values fall back to the defaults', bad.answerStyle === 'hands-free' && bad.nextWait === '5' && bad.feedbackLevel === 'full' && !bad.separateFeedback, bad);
   store.clear();
   const d = loadSettings();
-  check('the defaults', d.showMarked && !d.showCorrect && !d.readScreen && d.sayTip && !d.sayCorrect && d.readQuestion && d.nextWait === '5' && !d.voiceCommands, d);
+  check('the defaults', d.feedbackLevel === 'full' && !d.separateFeedback && d.heardLevel === 'full' && d.answerStyle === 'hands-free' && d.listenWait === '10' && d.nextWait === '5', d);
+}
+
+console.log('what is said after a result (resultSpeech.ts)');
+{
+  const say = (p: Partial<Settings>) => spokenParts({ ...loadSettings(), ...p });
+  const same = (a: object, b: object) => JSON.stringify(a) === JSON.stringify(b);
+  check('one level, Full: the feedback sentence', same(say({ feedbackLevel: 'full' }), { tip: true, correct: false }));
+  check('one level, Limited: only the grade', same(say({ feedbackLevel: 'limited' }), { tip: false, correct: false }));
+  check('one level, None: only the grade', same(say({ feedbackLevel: 'none' }), { tip: false, correct: false }));
+  check('heard Full: grade, feedback and full answer', same(say({ separateFeedback: true, feedbackLevel: 'none', heardLevel: 'full' }), { tip: true, correct: true }));
+  check('heard Limited: grade and feedback', same(say({ separateFeedback: true, heardLevel: 'limited' }), { tip: true, correct: false }));
+  check('heard None: only grade', same(say({ separateFeedback: true, heardLevel: 'none' }), { tip: false, correct: false }));
 }
 
 console.log('\nnext session (questionSets.ts)');
@@ -244,6 +265,27 @@ console.log('export and import');
   check('merging the same file again changes nothing', loadProgress().totalAttempts === 4 && loadSessions().length === 2);
 }
 
-console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
-process.exit(failures === 0 ? 0 : 1);
+void (async () => {
+  console.log('\nthe lines said after a result (resultSpeech.ts)');
+  // A Bronze answer, so no AI feedback is asked for; answerAsFeedback set either way.
+  const bronze = { ...gradeAnswer({ id: 1 }, 'to glorify God'), level: 'bronze' as const, feedback: 'Tip.' };
+  const said = async (p: Partial<Settings>, answerAsFeedback: boolean) =>
+    (await resultUtterances({ ...bronze, answerAsFeedback }, 'The answer.', 'to glorify God', spokenParts({ ...loadSettings(), ...p }), () => {}))
+      .slice(1) // the grade, always said first
+      .map((u) => (u.text === 'Tip.' ? 'tip' : 'answer'))
+      .join();
+  const sep = (heardLevel: 'full' | 'limited' | 'none') => ({ separateFeedback: true, heardLevel });
+  check('Full says the tip', (await said({ feedbackLevel: 'full' }, false)) === 'tip');
+  check('Limited says only the grade', (await said({ feedbackLevel: 'limited' }, false)) === '');
+  check('Limited says only the grade, even when the answer is the feedback', (await said({ feedbackLevel: 'limited' }, true)) === '');
+  check('Full says the answer when it is the feedback', (await said({ feedbackLevel: 'full' }, true)) === 'answer');
+  check('None says only the grade, even when the answer is the feedback', (await said({ feedbackLevel: 'none' }, true)) === '');
+  check('heard Full says the tip and the answer', (await said(sep('full'), false)) === 'tip,answer');
+  check('heard Full says the answer once when it is the feedback', (await said(sep('full'), true)) === 'answer');
+  check('heard Limited says the tip', (await said(sep('limited'), false)) === 'tip');
+  check('heard None says only the grade', (await said(sep('none'), true)) === '');
+
+  console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
+  process.exit(failures === 0 ? 0 : 1);
+})();
 

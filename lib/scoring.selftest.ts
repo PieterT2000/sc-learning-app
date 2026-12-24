@@ -10,7 +10,6 @@
 import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './scoring';
 import { cleanTranscript } from './transcriptCleanup';
 import { listenTimings } from './handsFreeConfig';
-import { stripSubmit, createPhraseDetector, parseVoiceCommand } from './triggerPhrase';
 import { replaceWord, suggestionsFor } from './mishearings';
 import { pauseAroundQuotes, commasAroundQuotes } from './speechPauses';
 import dictionary from './gradingDictionary.json';
@@ -245,28 +244,6 @@ console.log('listening wait');
   check('forever never stops on silence', listenTimings('forever').trailingSilenceMs === null && listenTimings('forever').noSpeechMs === null);
   check('1.5s wait still allows 10s to start answering', listenTimings('1.5').trailingSilenceMs === 1500 && listenTimings('1.5').noSpeechMs === 10000);
   check('30s wait applies before the first word too', listenTimings('30').noSpeechMs === 30000);
-}
-
-console.log('voice commands');
-{
-  const cmd = (t: string) => parseVoiceCommand(t);
-  check('each button label is heard, however it is written', cmd('Submit.') === 'submit' && cmd('Skip.') === 'skip' && cmd('Restart!') === 'restart' && cmd('Re-start') === 'restart' && cmd('End session.') === 'end session', ['Submit.', 'Skip.', 'Restart!', 'End session.'].map(cmd));
-  check('only the exact label counts', cmd('Done') === null && cmd("I'm done") === null && cmd('Start over') === null && cmd('Skip this question') === null && cmd('End the session') === null);
-  check('a command inside an answer is not a command', cmd('know, obey, and submit to his will') === null && cmd('Skip to the end of the session') === null);
-  const s = stripSubmit('To glorify God, and to enjoy him for ever. Submit.');
-  check('a spoken "Submit" is taken off the answer', s.found && s.text === 'To glorify God, and to enjoy him for ever.', s);
-  check('only one "Submit" is taken off', stripSubmit('obey, and submit. Submit.').text === 'obey, and submit.');
-  check('a perfect answer stays Gold', grade(1, stripSubmit(`${seed[0].answer} Submit`).text).level === 'gold');
-
-  // Voice samples every 100ms: # is speech, . is quiet.
-  const ends = (samples: string) => {
-    const detect = createPhraseDetector(600, 250);
-    return [...samples].flatMap((c, i) => (detect(c === '#', i * 100) ? [i] : []));
-  };
-  check('a phrase ends after a pause, once', ends('..#####..........').join() === '12', ends('..#####..........'));
-  check('gaps between words do not end it', ends('####...####......').join() === '16', ends('####...####......'));
-  check('each phrase is reported', ends('####......####......').length === 2);
-  check('a click or a cough is ignored', ends('##.........').length === 0);
 }
 
 console.log('misheard words (grading and edit screen suggestions)');

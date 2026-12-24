@@ -3,16 +3,14 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
 import { resultUtterances, spokenParts } from '@/lib/resultSpeech';
-import { getSupportedMimeType, extensionForMimeType, labelAudio, isAppleMobile } from '@/lib/audioFormat';
+import { getSupportedMimeType, extensionForMimeType, labelAudio } from '@/lib/audioFormat';
 import { transcribeAudio, TranscribeError } from '@/lib/transcribeAudio';
 import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, speechLevel, unlockAfterInterruption } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
-import { DEFAULT_LISTEN_WAIT, HANDS_FREE_CONFIG as CFG, listenTimings, nextWaitMs } from '@/lib/handsFreeConfig';
+import { HANDS_FREE_CONFIG as CFG, listenTimings, nextWaitMs } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { ArrowRight, Check, ChevronsRight, Ellipsis, MicOff, RotateCcw, X } from 'lucide-react';
 
-import { stripSubmit, type VoiceCommand } from '@/lib/triggerPhrase';
-import { startTriggerListener, type TriggerListener } from '@/lib/triggerListener';
 import {
   loadSettings,
   recordSessionComplete,
@@ -253,10 +251,6 @@ export function HandsFreeMode({
 
   const { record, addFeedback, answers } = useSessionLog();
 
-  const listenerRef = useRef<TriggerListener | null>(null);
-  const commandRef = useRef<(command: VoiceCommand) => void>(() => {});
-  const saidSubmitRef = useRef(false); // the answer was finished by saying "Submit"
-
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
@@ -285,21 +279,6 @@ export function HandsFreeMode({
   const question = questions[index];
   const isListening = phase === 'listening' || phase === 'capturing' || phase === 'stalled';
 
-  const stopListener = useCallback(() => {
-    listenerRef.current?.stop();
-    listenerRef.current = null;
-  }, []);
-
-  const startListener = useCallback(() => {
-    const stream = streamRef.current;
-    // Voice commands ("Submit", "Skip", ...) can be switched off in Options.
-    // On an iPhone a second recorder on the same stream is the suspect for answers coming back empty, so no voice commands there.
-    if (!appliedRef.current.voiceCommands || !stream || listenerRef.current || isAppleMobile()) return;
-    listenerRef.current = startTriggerListener(stream, mimeTypeRef.current, (command) =>
-      commandRef.current(command)
-    );
-  }, []);
-
   // Lets go of the mic between listens: on an iPhone an open mic turns down (or moves to the earpiece) whatever is
   // read aloud, and keeps the "mic in use" light on.
   const releaseMic = useCallback(() => {
@@ -308,7 +287,6 @@ export function HandsFreeMode({
   }, []);
 
   const teardownAudio = useCallback(() => {
-    stopListener();
     vadRef.current?.stop();
     vadRef.current = null;
     if (recorderRef.current) {
@@ -318,11 +296,11 @@ export function HandsFreeMode({
     }
     recorderRef.current = null;
     releaseMic();
-  }, [stopListener, releaseMic]);
+  }, [releaseMic]);
 
   /**
    * Muting, or opening Settings, puts listening on hold: the recording pauses
-   * (so nothing said meanwhile is graded or heard as a command) and the
+   * (so nothing said meanwhile is graded) and the
    * silence clock stops. Picking up again carries on where it left off.
    */
   const syncHold = useCallback(() => {
@@ -332,7 +310,6 @@ export function HandsFreeMode({
     const now = performance.now();
     if (held && recorder.state === 'recording') {
       recorder.pause();
-      stopListener();
       heldSinceRef.current = now;
       setMicLevel(0);
     } else if (!held && recorder.state === 'paused') {
@@ -340,9 +317,8 @@ export function HandsFreeMode({
       listenStartRef.current += now - (heldSinceRef.current ?? now);
       if (silenceStartRef.current !== null) silenceStartRef.current += now - (heldSinceRef.current ?? now);
       heldSinceRef.current = null;
-      startListener();
     }
-  }, [stopListener, startListener]);
+  }, []);
 
   // Muting (the question being read, then listening) and pausing (the result)
   // both silence whatever is being read out; it carries on without sound.
@@ -432,7 +408,6 @@ export function HandsFreeMode({
       setSpeechMuted(false);
       clearTimeout(resultTimerRef.current);
       vadRef.current?.stop();
-      listenerRef.current?.stop();
       streamRef.current?.getTracks().forEach((t) => t.stop());
     };
   }, []);
@@ -445,7 +420,6 @@ export function HandsFreeMode({
 
     vadRef.current?.stop();
     vadRef.current = null;
-    stopListener();
     setMicLevel(0);
     setRing(0);
 
@@ -514,16 +488,12 @@ export function HandsFreeMode({
     });
     chunksRef.current = [];
     captureFinishedRef.current = false;
-    saidSubmitRef.current = false;
     hasSpokenRef.current = false;
     silenceStartRef.current = null;
     heldSinceRef.current = null;
     listenStartRef.current = performance.now();
     loudestRef.current = 0;
-    // With "Speak and edit" the silence only brings up the text to edit, so it isn't a choice there.
-    const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(
-      appliedRef.current.answerStyle === 'review' ? DEFAULT_LISTEN_WAIT : appliedRef.current.listenWait
-    );
+    const { trailingSilenceMs, noSpeechMs, maxRecordingMs } = listenTimings(appliedRef.current.listenWait);
 
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunksRef.current.push(e.data);
@@ -532,7 +502,6 @@ export function HandsFreeMode({
     recorder.start();
     setRing(0);
     setPhase('listening');
-    startListener();
     syncHold(); // Settings may already be open
 
     vadRef.current = startVoiceActivityMonitor(stream, (rms) => {
@@ -543,7 +512,6 @@ export function HandsFreeMode({
 
       const now = performance.now();
       const speaking = rms > CFG.speechRmsThreshold;
-      listenerRef.current?.sample(speaking, now);
 
       if (speaking) {
         if (!hasSpokenRef.current) {
@@ -576,7 +544,7 @@ export function HandsFreeMode({
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finishCapture, startListener, syncHold, releaseMic]);
+  }, [finishCapture, syncHold, releaseMic]);
 
   // Asks for the mic as the session opens, so any permission prompt comes before the first question, then lets go
   // of it until the first listen. A refusal is remembered: the session carries on typed and doesn't ask again.
@@ -624,24 +592,21 @@ export function HandsFreeMode({
       skipRequestedRef.current = false;
       if (!retry) noAnswerCountRef.current = 0;
 
-      const aloud = appliedRef.current.readQuestion;
       // The next question's audio is fetched while this one is asked and answered.
-      if (aloud) prefetchSpeech(questions[qIndex + 1]?.question);
+      prefetchSpeech(questions[qIndex + 1]?.question);
 
       // Typed answers (Type, no mic, or STT down) don't wait for the question to be read:
       // the answer box opens at once and the question is read over it.
       if (appliedRef.current.answerStyle === 'type' || !micAvailableRef.current || sttDownRef.current) {
         startTyping();
         setTypedTurn((n) => n + 1);
-        if (aloud) void speak(questions[qIndex].question);
+        void speak(questions[qIndex].question);
         return;
       }
 
       setPhase('asking');
-      if (aloud) {
-        await speak(questions[qIndex].question);
-        if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
-      }
+      await speak(questions[qIndex].question);
+      if (!activeRef.current || turn !== turnRef.current) return; // skipped while reading
       // The mic opens now, and the circle grows into the listening circle once it has.
       void startCapture();
     },
@@ -689,7 +654,7 @@ export function HandsFreeMode({
       if (currentIndexRef.current === questions.length - 1) prefetchSpeech(SESSION_DONE_LINE);
 
       // The medal sits in the middle a moment, then makes room for the chips.
-      const detail = settings.showMarked || settings.showCorrect;
+      const detail = settings.feedbackLevel !== 'none';
       const settleAt = performance.now() + (detail ? 2400 : 900);
       if (detail) {
         resultTimerRef.current = setTimeout(() => setResultView('compact'), 1500);
@@ -746,7 +711,7 @@ export function HandsFreeMode({
     const mimeType = mimeTypeRef.current || 'audio/webm';
     const recorded = new Blob(chunksRef.current, { type: chunksRef.current[0]?.type || mimeType });
     const { blob, head } = await labelAudio(recorded);
-    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${micStateRef.current}, voice commands ${listenerRef.current ? 'on' : 'off'}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
+    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${micStateRef.current}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
     // A recording with no sound in it (a few bytes of file ending) isn't the service being down:
     // ask again, and after a second miss offer typing, as for any answer not heard.
     if (blob.size < MIN_RECORDING_BYTES) {
@@ -776,22 +741,19 @@ export function HandsFreeMode({
       return;
     }
     if (!activeRef.current || turn !== turnRef.current) return; // skipped or restarted meanwhile
-    const { text, found: saidSubmit } = saidSubmitRef.current ? stripSubmit(heard) : { text: heard, found: false };
-
-    // Groq reached but returned nothing usable - treat as a miss. Just
-    // "Submit" is different: they don't know it, so grade it and move on.
-    if (!text.trim() && !saidSubmit) {
+    // Speech-to-text answered but returned nothing usable - treat as a miss.
+    if (!heard.trim()) {
       await handleNoAnswer();
       return;
     }
 
     noAnswerCountRef.current = 0;
-    if (appliedRef.current.answerStyle === 'review' && text.trim()) {
-      setDraft(text);
+    if (appliedRef.current.answerStyle === 'review') {
+      setDraft(heard);
       setPhase('editing');
       return;
     }
-    await presentResult(gradeAnswer(q, text), text);
+    await presentResult(gradeAnswer(q, heard), heard);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presentResult, handleNoAnswer, startTyping, teardownAudio, questions]);
 
@@ -822,9 +784,7 @@ export function HandsFreeMode({
   }, [syncHold, teardownAudio, startCapture]);
 
   // The first question's audio is fetched while the session opens.
-  useEffect(() => {
-    if (loadSettings().readQuestion) prefetchSpeech(questions[0]?.question);
-  }, [questions]);
+  useEffect(() => prefetchSpeech(questions[0]?.question), [questions]);
 
   // From Jump in, the opening animation plays first; null once it has finished.
   const [intro, setIntro] = useState(() =>
@@ -850,7 +810,7 @@ export function HandsFreeMode({
     await presentResult(gradeAnswer(questions[currentIndexRef.current], text), text, true);
   }, [draft, questions, presentResult]);
 
-  // Throws the current answer away and asks the question again (voice command "Restart").
+  // Throws the current answer away and asks the question again (the Restart button).
   const repeatQuestion = useCallback(() => {
     logEvent({ kind: 'restart', q: questions[currentIndexRef.current].id });
     abortSpeech();
@@ -871,16 +831,6 @@ export function HandsFreeMode({
       endSession();
     }
   }, [goToQuestion, teardownAudio, endSession, questions, phase, isListening]);
-
-  commandRef.current = (command) => {
-    if (!activeRef.current) return;
-    if (command === 'submit') {
-      saidSubmitRef.current = true;
-      finishCapture('answered');
-    } else if (command === 'skip') skipQuestion();
-    else if (command === 'restart') repeatQuestion();
-    else endSession();
-  };
 
   // The big button in the middle of the bottom controls: Submit, or Next on a result.
   const primary = () => {
@@ -1548,17 +1498,15 @@ export function HandsFreeMode({
                   className="absolute inset-x-[26px] bottom-0 animate-rise overflow-y-auto pb-4 motion-reduce:animate-none"
                   style={{ top: orbs.compact.cy + 34 + 22 }}
                 >
-                  {/* Left out when the tip is only the correct answer and that is shown below. */}
-                  {applied.showMarked && level !== 'gold' && !(applied.showCorrect && result.answerAsFeedback) && (
+                  {/* Left out when the tip is only the correct answer, which is shown below. */}
+                  {applied.feedbackLevel === 'full' && level !== 'gold' && !result.answerAsFeedback && (
                     <p className="mb-4 rounded-r-xl border-l-[3px] border-accent bg-accent-soft p-3 text-[15px] leading-normal text-[#444]">
                       {result.feedback}
                     </p>
                   )}
-                  {applied.showMarked && (
-                    <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
-                  )}
-                  {applied.showCorrect && (
-                    <div className={`border-l-[3px] border-line py-1 pl-3 ${applied.showMarked ? 'mt-3' : ''}`}>
+                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
+                  {applied.feedbackLevel === 'full' && (
+                    <div className="mt-3 border-l-[3px] border-line py-1 pl-3">
                       <h2 className="text-[11px] uppercase tracking-[1.2px] text-muted">Correct answer</h2>
                       <p className="mt-0.5 text-[15px] leading-relaxed text-[#444]">{question.answer}</p>
                     </div>

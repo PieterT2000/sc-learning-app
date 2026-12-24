@@ -34,13 +34,13 @@ npm run dev                  # http://localhost:3000
 OPENAI_API_KEY=sk-...
 ```
 
-**Groq (optional)** is the backup for answers and the first stop for the short voice-command checks. Get a free key at <https://console.groq.com/keys>. The free plan allows only a small number of requests a day for each speech model (100 when last checked), so see your limits at <https://console.groq.com/settings/limits>.
+**Groq (optional)** is the backup for answers. Get a free key at <https://console.groq.com/keys>. The free plan allows only a small number of requests a day for each speech model (100 when last checked), so see your limits at <https://console.groq.com/settings/limits>.
 
 ```
 GROQ_API_KEY=gsk_...
 ```
 
-Set at least one of the two. A service with no key is skipped. Answers go to OpenAI `gpt-transcribe` and then, if it fails, to Groq `whisper-large-v3`; voice-command checks go to Groq `whisper-large-v3-turbo` and then to OpenAI `gpt-4o-mini-transcribe`. To change the order, set `STT_PROVIDERS` (answers) or `STT_TRIGGER_PROVIDERS` (voice commands) to a comma-separated list of the names in `lib/stt/providers.ts`.
+Set at least one of the two. A service with no key is skipped. Answers go to OpenAI `gpt-transcribe` and then, if it fails, to Groq `whisper-large-v3`. To change the order, set `STT_PROVIDERS` to a comma-separated list of the names in `lib/stt/providers.ts`.
 
 **Azure AI Speech (optional)** for an `en-GB` neural reading voice; without it the app uses the browser's voice. Create a **Speech** resource on the **F0 / free** tier in the [Azure portal](https://portal.azure.com) (500,000 characters a month) and copy a key and region from **Keys and Endpoint**.
 
@@ -103,7 +103,7 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 ### Learning options
 
-**Feedback:** the grade is always shown and read out. On screen it can come with the graded answer (your words marked up, under a tip on improving) and the correct answer; out loud, either what the screen shows or any of how to improve and the correct answer. Coloured words can't be read out, so the graded answer is spoken as the tip. **Answering:** Speak, Speak and edit, or Type. With Speak, how long a silence ends the answer can be set; with Speak and edit, 10 seconds of silence brings up the text to edit. Reading the question aloud, the wait before the next question and voice commands sit below. In a session, the ⋯ button shows Feedback alone, with "All options" for the rest; the Settings page shows everything. Choices saved by older versions are carried over (`normaliseSettings` in `lib/progressStore.ts`).
+**Feedback:** Full, Limited or None (`lib/feedbackLevels.ts`). On screen, Full is the grade, your graded answer, a feedback message and the full answer; Limited is the grade and your graded answer; None is the grade. Out loud, Full is the grade and the feedback message, and Limited and None the grade. "Separate visual and auditory feedback" adds a second Full, Limited or None for what is said: the grade, feedback and full answer; the grade and feedback; or only the grade. The grade is always said. **Feedback review time** is how long a result stays before the next question comes: 0 to 30 seconds, or never (tap Next). **Answering:** Speak, Speak and edit, or Type, and the listening time, how long a silence ends a spoken answer. The question is always read aloud: there is no setting to turn sound off, since the volume does that. In a session, the ⋯ button shows Feedback alone, with "All options" for the rest; the Settings page shows everything. Choices saved by older versions are carried over (`normaliseSettings` in `lib/progressStore.ts`).
 
 ### Progress
 
