@@ -7,4 +7,3 @@ export { CatechismScreen } from './CatechismScreen';
 export { SessionSummary } from './SessionSummary';
 export { QuestionDetails } from './QuestionDetails';
 export { SessionHistory } from './SessionHistory';
-export { DeveloperArea } from './DeveloperArea';

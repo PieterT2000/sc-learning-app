@@ -12,7 +12,7 @@ import { clearReports } from '@/lib/gradeReport';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { beginRun, beginSession, endRun, endSession as closeSessionRecord, loadSessions, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
 
-type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'developer' | 'picker' | 'catechism';
+type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'picker' | 'catechism';
 
 type Layer = { kind: 'catechism' | 'details'; id: number } | { kind: 'history'; focus?: string };
 
@@ -91,8 +91,6 @@ export default function Home() {
   // The phone's back gesture closes the top one of these, instead of leaving the app.
   // Escape leaves a session alone: a stray key press shouldn't end it.
   useBackLayer(view !== 'home', () => (view === 'summary' ? doneReviewing() : backHome()), view !== 'session');
-  // The developer area opens from Settings, so Back returns there.
-  useBackLayer(view === 'developer', () => backToSettings());
   // A session lasts until the practice screens are left for Home.
   useEffect(() => {
     if (view === 'home') closeSessionRecord();
@@ -126,7 +124,6 @@ export default function Home() {
   };
 
   const backHome = () => goTo(() => setView('home'), 'back');
-  const backToSettings = () => goTo(() => setView('settings'), 'back');
   // Layers slide in over the page below, and out again.
   const push = (layer: Layer) => goTo(() => setLayers((l) => [...l, layer]), 'forward');
   const pop = () => goTo(() => setLayers((l) => l.slice(0, -1)), 'back');
@@ -159,7 +156,7 @@ export default function Home() {
     setView('summary');
   };
 
-  const { HandsFreeMode, SettingsScreen, DeveloperArea, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails, SessionHistory } = screens ?? {};
+  const { HandsFreeMode, SettingsScreen, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails, SessionHistory } = screens ?? {};
 
   return (
     // On a wide screen each page lays itself out across this width (two columns, mostly).
@@ -187,10 +184,8 @@ export default function Home() {
         <SettingsScreen
           onBack={backHome}
           onOpenHistory={() => openHistory()}
-          onOpenDeveloper={() => goTo(() => setView('developer'), 'forward')}
         />
       )}
-      {view === 'developer' && DeveloperArea && <DeveloperArea onBack={backToSettings} />}
 
       {view === 'picker' && QuestionSetPicker && (
         <QuestionSetPicker
