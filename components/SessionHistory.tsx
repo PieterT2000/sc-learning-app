@@ -24,7 +24,6 @@ const VIA: Record<RunVia, string> = {
   next: 'Next',
 };
 const LEVELS: Level[] = ['gold', 'silver', 'bronze', 'none'];
-const questionText = new Map(getAllQuestions().map((q) => [q.id, q.question]));
 
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
@@ -119,7 +118,7 @@ function SessionDetail({
                   >
                     <span className="w-8 flex-none text-sm text-accent">Q{l.q}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm text-ink">{questionText.get(l.q)}</span>
+                      <span className="block truncate text-sm text-ink">{getAllQuestions()[l.q - 1]?.question}</span>
                       {l.notes.length > 0 && <span className="block text-[12px] text-muted">{l.notes.join(' · ')}</span>}
                     </span>
                     {l.level && <span className={`flex-none text-sm font-semibold ${MARK_STYLE[l.level].text}`}>{MARK_LABELS[l.level]}</span>}

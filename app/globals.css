@@ -22,6 +22,21 @@ html {
   scrollbar-width: none;
 }
 
+/* The accent, as R G B so Tailwind can add opacity (bg-accent/10). Blue for the Shorter Catechism, red for the Larger. */
+:root {
+  --accent: 61 90 128;
+  --accent-soft: 240 244 248;
+  /* The Catechism page's categories alternate between these two tints. */
+  --shade-mid: hsl(214 52% 76%);
+  --shade-light: hsl(214 52% 94%);
+}
+.larger {
+  --accent: 128 24 28;
+  --accent-soft: 249 238 236;
+  --shade-mid: hsl(0 52% 80%);
+  --shade-light: hsl(0 52% 95%);
+}
+
 /*
  * The window on its own page (components/WindowScreens.tsx), and the most the card of picked
  * questions may grow to under it. On a wide screen the window sits beside the list, with the card under it.
@@ -49,11 +64,11 @@ html {
   }
   .press-icon:hover {
     filter: none;
-    background-color: #f0f4f8;
+    background-color: rgb(var(--accent-soft));
   }
   .press-tint:hover {
     filter: none;
-    background-color: rgba(61, 90, 128, 0.06);
+    background-color: rgb(var(--accent) / 0.06);
   }
   .press-glow:hover {
     filter: brightness(1.04);
@@ -81,13 +96,13 @@ html {
 .press-icon:active {
   transform: scale(0.9);
   filter: none;
-  background-color: #f0f4f8;
+  background-color: rgb(var(--accent-soft));
 }
 /* Full-width rows: a tint instead of shrinking, which would shift the text. */
 .press-tint:active {
   transform: none;
   filter: none;
-  background-color: rgba(61, 90, 128, 0.08);
+  background-color: rgb(var(--accent) / 0.08);
 }
 /* Large areas: darken only. */
 .press-flat:active {
@@ -178,7 +193,7 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid { position: absolute; display: grid; transform-origin: 0 0; --z: 0; }
 .cat-grid .sq { position: relative; z-index: 1; overflow: hidden; cursor: pointer; border-radius: calc(4 * var(--u)); --p: 0;
   /* its category's shade, turning to the light shade as it opens so the text stays easy to read */
-  --fill: color-mix(in srgb, var(--bg), hsl(214 52% 94%) calc(var(--p) * 100%)); background: var(--fill); }
+  --fill: color-mix(in srgb, var(--bg), var(--shade-light) calc(var(--p) * 100%)); background: var(--fill); }
 /* As a box opens its corners round no more than on a phone, however wide the screen. */
 .cat-grid .sq { border-radius: calc(4 * var(--u) * (1 - var(--p)) + min(4 * var(--u), 44px) * var(--p)); }
 /* Pressing a question darkens it slightly; it can't shrink, as the grid zooms with transforms. */
@@ -187,7 +202,7 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid .n, .cat-grid .t { font-size: calc(3.5 * var(--u)); line-height: 1.25; }
 /* At --z 0 the number is centred at four times the size; at 1 it sits exactly on the hidden copy in front of the wording. */
 .cat-grid .n {
-  position: absolute; white-space: nowrap; font-weight: 600; color: #3d5a80; opacity: calc((1 - var(--p)) * var(--q, 1)); /* --q 0: hidden while moving between open questions */
+  position: absolute; white-space: nowrap; font-weight: 600; color: rgb(var(--accent)); opacity: calc((1 - var(--p)) * var(--q, 1)); /* --q 0: hidden while moving between open questions */
   left: calc(50% * (1 - var(--z)) + 4 * var(--u) * var(--z));
   top: calc(50% * (1 - var(--z)) + 4 * var(--u) * var(--z));
   transform: translate(calc(-50% * (1 - var(--z))), calc(-50% * (1 - var(--z)))) scale(calc(4 - 3 * var(--z)));
@@ -202,12 +217,12 @@ html[data-nav='back']::view-transition-new(root) {
 .cat-grid .ghost { visibility: hidden; font-weight: 600; }
 /* Category outlines and names. They sit under the questions and fade while one is open. */
 .cat-grid .cat-lines { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; opacity: calc(1 - var(--open, 0)); }
-.cat-grid .cat-lines path { fill: none; stroke: #3d5a80; stroke-opacity: 0.55; stroke-width: var(--line, 1); }
+.cat-grid .cat-lines path { fill: none; stroke: rgb(var(--accent)); stroke-opacity: 0.55; stroke-width: var(--line, 1); }
 .cat-grid .cat-name {
   position: absolute; white-space: nowrap; cursor: pointer; opacity: calc(1 - var(--open, 0));
   --k: calc(var(--nu, var(--u)) * (1 - 0.65 * var(--z))); /* zoomed in, the name grows less than the grid */
   font-size: calc(8.5 * var(--k)); line-height: calc(14 * var(--k)); padding: 0 calc(12 * var(--k)); margin-left: calc(-6 * var(--k));
-  font-style: italic; color: #3d5a80; transform: translateY(calc(-50% - 4 * var(--k))); /* centred in the gap between rows */
+  font-style: italic; color: rgb(var(--accent)); transform: translateY(calc(-50% - 4 * var(--k))); /* centred in the gap between rows */
   /* breaks the outline, with a soft fade at each end rather than a hard-edged block */
   background: linear-gradient(90deg, #f8f7f400, #f8f7f4 calc(9 * var(--k)), #f8f7f4 calc(100% - 9 * var(--k)), #f8f7f400);
 }
@@ -238,14 +253,14 @@ html[data-nav='back']::view-transition-new(root) {
 /* Hide answer, in the middle: a pill in the accent's soft tint, as the page's other quiet buttons. */
 .cat-grid .nav .flip {
   flex-direction: row; gap: 6px; padding: 8px 16px; border: 1.5px solid #d0cec8; border-radius: 999px; background: #faf9f6;
-  font-size: 14px; color: #3d5a80; transition: background 0.15s, border-color 0.15s;
+  font-size: 14px; color: rgb(var(--accent)); transition: background 0.15s, border-color 0.15s;
 }
-.cat-grid .nav .flip[aria-pressed='true'] { background: #f0f4f8; border-color: #3d5a80; }
+.cat-grid .nav .flip[aria-pressed='true'] { background: rgb(var(--accent-soft)); border-color: rgb(var(--accent)); }
 .cat-grid .nav .flip:active { filter: brightness(0.94); }
 /* Easier to see and hit with a mouse. */
 @media (min-width: 1024px) {
   .cat-grid .nav { padding-inline: max(42px, calc(50% - 806px)); } /* the arrows line up with the text */
-  .cat-grid .nav button { flex-direction: row; gap: 4px; font-size: 14px; color: #3d5a80; }
+  .cat-grid .nav button { flex-direction: row; gap: 4px; font-size: 14px; color: rgb(var(--accent)); }
   .cat-grid .nav button:last-child { flex-direction: row-reverse; } /* "Next ›" */
   .cat-grid .nav .flip { gap: 6px; font-size: 15px; }
 }

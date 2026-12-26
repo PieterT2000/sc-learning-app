@@ -14,10 +14,11 @@ import {
   type ProgressState,
 } from '@/lib/progressStore';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
-import { idsForQuestionSet, QUESTION_SETS, questionSetById } from '@/lib/questionSets';
+import { idsForQuestionSet, questionSetById, questionSets } from '@/lib/questionSets';
 import { loadSessions } from '@/lib/sessionStore';
+import { catechism } from '@/lib/catechism';
 import { startFromButton } from '@/lib/startFromButton';
-import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
+import { endDrag, moveDrag, startDrag, total } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { Tap } from './Tap';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
@@ -39,7 +40,6 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
  * picks (or unpicks) every question with that medal.
  */
 
-const TOTAL = 107;
 // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
 const HOME_ROOT =
   'flex max-h-[calc(100dvh-5rem)] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem)] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
@@ -55,18 +55,15 @@ const HOME_SIZE = 'min(100cqw, 100cqh)';
 const OPEN_SIZE = 'var(--open-size)';
 // Keeps the card of picked questions clear of the window above it, on all but very short screens.
 const POPUP_MAX_HEIGHT = 'var(--window-popup-max)';
-const DIVISIONS = QUESTION_SETS.filter((s) => s.level === 1);
-const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
-const QUESTIONS = getAllQuestions();
 const link = 'cursor-pointer border-0 bg-transparent p-0 text-lg text-muted active:text-accent mouse:hover:text-ink mouse:hover:underline underline-offset-4';
 const range = (from: number, to: number) => `Q${from}–${to}`;
 
 /** "12 of 107 answered · 5 gold", or how to begin. */
 function homeTally(p: ProgressState) {
-  const marks = QUESTIONS.map((q) => questionMark(p, q.id));
+  const marks = getAllQuestions().map((q) => questionMark(p, q.id));
   const answered = marks.filter((m) => m !== 'new').length;
   const gold = marks.filter((m) => m === 'gold').length;
-  return answered ? `${answered} of ${TOTAL} answered · ${gold} gold` : 'Start with Jump in, or pick a category';
+  return answered ? `${answered} of ${total()} answered · ${gold} gold` : 'Start with Jump in, or pick a category';
 }
 
 // Said after the count on the picked medal in the medal panel: "3 gold", "100 unanswered".
@@ -119,8 +116,9 @@ function rangeOf(d: Pick<Drag, 'a' | 'b' | 'turn' | 'on' | 'base'>): Set<number>
     turn >= 0 ? [a.from, turn + (b.to - mid(b)) + (mid(a) - a.from)] : [a.to, turn - (mid(b) - b.from) - (a.to - mid(a))];
   const next = new Set(d.base);
   const step = Math.sign(n);
-  for (let k = 0; k <= Math.min(Math.abs(n), TOTAL - 1); k++) {
-    const i = ((((start - 1 + step * k) % TOTAL) + TOTAL) % TOTAL) + 1;
+  const T = total();
+  for (let k = 0; k <= Math.min(Math.abs(n), T - 1); k++) {
+    const i = ((((start - 1 + step * k) % T) + T) % T) + 1;
     d.on ? next.add(i) : next.delete(i);
   }
   return next;
@@ -129,8 +127,8 @@ function rangeOf(d: Pick<Drag, 'a' | 'b' | 'turn' | 'on' | 'base'>): Set<number>
 /** Moves the finger onto `b`. In the list, `turn` is just the distance from the start; round the window,
  * it adds the shorter way round from the last piece, so dragging past Q107 carries on to Q1. */
 function stepTo(d: Pick<Drag, 'a' | 'b' | 'turn' | 'last'>, b: Span, ring: boolean) {
-  const q = mid(b);
-  d.turn = ring ? d.turn + ((((q - d.last) % TOTAL) + TOTAL + (TOTAL >> 1)) % TOTAL) - (TOTAL >> 1) : q - mid(d.a);
+  const q = mid(b), T = total();
+  d.turn = ring ? d.turn + ((((q - d.last) % T) + T + (T >> 1)) % T) - (T >> 1) : q - mid(d.a);
   d.last = q;
   d.b = b;
 }
@@ -218,7 +216,7 @@ export function WindowScreens({
   const homeTitle = (
     <div key="home-title" className={`mb-[18px] text-center ${HOME_RIGHT} lg:row-start-2 lg:mb-8 ${switched ? 'animate-drop' : intro ? 'motion-safe:animate-intro-drop' : ''}`}>
       <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink lg:mb-2 lg:text-5xl">Catechesis</h1>
-      <p className="text-sm text-muted lg:text-base">Learn the Westminster Shorter Catechism</p>
+      <p className="text-sm text-muted lg:text-base">Learn the Westminster {catechism === 'larger' ? 'Larger' : 'Shorter'} Catechism</p>
       {/* On a wide screen, where there's room: how far you've got. */}
       {/* Its room is kept while progress loads, so the title doesn't shift when it arrives. */}
       <p className="mt-4 hidden text-[15px] text-ink lg:block">{progress ? homeTally(progress) : '\u00a0'}</p>
@@ -561,7 +559,7 @@ export function WindowScreens({
     const s = questionSetById(id);
     setSet(id);
     setSel(new Set(idsForQuestionSet(id)));
-    const target = id === 'all' ? 0 : -(((s.from - 1 + s.to) / 2) * 360) / TOTAL;
+    const target = id === 'all' ? 0 : -(((s.from - 1 + s.to) / 2) * 360) / total();
     setRot((r) => r + ((((target - r) % 360) + 540) % 360) - 180);
   };
 
@@ -592,7 +590,7 @@ export function WindowScreens({
       return at ? `${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · ` : '';
     };
     setReplay({ ...progress, questions: {} });
-    setHist(times.length ? `${date(times[0])}0 of ${TOTAL}` : '');
+    setHist(times.length ? `${date(times[0])}0 of ${total()}` : '');
     // A moment on the empty window before it fills.
     playTimer.current = setTimeout(() => {
       const begun = performance.now();
@@ -601,7 +599,7 @@ export function WindowScreens({
         const cutT = times[Math.ceil(done * times.length) - 1] ?? -Infinity;
         const then = progressAt(progress, cutT);
         setReplay(then);
-        if (cutT > -Infinity) setHist(`${date(cutT)}${Object.keys(then.questions).length} of ${TOTAL}`);
+        if (cutT > -Infinity) setHist(`${date(cutT)}${Object.keys(then.questions).length} of ${total()}`);
         if (done >= 1) {
           clearInterval(playTimer.current);
           playTimer.current = undefined;
@@ -614,7 +612,7 @@ export function WindowScreens({
   };
 
   const ids = [...sel].sort((a, b) => a - b);
-  const byMark = (m: Mark) => QUESTIONS.filter((q) => questionMark(progress, q.id) === m).map((q) => q.id);
+  const byMark = (m: Mark) => getAllQuestions().filter((q) => questionMark(progress, q.id) === m).map((q) => q.id);
   // Adds this medal's questions to what's picked, or removes them if they're all picked already.
   const pickMark = (m: Mark) => {
     const qs = byMark(m);
@@ -636,7 +634,7 @@ export function WindowScreens({
   const startSub = picked
     ? `${ids.length} questions · ${range(picked.from, picked.to)}`
     : ids.length === 1
-      ? QUESTIONS.find((q) => q.id === ids[0])?.question
+      ? getAllQuestions().find((q) => q.id === ids[0])?.question
       : ids.map((q) => `Q${q}`).join(', ');
   // The card of picked questions and Start: floating over the page on a phone, beside the list on a wide screen.
   const popup = (inline: boolean) => (
@@ -778,7 +776,7 @@ export function WindowScreens({
             })}
           </div>
           </div>
-          {DIVISIONS.map((d, i) => (
+          {questionSets().filter((s) => s.level === 1).map((d, i) => (
             <section key={d.id}>
               {/* A division: more space above than between categories, and a line from the end of its name to the edge of the page. */}
               <div
@@ -789,7 +787,7 @@ export function WindowScreens({
                 {d.label.replace('Division ', '').replace(':', ' ·')}
                 <span className="h-px flex-1 bg-line" />
               </div>
-              {CATEGORIES.filter((c) => c.from >= d.from && c.to <= d.to).map((c, j) => (
+              {questionSets().filter((c) => c.level === 2 && c.from >= d.from && c.to <= d.to).map((c, j) => (
                 <div key={c.id} className={j === 0 ? 'mt-3' : 'mt-5'}>
                   {/* Only the title picks the category; the space beside it clears, like any gap. */}
                   <div className="flex items-baseline justify-between gap-2.5 pb-1.5">

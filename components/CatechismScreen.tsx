@@ -15,7 +15,8 @@ import {
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Search, X } from 'lucide-react';
 import { Tap } from './Tap';
 import { getAllQuestions } from '@/lib/progressStore';
-import { QUESTION_SETS } from '@/lib/questionSets';
+import { questionSets } from '@/lib/questionSets';
+import { catechism } from '@/lib/catechism';
 import { startFromButton } from '@/lib/startFromButton';
 import { useBackLayer } from '@/lib/useBackLayer';
 import {
@@ -35,13 +36,11 @@ import {
   type Cam,
 } from '@/lib/gridCamera';
 
-const questions = getAllQuestions();
-
 // Each category has a thin outline round it and its name on the line (design/catechism/categories.html).
-const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
-const categoryOf = (id: number) => CATEGORIES.findIndex((c) => id >= c.from && id <= c.to);
-/** Neighbouring categories alternate between a near-white and a mid tint of the accent blue. */
-const shade = (id: number) => (categoryOf(id) % 2 ? 'hsl(214 52% 76%)' : 'hsl(214 52% 94%)');
+const categories = () => questionSets().filter((s) => s.level === 2);
+const categoryOf = (id: number) => categories().findIndex((c) => id >= c.from && id <= c.to);
+/** Neighbouring categories alternate between a near-white and a mid tint of the accent (app/globals.css). */
+const shade = (id: number) => (categoryOf(id) % 2 ? 'var(--shade-mid)' : 'var(--shade-light)');
 
 const TAP_ZOOM = 3.6;
 // Zoomed in, a box is at most this wide, so a wide screen shows several questions across, not two huge ones.
@@ -81,6 +80,8 @@ export function CatechismScreen({
   /** Opens at this question, and ‹ goes straight back to the page it came from. */
   openAt?: number;
 }) {
+  const [questions] = useState(getAllQuestions);
+  const [cats] = useState(categories);
   const stageRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
@@ -97,6 +98,7 @@ export function CatechismScreen({
   // The proof texts load with this page, not with the app, as they are a third of its download.
   const [scripture, setScripture] = useState<Record<string, string[][]>>({});
   useEffect(() => {
+    if (catechism === 'larger') return; // ponytail: no proofs for the Larger yet; add them with a scripture file of its own
     import('@/lib/scripture.json').then((m) => setScripture(m.default as Record<string, string[][]>));
   }, []);
 
@@ -435,7 +437,7 @@ export function CatechismScreen({
     const name = (e.target as HTMLElement).closest<HTMLElement>('[data-cat]');
     if (name) {
       // Zoom onto the category, its first question near the top left.
-      const { left, top } = boxAt(g, CATEGORIES[Number(name.dataset.cat)].from);
+      const { left, top } = boxAt(g, cats[Number(name.dataset.cat)].from);
       const s = tapZoom(g);
       animate(settle(g, size.w, size.h, { s, p: 0, x: 12 - PAD_X - left * s, y: OPEN_TOP + 30 - PAD_TOP - top * s }), 500);
       return;
@@ -598,11 +600,11 @@ export function CatechismScreen({
             })}
             {/* After the questions, so grid.children[id - 1] is still question id. */}
             <svg className="cat-lines" width={g.gw * F} height={g.gh * F} aria-hidden>
-              {CATEGORIES.map((c) => (
+              {cats.map((c) => (
                 <path key={c.id} d={outlinePath(g, c.from, c.to, 2, 5, F)} />
               ))}
             </svg>
-            {CATEGORIES.map((c, i) => {
+            {cats.map((c, i) => {
               // On the top edge of the first row, or of the step below it when that edge is longer.
               const s = c.from - 1, col = s % g.cols, row = Math.floor(s / g.cols);
               const onStep = Math.floor((c.to - 1) / g.cols) > row && col > g.cols - col;

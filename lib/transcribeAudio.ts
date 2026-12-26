@@ -1,3 +1,5 @@
+import { catechism } from './catechism';
+
 /** `questionId` lets the server prime speech-to-text with that answer's unusual words. */
 export async function transcribeAudio(
   blob: Blob,
@@ -6,7 +8,8 @@ export async function transcribeAudio(
 ): Promise<string> {
   const formData = new FormData();
   formData.append('audio', blob, filename);
-  formData.append('questionId', String(questionId));
+  // ponytail: the server's hints come from the Shorter Catechism, so the Larger's answers get the general ones only.
+  if (catechism !== 'larger') formData.append('questionId', String(questionId));
   return send(formData);
 }
 

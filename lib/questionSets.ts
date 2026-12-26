@@ -1,13 +1,15 @@
 /**
  * Named collections of catechism questions the user can choose to be quizzed
  * on, picked on the Home screen. Each set is a contiguous inclusive id range
- * (the 107 WSC questions are ids 1..107).
+ * (ids 1..107 in the Shorter Catechism, 1..196 in the Larger).
  *
  * The sets nest in four levels, shown as the contents page on Categories:
  * the whole catechism, its two divisions, the larger categories, and the
  * sections from the contents page of the study booklet. A set's parent is the
  * set one level up whose range contains it.
  */
+import { catechism } from './catechism';
+
 export interface QuestionSet {
   id: string;
   label: string; // shown on Categories and as the session title
@@ -19,7 +21,7 @@ export interface QuestionSet {
 
 export const ALL_SET_ID = 'all';
 
-export const QUESTION_SETS: ReadonlyArray<QuestionSet> = [
+const SHORTER_SETS: ReadonlyArray<QuestionSet> = [
   { id: ALL_SET_ID, label: 'Westminster Shorter Catechism', level: 0, from: 1, to: 107 },
 
   // --- divisions ----------------------------------------------------
@@ -85,8 +87,34 @@ export const QUESTION_SETS: ReadonlyArray<QuestionSet> = [
   { id: 's31', label: "The Lord's Prayer", level: 3, from: 100, to: 107 },
 ];
 
+// ponytail: no sections yet; the categories follow the Larger Catechism's own order of topics.
+const LARGER_SETS: ReadonlyArray<QuestionSet> = [
+  { id: ALL_SET_ID, label: 'Westminster Larger Catechism', level: 0, from: 1, to: 196 },
+
+  { id: 'd1', label: 'Division 1: What we are to believe', level: 1, from: 1, to: 90, blurb: 'God, his decrees, the fall, Christ the Mediator, and the benefits of his mediation.' },
+  { id: 'd2', label: 'Division 2: What we are to do', level: 1, from: 91, to: 196, blurb: 'The moral law and the Ten Commandments, the Word, the sacraments and prayer.' },
+
+  { id: 'c1', label: 'Introduction', level: 2, from: 1, to: 5 },
+  { id: 'c2', label: 'God', level: 2, from: 6, to: 11 },
+  { id: 'c3', label: 'Decrees, creation and providence', level: 2, from: 12, to: 20 },
+  { id: 'c4', label: 'The Fall', level: 2, from: 21, to: 29 },
+  { id: 'c5', label: 'The covenant of grace', level: 2, from: 30, to: 35 },
+  { id: 'c6', label: 'Christ the Mediator', level: 2, from: 36, to: 56 },
+  { id: 'c7', label: 'The Church', level: 2, from: 57, to: 64 },
+  { id: 'c8', label: 'Benefits in this life', level: 2, from: 65, to: 81 },
+  { id: 'c9', label: 'Glory', level: 2, from: 82, to: 90 },
+  { id: 'c10', label: 'Moral Law', level: 2, from: 91, to: 98 },
+  { id: 'c11', label: 'Ten Commandments', level: 2, from: 99, to: 152 },
+  { id: 'c12', label: 'Faith, repentance and the Word', level: 2, from: 153, to: 160 },
+  { id: 'c13', label: 'Sacraments', level: 2, from: 161, to: 177 },
+  { id: 'c14', label: 'Prayer', level: 2, from: 178, to: 196 },
+];
+
+/** The current catechism's sets (lib/catechism.ts), from the largest level down. */
+export const questionSets = (): ReadonlyArray<QuestionSet> => (catechism === 'larger' ? LARGER_SETS : SHORTER_SETS);
+
 export function questionSetById(id: string): QuestionSet {
-  return QUESTION_SETS.find((s) => s.id === id) ?? QUESTION_SETS[0];
+  return questionSets().find((s) => s.id === id) ?? questionSets()[0];
 }
 
 /** Size (question count) of a set. */
@@ -105,12 +133,12 @@ export function idsForQuestionSet(id: string): number[] {
 
 /** Sets one level down whose range sits inside this set's range. */
 export function childSets(parent: QuestionSet): QuestionSet[] {
-  return QUESTION_SETS.filter(
+  return questionSets().filter(
     (s) => s.level === parent.level + 1 && s.from >= parent.from && s.to <= parent.to,
   );
 }
 
-const LAST_ID = QUESTION_SETS[0].to;
+const lastId = () => questionSets()[0].to;
 
 /**
  * What the review page's Next runs after a session. A session titled after a
@@ -123,14 +151,14 @@ export function nextSession(title: string, ids: number[]): { title: string; ids:
   const max = Math.max(...ids);
   // Labels can repeat ("Salvation"), so the set must also hold the session's questions:
   // all of them first, else (after a retry) just these.
-  const named = QUESTION_SETS.filter((s) => s.label === title && ids.every((id) => id >= s.from && id <= s.to));
+  const named = questionSets().filter((s) => s.label === title && ids.every((id) => id >= s.from && id <= s.to));
   const set = named.find((s) => s.to - s.from + 1 === ids.length) ?? named[0];
   if (set) {
-    const next = QUESTION_SETS.find((s) => s.level === set.level && s.from === set.to + 1);
+    const next = questionSets().find((s) => s.level === set.level && s.from === set.to + 1);
     return next ? { title: next.label, ids: idsForQuestionSet(next.id) } : null;
   }
-  if (max >= LAST_ID) return null;
-  const to = Math.min(LAST_ID, max + ids.length);
+  if (max >= lastId()) return null;
+  const to = Math.min(lastId(), max + ids.length);
   const next = Array.from({ length: to - max }, (_, i) => max + 1 + i);
   return { title: next.length === 1 ? `Question ${next[0]}` : `Questions ${next[0]}–${to}`, ids: next };
 }
@@ -143,15 +171,15 @@ export function setsCovering(ids: number[]): QuestionSet[] {
   const have = new Set(ids);
   const out: QuestionSet[] = [];
   const within = (id: number) => out.some((s) => id >= s.from && id <= s.to);
-  // QUESTION_SETS runs from the largest level down, so a larger area is taken first.
-  for (const s of QUESTION_SETS) {
+  // questionSets() runs from the largest level down, so a larger area is taken first.
+  for (const s of questionSets()) {
     if (within(s.from)) continue;
     let whole = true;
     for (let i = s.from; i <= s.to && whole; i++) whole = have.has(i);
     if (whole) out.push(s);
   }
   for (const id of ids) {
-    const section = QUESTION_SETS.find((s) => s.level === 3 && id >= s.from && id <= s.to);
+    const section = questionSets().find((s) => s.level === 3 && id >= s.from && id <= s.to);
     if (section && !within(id)) out.push(section);
   }
   return out.sort((a, b) => a.from - b.from);

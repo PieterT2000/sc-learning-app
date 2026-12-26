@@ -7,7 +7,9 @@
  * Streak figures are recorded but not shown: the streak and badge UI is hidden
  * until it's properly designed.
  */
-import seedQuestions from './seed.json';
+import shorterQuestions from './seed.json';
+import largerQuestions from './seed-larger.json';
+import { catechism, storageKey } from './catechism';
 import {
   DEFAULT_LISTEN_WAIT,
   DEFAULT_NEXT_WAIT,
@@ -121,10 +123,10 @@ function migrateLegacy(raw: string): ProgressState {
 export function loadProgress(): ProgressState {
   if (typeof window === 'undefined') return emptyState();
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    const raw = window.localStorage.getItem(storageKey(STORAGE_KEY));
     if (raw) return { ...emptyState(), ...(JSON.parse(raw) as Partial<ProgressState>) };
     // First run on v4: carry over v1 progress (the v1 key is left in place).
-    const legacy = window.localStorage.getItem(LEGACY_STORAGE_KEY);
+    const legacy = window.localStorage.getItem(storageKey(LEGACY_STORAGE_KEY));
     if (legacy) return migrateLegacy(legacy);
   } catch {
     // unreadable or blocked storage
@@ -135,7 +137,7 @@ export function loadProgress(): ProgressState {
 export function saveProgress(state: ProgressState): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    window.localStorage.setItem(storageKey(STORAGE_KEY), JSON.stringify(state));
   } catch (err) {
     // Storage full: the old attempts' word chips are most of it, so let them go and keep the medals.
     // Blocked storage (a private window) throws too, but dropping chips there would only lose them.
@@ -143,7 +145,7 @@ export function saveProgress(state: ProgressState): void {
     if (!full) return; // progress isn't kept
     while (dropOldChips(state)) {
       try {
-        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        window.localStorage.setItem(storageKey(STORAGE_KEY), JSON.stringify(state));
         return;
       } catch {
         // still too big: drop more
@@ -165,12 +167,12 @@ export function dropOldChips(state: ProgressState): boolean {
   return withChips.length > 0;
 }
 
-/** Clears every medal and attempt. Settings are kept. */
+/** Clears every medal and attempt in the current catechism. Settings are kept. */
 export function resetProgress(): void {
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(storageKey(STORAGE_KEY));
     // Otherwise the old data would be carried over again on the next load.
-    window.localStorage.removeItem(LEGACY_STORAGE_KEY);
+    window.localStorage.removeItem(storageKey(LEGACY_STORAGE_KEY));
   } catch {
     // blocked storage - nothing was kept anyway
   }
@@ -190,7 +192,7 @@ export function isSlipping(state: ProgressState, questionId: number): boolean {
 
 export function getMarkCounts(
   state: ProgressState,
-  ids: number[] = allQuestions.map((q) => q.id)
+  ids: number[] = getAllQuestions().map((q) => q.id)
 ): Record<Mark, number> {
   const counts: Record<Mark, number> = { new: 0, none: 0, bronze: 0, silver: 0, gold: 0 };
   for (const id of ids) counts[questionMark(state, id)]++;
@@ -401,10 +403,9 @@ export interface CatechismQuestion {
   answer: string;
 }
 
-const allQuestions = seedQuestions as CatechismQuestion[];
-
+/** The current catechism's questions (lib/catechism.ts). */
 export function getAllQuestions(): CatechismQuestion[] {
-  return allQuestions;
+  return catechism === 'larger' ? largerQuestions : shorterQuestions;
 }
 
 /**
@@ -418,7 +419,8 @@ export function getAllQuestions(): CatechismQuestion[] {
 export function getSessionQuestions(allowedIds?: number[], inOrder = false): CatechismQuestion[] {
   const state = loadProgress();
   const allow = allowedIds && allowedIds.length > 0 ? new Set(allowedIds) : null;
-  const pool = allow ? allQuestions.filter((q) => allow.has(q.id)) : allQuestions;
+  const all = getAllQuestions();
+  const pool = allow ? all.filter((q) => allow.has(q.id)) : all;
   const total = pool.length;
   if (total === 0) return [];
 
@@ -433,5 +435,5 @@ export function getSessionQuestions(allowedIds?: number[], inOrder = false): Cat
 }
 
 export function getTotalQuestions(): number {
-  return allQuestions.length;
+  return getAllQuestions().length;
 }

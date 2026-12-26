@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { WindowScreens } from '@/components/WindowScreens';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
 import { useBackLayer } from '@/lib/useBackLayer';
+import { savedCatechism, setCatechism, type CatechismId } from '@/lib/catechism';
 import { getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { clearReports } from '@/lib/gradeReport';
@@ -22,8 +23,30 @@ function BackLayer({ close }: { close: () => void }) {
   return null;
 }
 
+const CATECHISMS: { id: CatechismId; name: string }[] = [
+  { id: 'shorter', name: 'Shorter Catechism' },
+  { id: 'larger', name: 'Larger Catechism' },
+];
+/** How far a finger must move sideways on Home to switch catechism, in pixels. */
+const SWIPE_PX = 60;
+
 export default function Home() {
   const [view, setView] = useState<View>('home');
+  // The catechism shown (lib/catechism.ts). Home swipes left to the Larger and right back to the Shorter.
+  const [which, setWhich] = useState<CatechismId>('shorter');
+  useEffect(() => {
+    const saved = savedCatechism();
+    setCatechism(saved);
+    setWhich(saved);
+  }, []);
+  const switchTo = (id: CatechismId) => {
+    if (id === which) return;
+    goTo(() => {
+      setCatechism(id);
+      setWhich(id);
+    }, id === 'larger' ? 'forward' : 'back');
+  };
+  const swipe = useRef<{ x: number; y: number; done: boolean } | null>(null);
   const [sessionTitle, setSessionTitle] = useState('');
   const [sessionQuestions, setSessionQuestions] = useState<CatechismQuestion[]>([]);
   const [summaryAnswers, setSummaryAnswers] = useState<SessionAnswer[]>([]);
@@ -163,10 +186,28 @@ export default function Home() {
 
   return (
     // On a wide screen each page lays itself out across this width (two columns, mostly).
-    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10 lg:pb-10 lg:max-w-[1280px] lg:px-10">
+    <main
+      onPointerDown={(e) => {
+        swipe.current = view === 'home' && e.isPrimary ? { x: e.clientX, y: e.clientY, done: false } : null;
+      }}
+      onPointerUp={(e) => {
+        const s = swipe.current;
+        if (!s) return;
+        const dx = e.clientX - s.x, dy = e.clientY - s.y;
+        if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+        s.done = true;
+        switchTo(dx < 0 ? 'larger' : 'shorter');
+      }}
+      // The click that ends a swipe mustn't also open the window or a link under the finger.
+      onClickCapture={(e) => {
+        if (swipe.current?.done) e.stopPropagation();
+        swipe.current = null;
+      }}
+      className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10 lg:pb-10 lg:max-w-[1280px] lg:px-10">
       {/* One element for both, so the window moves between them instead of being redrawn. */}
       {(view === 'home' || view === 'progress') && (
         <WindowScreens
+          key={which}
           mode={view === 'home' ? 'home' : 'window'}
           onOpenWindow={() => setView('progress')}
           onBack={() => setView('home')}
@@ -181,6 +222,24 @@ export default function Home() {
           onOpenSettings={() => goTo(() => setView('settings'), 'forward')}
           onOpenQuestion={openCatechismAt}
         />
+      )}
+
+      {/* Which catechism Home shows, and a way to switch without swiping. */}
+      {view === 'home' && (
+        <nav aria-label="Catechism" className="fixed inset-x-0 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 flex justify-center gap-1">
+          {CATECHISMS.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              aria-label={c.name}
+              aria-current={c.id === which ? 'page' : undefined}
+              onClick={() => switchTo(c.id)}
+              className="flex h-6 w-6 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
+            >
+              <span className={`h-2 w-2 rounded-full ${c.id === which ? 'bg-accent' : 'bg-line'}`} />
+            </button>
+          ))}
+        </nav>
       )}
 
       {view === 'settings' && SettingsScreen && (

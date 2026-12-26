@@ -7,7 +7,6 @@ import { useBackLayer } from '@/lib/useBackLayer';
 import { useTapGuard } from '@/lib/useTapGuard';
 import { Medal } from './Medal';
 
-const QUESTIONS = getAllQuestions();
 
 /** Bottom padding for a page under the card: enough to scroll its last row clear of it. */
 export const POPUP_ROOM = 'pb-[calc(var(--popup-h,0px)+80px)]';
@@ -95,7 +94,7 @@ export function QuestionPopup({
               >
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] font-semibold leading-snug text-ink">
-                    <span className="text-accent">{id}.</span> {QUESTIONS.find((q) => q.id === id)?.question}
+                    <span className="text-accent">{id}.</span> {getAllQuestions().find((q) => q.id === id)?.question}
                   </span>
                   <span className="mt-1.5 flex items-center">
                     {mark === 'new' ? <span className="text-[13px] text-muted">Not tried</span> : <Medal level={mark} size={20} />}

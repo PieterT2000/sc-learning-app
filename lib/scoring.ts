@@ -8,6 +8,8 @@
  *   none   - more key ideas are missing
  */
 import dictionary from './gradingDictionary.json';
+import largerSeed from './seed-larger.json';
+import { catechism } from './catechism';
 import { wordLevelDiff } from './wordDiff';
 import { findCorrections, type Correction } from './corrections';
 import {
@@ -201,13 +203,17 @@ export function inOrder(phrases: string[], text: string): boolean {
 // --- grading ----------------------------------------------------------------
 
 const ENTRIES = new Map(dictionary.questions.map((q) => [q.id, q]));
+// ponytail: the Larger Catechism has no key ideas yet, so its answers are Gold (word for word) or no grade.
+// Silver and Bronze come with its own entries in a grading dictionary.
+const LARGER = new Map(largerSeed.map((q) => [q.id, { answer: q.answer, ideas: [] as Idea[] }]));
+const entryFor = (id: number) => (catechism === 'larger' ? LARGER : ENTRIES).get(id);
 
 /**
  * The old or unusual words in a question's answer, to prime speech-to-text
  * with - so that "hath" isn't written down as "has" and cost a Gold.
  */
 export function hardWordsFor(questionId: number): string[] {
-  const entry = ENTRIES.get(questionId);
+  const entry = entryFor(questionId);
   if (!entry) return [];
   const inAnswer = new Set(toWords(entry.answer, exactKey).map((w) => w.key));
   const old = dictionary.oldForms.flatMap((group) => group.slice(1));
@@ -229,7 +235,7 @@ export function hardWordsFor(questionId: number): string[] {
 const countNegations = (words: Word[]) => words.filter((w) => NEGATIONS.has(w.key)).length;
 
 export function gradeAnswer(question: { id: number }, heard: string): Grade {
-  const entry = ENTRIES.get(question.id);
+  const entry = entryFor(question.id);
   if (!entry) throw new Error(`No grading entry for question ${question.id}`);
   const spoken = fixMisheard(heard, entry.answer);
   const ideas: Idea[] = entry.ideas;
@@ -282,6 +288,7 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
 
   let level: Level = 'none';
   if (exact) level = 'gold';
+  else if (catechism === 'larger') level = 'none';
   else if (negated) level = 'none';
   else if (ordered) level = 'silver';
   // Bronze may miss one key idea, unless the answer has only one.
@@ -303,7 +310,9 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
     wordChanges: spokenCorrections(corrections),
   };
 
-  return { ...facts, diffs, feedback: templateFeedback(facts, entry.answer, corrections, ownWords) };
+  // With no key ideas to name, the Larger's feedback is what kept it from word perfect.
+  const feedback = catechism === 'larger' && !exact ? facts.wordChanges : templateFeedback(facts, entry.answer, corrections, ownWords);
+  return { ...facts, diffs, feedback };
 }
 
 /** The first few corrections, then a note that there are more. */

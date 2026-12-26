@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Attempt, type ProgressState } from '@/lib/progressStore';
 import { loadSessions } from '@/lib/sessionStore';
+import { catechism } from '@/lib/catechism';
 import { MARK_STYLE } from './markStyles';
 import { Medal } from './Medal';
 import { WordChips } from './WordChips';
 
-const questions = getAllQuestions();
 const dateOf = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
@@ -100,9 +100,10 @@ export function QuestionDetails({
   // The proof texts, shown under the answer on a wide screen.
   const [refs, setRefs] = useState<string[][]>([]);
   useEffect(() => {
+    if (catechism === 'larger') return; // no proofs for the Larger yet
     import('@/lib/scripture.json').then((m) => setRefs((m.default as Record<string, string[][]>)[id] ?? []));
   }, [id]);
-  const q = questions.find((x) => x.id === id)!;
+  const q = getAllQuestions().find((x) => x.id === id)!;
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-page">

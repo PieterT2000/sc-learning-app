@@ -20,7 +20,7 @@
  * The numbers below are the ones to change to tune it. Self-test: `npm run test:jumpin`.
  */
 import { LEVEL_RANK, type Level } from './levels';
-import { QUESTION_SETS } from './questionSets';
+import { questionSets } from './questionSets';
 import type { ProgressState } from './progressStore';
 import { unreached, type SessionRecord } from './sessionStore';
 
@@ -43,7 +43,6 @@ export const STALE_EXTRA = 1;
 /** What a question just practised needs, as a share of the above. */
 export const JUST_PRACTISED_SHARE = 0.25;
 
-const TOTAL = QUESTION_SETS[0].to;
 const DAY = 24 * 60 * 60 * 1000;
 const HOUR = 60 * 60 * 1000;
 
@@ -80,7 +79,7 @@ export function rangeLabel(ids: number[]): string {
 export function titleFor(ids: number[]): string {
   const sorted = [...new Set(ids)].sort((a, b) => a - b);
   const [from, to] = [sorted[0], sorted[sorted.length - 1]];
-  const area = QUESTION_SETS.find((s) => s.level > 0 && s.from === from && s.to === to && to - from + 1 === sorted.length);
+  const area = questionSets().find((s) => s.level > 0 && s.from === from && s.to === to && to - from + 1 === sorted.length);
   if (area) return area.label;
   return sorted.length === 1 ? `Question ${from}` : `Questions ${from}–${to}`;
 }
@@ -128,6 +127,7 @@ function describe(needs: Need[]): string {
 
 export function recommendJumpIn(state: ProgressState, sessions: SessionRecord[], date: Date = new Date()): JumpIn {
   const now = date.getTime();
+  const TOTAL = questionSets()[0].to;
   const tried = Object.entries(state.questions).map(([id, s]) => ({ id: Number(id), at: s.lastAt ? Date.parse(s.lastAt) : 0 }));
 
   // 1. Nothing answered yet.

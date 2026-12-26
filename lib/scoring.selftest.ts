@@ -15,6 +15,8 @@ import { replaceWord, suggestionsFor } from './mishearings';
 import { pauseAroundQuotes, commasAroundQuotes } from './speechPauses';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
+import largerSeed from './seed-larger.json';
+import { setCatechism } from './catechism';
 
 let failures = 0;
 function check(name: string, cond: boolean, detail?: unknown) {
@@ -287,6 +289,20 @@ console.log('misheard words (grading and edit screen suggestions)');
   check('grading forgives "eight" for "eat"', grade(12, ans(12).replace(/\beat\b/, 'eight')).level === 'gold');
   check('no "their" suggestion where the answer has "there"', suggestionsFor('there', ans(5)).length === 0);
   check('phrase entries ("a state") give no edit-screen suggestion', suggestionsFor('state', ans(19)).length === 0);
+}
+
+console.log('Larger Catechism: Gold or no grade');
+{
+  setCatechism('larger');
+  const q99 = largerSeed.find((q) => q.id === 99)!;
+  check('all 196 questions, numbered in order', largerSeed.length === 196 && largerSeed.every((q, i) => q.id === i + 1));
+  check('word for word is Gold', gradeAnswer(q99, q99.answer).level === 'gold');
+  const short = gradeAnswer(q99, q99.answer.replace('perfect', 'good'));
+  check('one word wrong is no grade, not Silver', short.level === 'none');
+  check('...and the feedback says which word', short.feedback.includes('perfect'), short.feedback);
+  check('Shorter Q1 is not used for Larger Q1', gradeAnswer({ id: 1 }, seed[0].answer).level === 'none');
+  setCatechism('shorter');
+  check('switching back grades the Shorter again', gradeAnswer({ id: 1 }, seed[0].answer).level === 'gold');
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);

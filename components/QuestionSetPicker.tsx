@@ -16,8 +16,6 @@ const tree = (s: QuestionSet): QuestionSet[] => [s, ...childSets(s).flatMap(tree
 const inside = (a: QuestionSet, b: QuestionSet) =>
   a.id !== b.id && a.level > b.level && a.from >= b.from && a.to <= b.to;
 
-const LINES = tree(questionSetById(ALL_SET_ID));
-
 const LINE = [
   'text-[17px] italic mb-1.5',
   'mt-4 text-xs uppercase tracking-[1.6px]',
@@ -46,6 +44,7 @@ export function QuestionSetPicker({
   chooseFirst?: string[];
 }) {
   const wide = useWide();
+  const [lines] = useState(() => tree(questionSetById(ALL_SET_ID)));
   const [chosenIds, setChosenIds] = useState<string[]>(chooseFirst);
   const [progress, setProgress] = useState<ProgressState | null>(null);
   useEffect(() => setProgress(loadProgress()), []);
@@ -64,7 +63,7 @@ export function QuestionSetPicker({
   // Of the lines in between, the smallest areas: a larger one would take in more than was between them.
   const shiftPick = (i: number) => {
     const a = anchor.current ?? i;
-    const span = LINES.slice(Math.min(a, i), Math.max(a, i) + 1);
+    const span = lines.slice(Math.min(a, i), Math.max(a, i) + 1);
     const add = span.filter((s) => !span.some((o) => inside(o, s)));
     setChosenIds((ids) => [
       ...ids.filter((id) => { const o = questionSetById(id); return !add.some((s) => s.id === id || inside(o, s) || inside(s, o)); }),
@@ -127,7 +126,7 @@ export function QuestionSetPicker({
 
       {/* On a wide screen in two columns, so most of the contents fit on the screen. */}
       <div className="lg:col-start-1 lg:row-start-2 lg:columns-2 lg:gap-10 lg:pl-3 lg:[&>button]:break-inside-avoid">
-      {LINES.map((s, i) => {
+      {lines.map((s, i) => {
         const sel = chosenIds.includes(s.id);
         const within = chosen.some((c) => inside(s, c));
         return (

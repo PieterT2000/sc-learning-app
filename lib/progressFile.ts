@@ -6,18 +6,21 @@
 import { loadProgress, saveProgress, type Attempt, type ProgressState, type QuestionStats } from './progressStore';
 import { loadSessions, saveSessions, type SessionRecord } from './sessionStore';
 import { LEVEL_RANK } from './levels';
+import { catechism, type CatechismId } from './catechism';
 
 const APP = 'catechism-voice';
 
 export interface ProgressFile {
   app: typeof APP;
   exportedAt: string;
+  /** Which catechism it holds; missing in files from before the Larger Catechism, which are the Shorter's. */
+  catechism?: CatechismId;
   progress: ProgressState;
   sessions: SessionRecord[];
 }
 
 export function exportProgress(now = new Date()): ProgressFile {
-  return { app: APP, exportedAt: now.toISOString(), progress: loadProgress(), sessions: loadSessions() };
+  return { app: APP, exportedAt: now.toISOString(), catechism, progress: loadProgress(), sessions: loadSessions() };
 }
 
 /** Reads an exported file's text; throws with a message fit to show if it isn't one. */
@@ -32,6 +35,8 @@ export function parseProgressFile(text: string): ProgressFile {
     throw new Error("That file isn't a progress export.");
   }
   if (f.progress.version !== 4) throw new Error('That file is from a different version of the app.');
+  if ((f.catechism ?? 'shorter') !== catechism)
+    throw new Error(`That file is for the ${f.catechism === 'larger' ? 'Larger' : 'Shorter'} Catechism. Swipe to it on Home and import it there.`);
   return f as ProgressFile;
 }
 

@@ -22,6 +22,7 @@ import {
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
 import { logEvent } from '@/lib/sessionStore';
 import { isFlagged, reportKey, toggleReport, type GradeReport } from '@/lib/gradeReport';
+import { catechism } from '@/lib/catechism';
 import { hasMouse } from '@/lib/hasMouse';
 import { WordChips } from './WordChips';
 import { Medal } from './Medal';
@@ -122,7 +123,7 @@ export const GradeBar = memo(function GradeBar({
           <span
             key={q.id}
             className={`flex-1 rounded-sm transition-colors duration-500 ${isCurrent ? 'h-[9px]' : 'h-[5px]'} ${
-              isCurrent && waiting ? 'bg-white shadow-[inset_0_0_0_2px_#3d5a80]' : g ? MARK_STYLE[g].fill : 'bg-[#e4e1da]'
+              isCurrent && waiting ? 'bg-white shadow-[inset_0_0_0_2px_rgb(var(--accent))]' : g ? MARK_STYLE[g].fill : 'bg-[#e4e1da]'
             }`}
           />
         );
@@ -176,7 +177,7 @@ export const SessionRail = memo(function SessionRail({
                     <Medal level={g} size={18} />
                   ) : (
                     <span
-                      className={`h-2.5 w-2.5 rounded-full ${i === current ? 'bg-white shadow-[inset_0_0_0_2px_#3d5a80]' : 'bg-[#e4e1da]'}`}
+                      className={`h-2.5 w-2.5 rounded-full ${i === current ? 'bg-white shadow-[inset_0_0_0_2px_rgb(var(--accent))]' : 'bg-[#e4e1da]'}`}
                       aria-hidden
                     />
                   )}
@@ -1013,8 +1014,8 @@ export function HandsFreeMode({
 
     // 0–460: the dot glides up and opens into the empty loader ring.
     run(dot, [
-      { ...from, opacity: 1, background: '#3d5a80', boxShadow: 'inset 0 0 0 0 #e4e1da' },
-      { ...loaderBox, opacity: 1, background: 'rgba(61,90,128,0)', boxShadow: 'inset 0 0 0 4px #e4e1da' },
+      { ...from, opacity: 1, background: 'rgb(var(--accent))', boxShadow: 'inset 0 0 0 0 #e4e1da' },
+      { ...loaderBox, opacity: 1, background: 'rgb(var(--accent) / 0)', boxShadow: 'inset 0 0 0 4px #e4e1da' },
     ], 460, 0, 'both', glide);
     hide(dot, 460);
     show(loader, 460);
@@ -1032,8 +1033,8 @@ export function HandsFreeMode({
     run(sub, [{ opacity: 1 }, { opacity: 0 }], 160, 1460, 'forwards');
     hide(loader, 1460);
     run(ring, [
-      { ...loaderBox, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
-      { ...orbBox, opacity: 1, boxShadow: 'inset 0 0 0 4px #3d5a80' },
+      { ...loaderBox, opacity: 1, boxShadow: 'inset 0 0 0 4px rgb(var(--accent))' },
+      { ...orbBox, opacity: 1, boxShadow: 'inset 0 0 0 4px rgb(var(--accent))' },
     ], 520, 1460, 'forwards', glide);
     show(title, 1900, 'both'); // nothing else hides it before then
     hide(name, 1900);
@@ -1224,10 +1225,10 @@ export function HandsFreeMode({
     fly
       .animate(
         [
-          { ...at(a.left, a.top, a.width, a.height), borderRadius: '50%', background: 'rgba(61,90,128,0)', boxShadow: 'inset 0 0 0 4px #3d5a80' },
-          { ...at(cx - 7, cy - 7, 14, 14), borderRadius: '50%', background: '#3d5a80', boxShadow: 'inset 0 0 0 7px #3d5a80', offset: 0.35 },
+          { ...at(a.left, a.top, a.width, a.height), borderRadius: '50%', background: 'rgb(var(--accent) / 0)', boxShadow: 'inset 0 0 0 4px rgb(var(--accent))' },
+          { ...at(cx - 7, cy - 7, 14, 14), borderRadius: '50%', background: 'rgb(var(--accent))', boxShadow: 'inset 0 0 0 7px rgb(var(--accent))', offset: 0.35 },
           // The caret's spot: the box's border and padding, on its first line.
-          { ...at(f.left + 17.5, f.top + 19, 2, 21), borderRadius: '1px', background: '#3d5a80', boxShadow: 'inset 0 0 0 1px #3d5a80' },
+          { ...at(f.left + 17.5, f.top + 19, 2, 21), borderRadius: '1px', background: 'rgb(var(--accent))', boxShadow: 'inset 0 0 0 1px rgb(var(--accent))' },
         ],
         { duration: 720, easing: 'cubic-bezier(.45,0,.2,1)', fill: 'forwards' }
       )
@@ -1461,7 +1462,7 @@ export function HandsFreeMode({
                     phase === 'result' && !nextWaitMs(applied.nextWait) ? 'opacity-0' : ''
                   }`}
                   style={{
-                    background: `conic-gradient(${grey ? '#a3a3a3' : '#3d5a80'} 0 ${ring * 100}%, #e4e1da ${ring * 100}% 100%)`,
+                    background: `conic-gradient(${grey ? '#a3a3a3' : 'rgb(var(--accent))'} 0 ${ring * 100}%, #e4e1da ${ring * 100}% 100%)`,
                   }}
                 >
                   <div className={`absolute rounded-full bg-page transition-all ${MOVE}`} style={{ inset: orb.rw }} />
@@ -1469,7 +1470,7 @@ export function HandsFreeMode({
                 {/* The narrator's ring is solid; it fades to the listening ring's track as it grows. */}
                 <div
                   className={`absolute inset-0 rounded-full transition-all ${MOVE} ${narrating ? '' : 'opacity-0'}`}
-                  style={{ boxShadow: `inset 0 0 0 ${orb.rw}px ${grey ? '#a3a3a3' : '#3d5a80'}` }}
+                  style={{ boxShadow: `inset 0 0 0 ${orb.rw}px ${grey ? '#a3a3a3' : 'rgb(var(--accent))'}` }}
                 />
               </div>
               <div
@@ -1555,7 +1556,7 @@ export function HandsFreeMode({
                     </p>
                   )}
                   {applied.showMarked && (
-                    <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
+                    <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={catechism === 'larger' ? undefined : { on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
                   )}
                   {applied.showCorrect && (
                     <div className={`border-l-[3px] border-line py-1 pl-3 ${applied.showMarked ? 'mt-3' : ''}`}>
@@ -1613,7 +1614,7 @@ export function HandsFreeMode({
                 cy="32"
                 r="28"
                 fill="none"
-                stroke="#3d5a80"
+                style={{ stroke: 'rgb(var(--accent))' }}
                 strokeWidth="4"
                 strokeLinecap="round"
                 strokeDasharray="176"

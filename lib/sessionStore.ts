@@ -11,6 +11,7 @@
  * The questions these records answer are in docs/session-history.md.
  */
 import { loadSettings } from './progressStore';
+import { storageKey } from './catechism';
 import type { Level } from './levels';
 
 const STORAGE_KEY = 'catechism-voice-sessions-v1';
@@ -58,7 +59,7 @@ export interface SessionRecord {
 export function loadSessions(): SessionRecord[] {
   if (typeof window === 'undefined') return [];
   try {
-    return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? '[]') as SessionRecord[];
+    return JSON.parse(window.localStorage.getItem(storageKey(STORAGE_KEY)) ?? '[]') as SessionRecord[];
   } catch {
     return [];
   }
@@ -66,7 +67,7 @@ export function loadSessions(): SessionRecord[] {
 
 export function saveSessions(sessions: SessionRecord[]): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(sessions));
+    window.localStorage.setItem(storageKey(STORAGE_KEY), JSON.stringify(sessions));
   } catch {
     // storage full or blocked - the session just isn't kept
   }
@@ -74,7 +75,7 @@ export function saveSessions(sessions: SessionRecord[]): void {
 
 export function clearSessions(): void {
   try {
-    window.localStorage.removeItem(STORAGE_KEY);
+    window.localStorage.removeItem(storageKey(STORAGE_KEY));
   } catch {
     // blocked storage - nothing was kept anyway
   }

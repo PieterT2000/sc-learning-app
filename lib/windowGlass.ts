@@ -8,13 +8,25 @@
  * come with their own design step (design/window/design-plan.md, steps 4 and 5).
  */
 import { lowestMedal, questionMark, type Mark, type ProgressState } from './progressStore';
-import { QUESTION_SETS } from './questionSets';
+import { questionSets } from './questionSets';
+import { catechism } from './catechism';
+import { BAR, C, CIRCLE, FRAME, ovalMaps, RX } from './ovalWindow';
 
-export const TOTAL = 107;
-export const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
-export const SECTIONS = QUESTION_SETS.filter((s) => s.level === 3);
+/** The current catechism's questions, petals (its categories) and petal pieces (its sections, or the categories again where it has none). */
+export const total = () => questionSets()[0].to;
+export const categories = () => questionSets().filter((s) => s.level === 2);
+export const sections = () => {
+  const s = questionSets().filter((s) => s.level === 3);
+  return s.length ? s : categories();
+};
+// Where each piece's progress sits in the 256-wide texture: the panes from 0, then the petals, the centre and the petal pieces.
+// For the Shorter Catechism these are 110, 120 and 128.
+const slots = () => {
+  const cat0 = total() + 3, centre = cat0 + categories().length + 1;
+  return { cat0, centre, sec0: centre + 8 };
+};
 
-/** Every question from `from` to `to` is picked: its petal piece (or the centre, for all 107) lights up and is outlined. */
+/** Every question from `from` to `to` is picked: its petal piece (or the centre, for every question) lights up and is outlined. */
 export function covers(selected: ReadonlySet<number> | undefined, { from, to }: { from: number; to: number }): boolean {
   if (!selected?.size) return false;
   for (let id = from; id <= to; id++) if (!selected.has(id)) return false;
@@ -35,13 +47,47 @@ function hsl(h: number, s: number, l: number) {
 /** The approved medal glass colours. The coins take their metal from these too. */
 const MEDALS = { bronze: hsl(18, 33, 44), silver: hsl(199, 13, 64), gold: hsl(46, 37, 47) };
 
+/** The Larger Catechism's window is the oval (lib/ovalWindow.ts); the Shorter's is round. */
+const isOval = () => catechism === 'larger';
+
+/**
+ * The oval's pieces, from the map lib/ovalWindow.ts makes. The broad lead (the frame, and the bands round
+ * each circle and round its ring) is worked out here instead, so it can be shaped like the round window's.
+ */
+const ovalGeo = (whole: number) => `
+Hit geo(vec2 p){
+  Hit h; h.metal = 0.; h.lead = 1.; h.blob = 1.; h.id = -1.; h.g = 0.; h.x = 0.; h.ring = 0.; h.sel = 0.; h.o = vec2(0.); h.coin = 0.;
+  float ro = edgeR(p);
+  if (ro > ${FRAME}) { h.metal = 1.; h.x = (ro - ${FRAME})/(1. - ${FRAME}); return h; }
+  vec2 o = vec2(0., p.y >= 0. ? ${C} : -${C});
+  float d = length(p - o);
+  if (d < ${CIRCLE.out} && d > ${CIRCLE.band}) { h.metal = 1.; h.ring = 1.; h.o = o; h.x = (d - ${CIRCLE.band})/${(CIRCLE.out - CIRCLE.band).toFixed(4)}; return h; }
+  if (d < ${CIRCLE.ringIn} && d > ${CIRCLE.innerBand}) { h.metal = 1.; h.ring = 1.; h.o = o; h.x = (d - ${CIRCLE.innerBand})/${(CIRCLE.ringIn - CIRCLE.innerBand).toFixed(4)}; return h; }
+  if (d >= ${CIRCLE.out} && abs(p.y) < ${BAR}) { h.metal = 1.; h.ring = 1.; h.o = vec2(p.x, -${BAR}); h.x = (p.y + ${BAR})/${2 * BAR}; return h; }   // the bar across the middle
+  vec2 uv = p*.5 + .5;
+  vec4 m = texture2D(pieceMap, uv), dd = texture2D(distMap, uv);
+  h.id = floor(m.r*255. + .5); h.g = grade(h.id); h.sel = cell(h.id).g;
+  h.lead = dd.r*.255; h.blob = dd.g*.255;
+  if (m.g > .5) {   // a circle's centre: its division's glass, or once every question has a medal, the coin
+    h.o = o; h.lead = (${CIRCLE.centre} - d)*1.6; h.blob = 1.;
+    if (h.g < 1.5) h.g = 0.;
+    if (grade(${whole}.) > 1.5) { h.coin = 1.; h.g = grade(${whole}.); h.sel = max(h.sel, cell(${whole}.).g); }
+  }
+  return h;
+}`;
+// ponytail: the oval fades in as one piece; building it piece by piece comes with its design session.
+const OVAL_ASSEMBLE = `
+vec2 assemble(vec2 p, out float fade, out float flash){ fade = ease(build/.9); flash = 0.; return p; }`;
+let ovalMapCache: ReturnType<typeof ovalMaps> | null = null;
+const OVAL_MAP_SIZE = 1024;
+
 const VS = 'attribute vec2 p; varying vec2 vUv; void main(){ vUv = p*.5+.5; gl_Position = vec4(p,0.,1.); }';
-const FS = `
+const fragmentShader = (n = total(), nc = categories().length, ns = sections().length, { cat0, centre, sec0 } = slots(), oval = isOval()) => `
 precision highp float;
 varying vec2 vUv;
 uniform vec2 res, tilt; uniform float t, anySel, build;
-uniform sampler2D prog, emblem;
-uniform float cb[${CATEGORIES.length + 1}], sb[${SECTIONS.length + 1}];
+uniform sampler2D prog, emblem${oval ? ', pieceMap, distMap' : ''};
+uniform float cb[${nc + 1}], sb[${ns + 1}];
 uniform vec3 mB, mS, mG;
 
 const float TAU = 6.2831853;
@@ -56,6 +102,8 @@ const vec2 sunPos = vec2(.34, .45); const float sunAmt = .7, cover = .5;
 // ponytail: tuned by eye; lower SKY_ZOOM to zoom in further, raise SKY_SHIFT for more depth
 const float SKY_ZOOM = .75, SKY_SHIFT = .3;
 vec2 LD2;   // where the light comes from; it moves as the window tilts
+// How far out a point is: 1 at the window's outer edge.
+float edgeR(vec2 p){ return ${oval ? `length(p/vec2(${RX}, 1.))` : 'length(p)'}; }
 
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float h11(float x){ return fract(sin(x*127.1)*43758.5453); }
@@ -87,11 +135,11 @@ vec3 sky(vec2 q){
 }
 
 // What a point is: broad lead (metal = 1) or glass with its nearest thin lead, solder joint, piece id and whether it is picked.
-struct Hit { float metal; float lead; float blob; float id; float g; float x; float ring; float sel; };
-Hit geo(vec2 p){
-  Hit h; h.metal = 0.; h.lead = 1.; h.blob = 1.; h.id = -1.; h.g = 0.; h.x = 0.; h.ring = 0.; h.sel = 0.;
+struct Hit { float metal; float lead; float blob; float id; float g; float x; float ring; float sel; vec2 o; float coin; };
+${oval ? ovalGeo(centre) : `Hit geo(vec2 p){
+  Hit h; h.metal = 0.; h.lead = 1.; h.blob = 1.; h.id = -1.; h.g = 0.; h.x = 0.; h.ring = 0.; h.sel = 0.; h.o = vec2(0.); h.coin = 0.;
   float r = length(p), a = atan(p.x, p.y); if (a < 0.) a += TAU;
-  float s = TAU/107., f = a/s;
+  float s = TAU/${n}., f = a/s;
   if (r > FI) { h.metal = 1.; h.x = (r-FI)/(1.-FI); return h; }
   if (r > RI0 && r < RI1) { h.metal = 1.; h.ring = 1.; h.x = (r-RI0)/(RI1-RI0); return h; }
   if (r >= RI1) {
@@ -102,18 +150,18 @@ Hit geo(vec2 p){
     return h;
   }
   if (r >= BOSS) {
-    float ci = 0., lo = 0., hi = 107.;
-    for (int i = 0; i < ${CATEGORIES.length}; i++) { if (f >= cb[i] && f < cb[i+1]) { ci = float(i); lo = cb[i]; hi = cb[i+1]; } }
+    float ci = 0., lo = 0., hi = ${n}.;
+    for (int i = 0; i < ${nc}; i++) { if (f >= cb[i] && f < cb[i+1]) { ci = float(i); lo = cb[i]; hi = cb[i+1]; } }
     float dB = min(f-lo, hi-f)*s*r;
-    h.id = 110. + ci; h.g = grade(110. + ci); h.sel = cell(110. + ci).g;
+    h.id = ${cat0}. + ci; h.g = grade(${cat0}. + ci); h.sel = cell(${cat0}. + ci).g;
     // the outer half of each petal is cut into the category's sections; the inner half is whole
     float mid = ${RADII.petalsMid}, dArc = abs(r - mid), dc = 1., si = 0.;
     if (r > mid) {
-      float slo = 0., shi = 107.;
-      for (int i = 0; i < ${SECTIONS.length}; i++) { if (f >= sb[i] && f < sb[i+1]) { si = float(i); slo = sb[i]; shi = sb[i+1]; } }
+      float slo = 0., shi = ${n}.;
+      for (int i = 0; i < ${ns}; i++) { if (f >= sb[i] && f < sb[i+1]) { si = float(i); slo = sb[i]; shi = sb[i+1]; } }
       dc = min(f-slo, shi-f)*s*r;
-      h.g = grade(128. + si);                  // a section shows its own lowest medal
-      h.sel = max(h.sel, cell(128. + si).g);   // a section picked on its own
+      h.g = grade(${sec0}. + si);                  // a section shows its own lowest medal
+      h.sel = max(h.sel, cell(${sec0}. + si).g);   // a section picked on its own
     }
     h.lead = min(min(min(dArc, dc), dB), min(r-BOSS, RI0-r)*1.6);
     h.blob = min(length(vec2(dc, dArc)), length(vec2(dc, RI0-r)));
@@ -122,10 +170,10 @@ Hit geo(vec2 p){
     return h;
   }
   // the centre is clear glass until every question has a medal, then a coin
-  h.id = 120.; h.g = grade(120.); h.sel = cell(120.).g; if (h.g < 1.5) h.g = 0.;
+  h.id = ${centre}.; h.g = grade(${centre}.); h.sel = cell(${centre}.).g; if (h.g < 1.5) h.g = 0.; else h.coin = 1.;
   h.lead = (BOSS - r)*1.6;
   return h;
-}
+}`}
 
 // While anything is picked, the rest of the glass fades back.
 vec3 dim(vec3 c, float sel){
@@ -146,8 +194,8 @@ vec3 leadMat(vec3 n, vec2 p, float edge){
 }
 
 vec3 broadLead(Hit h, vec2 p){
-  float r = length(p);
-  vec2 radial = p/max(r, 1e-4);
+  float r = length(p - h.o);
+  vec2 radial = (p - h.o)/max(r, 1e-4);
   float x = h.x, e = .01, pr = smoothstep(0., .3, x)*smoothstep(1., .7, x);
   float dprof = (smoothstep(0., .3, x+e)*smoothstep(1., .7, x+e) - pr)/e;
   if (h.ring == 0.) dprof += .25*sin(x*TAU*2.);  // the wide outer came has a raised heart
@@ -202,16 +250,16 @@ vec3 coin(vec2 p, float g){
 // Every point works out which piece would be over it now and where in the built window that piece's
 // glass comes from, so it is all one pass on the graphics chip.
 float ease(float k){ k = clamp(k, 0., 1.); return 1. - (1.-k)*(1.-k)*(1.-k); }
-vec2 assemble(vec2 p, out float fade, out float flash){
+${oval ? OVAL_ASSEMBLE : `vec2 assemble(vec2 p, out float fade, out float flash){
   float r = length(p), a = atan(p.x, p.y); if (a < 0.) a += TAU;
-  float f = a/(TAU/107.);
+  float f = a/(TAU/${n}.);
   vec2 dir = p/max(r, 1e-4);
   fade = 0.; flash = 0.;
-  float k = (build - (.38 + floor(f)/107.*.42))/.2, e = ease(k), rs = r - (1.-e)*.07;
+  float k = (build - (.38 + floor(f)/${n}.*.42))/.2, e = ease(k), rs = r - (1.-e)*.07;
   if (k > 0. && rs >= RI1 && rs <= FI) { fade = e; flash = sin(clamp(k, 0., 1.)*3.1416)*.16; return dir*rs; }
   float ci = 0., si = 0.;
-  for (int i = 0; i < ${CATEGORIES.length}; i++) { if (f >= cb[i] && f < cb[i+1]) ci = float(i); }
-  for (int i = 0; i < ${SECTIONS.length}; i++) { if (f >= sb[i] && f < sb[i+1]) si = float(i); }
+  for (int i = 0; i < ${nc}; i++) { if (f >= cb[i] && f < cb[i+1]) ci = float(i); }
+  for (int i = 0; i < ${ns}; i++) { if (f >= sb[i] && f < sb[i+1]) si = float(i); }
   k = (build - (.22 + si*.008))/.2; e = ease(k); rs = r - (1.-e)*.1;
   if (k > 0. && rs >= .4 && rs < RI0) { fade = e; flash = sin(clamp(k, 0., 1.)*3.1416)*.12; return dir*rs; }
   k = (build - (.12 + ci*.02))/.2; e = ease(k); rs = r - (1.-e)*.1;
@@ -222,7 +270,7 @@ vec2 assemble(vec2 p, out float fade, out float flash){
   if (k > 0. && rs > RI0 && rs < RI1) { fade = e; return dir*rs; }
   if (r > FI && r <= 1.) { fade = 1.; return p; }   // the outer edge is there from the start, round the sky
   return p;
-}
+}`}
 
 void main(){
   LD2 = normalize(vec2(-.55, .83) + tilt*.9);
@@ -231,14 +279,14 @@ void main(){
   if (build < 1.) {
     gp = assemble(p, fade, flash);
     // the open sky shows through the empty opening before the glass arrives
-    if (fade <= 0.) { float a = smoothstep(1., 1. - px*1.5, length(p)); gl_FragColor = vec4(sky(p)*a, a); return; }
+    if (fade <= 0.) { float a = smoothstep(1., 1. - px*1.5, edgeR(p)); gl_FragColor = vec4(sky(p)*a, a); return; }
   }
-  float r = length(gp);
+  float r = edgeR(gp);
   if (r > 1.) { gl_FragColor = vec4(0.); return; }
   Hit h = geo(gp);
   vec3 col;
-  if (r < BOSS && h.g > 1.5) {
-    col = dim(coin(gp, h.g), h.sel);
+  if (h.coin > .5) {
+    col = dim(coin(gp - h.o, h.g), h.sel);
   } else if (h.metal > .5) {
     col = broadLead(h, gp);
   } else {
@@ -321,7 +369,7 @@ void main(){
   col += flash;
   float alpha = smoothstep(1., 1. - px*1.5, r)*fade;
   if (build < 1.) {   // a piece still fading in lies over the open sky
-    float skyA = smoothstep(1., 1. - px*1.5, length(p))*(1. - alpha);
+    float skyA = smoothstep(1., 1. - px*1.5, edgeR(p))*(1. - alpha);
     gl_FragColor = vec4(col*alpha + sky(p)*skyA, alpha + skyA);
     return;
   }
@@ -382,7 +430,7 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
   };
   const pr = gl.createProgram()!;
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
-  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fragmentShader()));
   gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
   gl.useProgram(pr);
@@ -405,6 +453,18 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
   const tProg = tex(0, gl.NEAREST), tEm = tex(1, gl.LINEAR);
   gl.uniform1i(U('prog'), 0);
   gl.uniform1i(U('emblem'), 1);
+  const oval = isOval();
+  if (oval) {
+    const { cat0, centre } = slots();
+    ovalMapCache ??= ovalMaps(OVAL_MAP_SIZE, { cat0, div0: centre + 1 });
+    tex(2, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, OVAL_MAP_SIZE, OVAL_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, ovalMapCache.pieces);
+    tex(3, gl.LINEAR);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, OVAL_MAP_SIZE, OVAL_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, ovalMapCache.distance);
+    gl.uniform1i(U('pieceMap'), 2);
+    gl.uniform1i(U('distMap'), 3);
+  }
+  const TOTAL = total(), CATEGORIES = categories(), SECTIONS = sections(), { cat0, centre: centreSlot, sec0 } = slots();
   gl.uniform1fv(U('cb'), [0, ...CATEGORIES.map((c) => c.to)]);
   gl.uniform1fv(U('sb'), [0, ...SECTIONS.map((c) => c.to)]);
   gl.uniform3fv(U('mB'), MEDALS.bronze);
@@ -420,10 +480,12 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
         b[i * 4 + 1] = picked ? 255 : 0;
       };
       for (let id = 1; id <= TOTAL; id++) put(id - 1, questionMark(progress, id), !!selected?.has(id));
-      CATEGORIES.forEach((c, i) => put(110 + i, lowestMedal(progress, range(c.from, c.to)), covers(selected, c)));
+      CATEGORIES.forEach((c, i) => put(cat0 + i, lowestMedal(progress, range(c.from, c.to)), covers(selected, c)));
       const centre = lowestMedal(progress, range(1, TOTAL));
-      put(120, centre, covers(selected, { from: 1, to: TOTAL }));
-      SECTIONS.forEach((s, i) => put(128 + i, lowestMedal(progress, range(s.from, s.to)), covers(selected, s)));
+      put(centreSlot, centre, covers(selected, { from: 1, to: TOTAL }));
+      if (oval)   // the centre of each circle is a division
+        questionSets().filter((s) => s.level === 1).forEach((d, i) => put(centreSlot + 1 + i, lowestMedal(progress, range(d.from, d.to)), covers(selected, d)));
+      else SECTIONS.forEach((s, i) => put(sec0 + i, lowestMedal(progress, range(s.from, s.to)), covers(selected, s)));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tProg);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, b);
@@ -461,7 +523,7 @@ export async function windowImage(progress: ProgressState, size: number): Promis
   c.width = c.height = size;
   const glass = createGlass(c, { keep: true });
   if (!glass) return null;
-  const centre = lowestMedal(progress, range(1, TOTAL));
+  const centre = lowestMedal(progress, range(1, total()));
   await loadArt(centre ?? 'new');
   glass.set(progress);
   await new Promise(requestAnimationFrame); // the coin's artwork is uploaded once its image has loaded

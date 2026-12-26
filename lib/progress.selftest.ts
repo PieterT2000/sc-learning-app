@@ -21,6 +21,9 @@ import {
 } from './progressStore';
 import { nextSession, setsCovering } from './questionSets';
 import { exportProgress, importProgress, parseProgressFile } from './progressFile';
+import { ovalPaths, PANES, pieceAt } from './ovalWindow';
+import { setCatechism } from './catechism';
+import largerSeed from './seed-larger.json';
 import { activeSessionId, beginRun, beginSession, endRun, endSession, firstAnswers, loadSessions, logEvent, unreached } from './sessionStore';
 
 // progressStore only touches window.localStorage, so a Map stands in for it.
@@ -242,6 +245,40 @@ console.log('export and import');
   check('merge joins session history', loadSessions().map((s) => s.from).join() === 'jump-in,window');
   importProgress(other, 'merge');
   check('merging the same file again changes nothing', loadProgress().totalAttempts === 4 && loadSessions().length === 2);
+}
+
+console.log('the Larger Catechism\'s oval window');
+{
+  setCatechism('larger');
+  check('one pane per question: 196', PANES === 196 && PANES === largerSeed.length, PANES);
+  const paths = ovalPaths().filter((o) => o.q).map((o) => o.q!).sort((a, b) => a - b);
+  check('a tap target for every pane, each question once', paths.length === 196 && paths.every((q, i) => q === i + 1), paths.length);
+  // Every pane can be seen: a fine grid over the window lands in each of them, and in nothing else numbered.
+  const seen = new Map<number, number>();
+  const petals = new Set<string>(), centres = new Set<string>();
+  const N = 700;
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const p = pieceAt((i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1);
+      if (p.kind === 'pane') seen.set(p.q, (seen.get(p.q) ?? 0) + 1);
+      if (p.kind === 'petal') petals.add(p.set.id);
+      if (p.kind === 'centre') centres.add(p.set.id);
+    }
+  const hidden = Array.from({ length: 196 }, (_, i) => i + 1).filter((q) => (seen.get(q) ?? 0) < 20);
+  check('every one of the 196 panes shows', seen.size === 196 && hidden.length === 0, { panes: seen.size, tooSmall: hidden });
+  check('a petal for each of the 14 categories', petals.size === 14, [...petals]);
+  check('a centre for each division', centres.size === 2 && centres.has('d1') && centres.has('d2'), [...centres]);
+  check('Division 1 is the top half', [...seen.keys()].every((q) => q <= 90 === (pieceAtCentreY(q) > 0)));
+  setCatechism('shorter');
+
+  /** Which half a pane is in, from where the grid found it. */
+  function pieceAtCentreY(q: number) {
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const y = (j + 0.5) / N * 2 - 1, p = pieceAt((i + 0.5) / N * 2 - 1, y);
+      if (p.kind === 'pane' && p.q === q) return y;
+    }
+    return 0;
+  }
 }
 
 console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);

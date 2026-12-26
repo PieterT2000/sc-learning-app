@@ -1,7 +1,7 @@
 import type { Config } from 'tailwindcss';
 
 /**
- * Design tokens: steel-blue accent, warm cards, the diff + answer-level
+ * Design tokens: the accent, warm cards, the diff + answer-level
  * palette. Components use these semantic names, not raw hex.
  */
 const config: Config = {
@@ -11,7 +11,8 @@ const config: Config = {
       // `mouse:` styles apply only with a mouse or trackpad, not a touchscreen.
       screens: { mouse: { raw: '(hover: hover) and (pointer: fine)' } },
       colors: {
-        accent: { DEFAULT: '#3d5a80', soft: '#f0f4f8' },
+        // Set per catechism in app/globals.css (blue for the Shorter, red for the Larger).
+        accent: { DEFAULT: 'rgb(var(--accent) / <alpha-value>)', soft: 'rgb(var(--accent-soft) / <alpha-value>)' },
         page: '#f8f7f4',
         card: '#faf9f6',
         ink: '#2a2a2a',
