@@ -27,8 +27,6 @@ export function extensionForMimeType(mimeType: string): string {
   return 'webm';
 }
 
-const hex = (bytes: Uint8Array) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join(' ');
-
 /**
  * What a recording really is, read from its first bytes: WebKit can hand back a different
  * container from the one asked for, and a file labelled as the wrong kind is refused by the
@@ -45,13 +43,8 @@ export async function sniffAudioType(blob: Blob): Promise<string | null> {
   return null;
 }
 
-/** The recording with its label corrected to what it really is, and its first bytes for a failure report. */
-export async function labelAudio(blob: Blob): Promise<{ blob: Blob; head: string }> {
+/** The recording with its label corrected to what it really is. */
+export async function labelAudio(blob: Blob): Promise<Blob> {
   const sniffed = await sniffAudioType(blob);
-  let head = '';
-  try {
-    head = hex(new Uint8Array(await blob.slice(0, 8).arrayBuffer()));
-  } catch {}
-  const labelled = sniffed && sniffed !== blob.type.split(';')[0] ? new Blob([blob], { type: sniffed }) : blob;
-  return { blob: labelled, head };
+  return sniffed && sniffed !== blob.type.split(';')[0] ? new Blob([blob], { type: sniffed }) : blob;
 }

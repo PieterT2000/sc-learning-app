@@ -222,8 +222,6 @@ export function HandsFreeMode({
   const [typing, setTyping] = useState(false); // the keyboard is up on the edit screen
   // Persistent (session-long) fallback, shown as the text box's placeholder.
   const [degraded, setDegraded] = useState<'' | 'no-mic' | 'stt-down'>('');
-  // Why the first transcription failed, shown under the text box so a phone's failure can be read off its screen.
-  const [sttDetail, setSttDetail] = useState('');
   const [typeFallback, setTypeFallback] = useState(false); // two misses in a row: typing instead
   // The ring: fills during silence while listening, counts down to the next question on a result.
   const [ring, setRing] = useState(0);
@@ -258,8 +256,6 @@ export function HandsFreeMode({
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
   const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
-  const micStateRef = useRef('closed'); // the mic's state as the last listen ended, for the failure report
-  const loudestRef = useRef(0); // the loudest the mic got while listening to this answer
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
   const currentIndexRef = useRef(0);
   const hasSpokenRef = useRef(false);
@@ -440,9 +436,6 @@ export function HandsFreeMode({
     if (!recorder || recorder.state === 'inactive') return releaseMic();
 
     recorder.onstop = () => {
-      // For the failure report (handleAnswer), read before the mic is let go.
-      const track = streamRef.current?.getAudioTracks()[0];
-      micStateRef.current = track ? `${track.readyState}${track.muted ? ', muted' : ''}` : 'closed';
       releaseMic();
       if (!activeRef.current) return;
       if (outcome === 'no-answer') void handleNoAnswer();
@@ -508,7 +501,6 @@ export function HandsFreeMode({
     silenceStartRef.current = null;
     heldSinceRef.current = null;
     listenStartRef.current = performance.now();
-    loudestRef.current = 0;
     const { trailingSilenceMs, noSpeechMs } = listenTimings(appliedRef.current.listenWait);
 
     recorder.ondataavailable = (e) => {
@@ -524,7 +516,6 @@ export function HandsFreeMode({
       if (!activeRef.current || captureFinishedRef.current) return;
       if (recorder.state !== 'recording') return; // on hold
       setMicLevel(rms);
-      loudestRef.current = Math.max(loudestRef.current, rms);
 
       const now = performance.now();
       const speaking = rms > CFG.speechRmsThreshold;
@@ -747,12 +738,10 @@ export function HandsFreeMode({
     let heard: string;
     const mimeType = mimeTypeRef.current || 'audio/webm';
     const recorded = new Blob(chunksRef.current, { type: chunksRef.current[0]?.type || mimeType });
-    const { blob, head } = await labelAudio(recorded);
-    const facts = `${blob.size} bytes in ${chunksRef.current.length} pieces; listened ${((performance.now() - listenStartRef.current) / 1000).toFixed(1)} s, loudest ${loudestRef.current.toFixed(3)}, mic ${micStateRef.current}; asked for ${mimeType}, recorder says ${recorderRef.current?.mimeType || 'nothing'}, labelled ${blob.type}; starts ${head || 'empty'}`;
+    const blob = await labelAudio(recorded);
     // A recording with no sound in it (a few bytes of file ending) isn't the service being down:
     // ask again, and after a second miss offer typing, as for any answer not heard.
     if (blob.size < MIN_RECORDING_BYTES) {
-      setSttDetail(`Nothing was recorded (${facts})`);
       await handleNoAnswer();
       return;
     }
@@ -760,7 +749,6 @@ export function HandsFreeMode({
       heard = await transcribeAudio(blob, `answer.${extensionForMimeType(blob.type || mimeType)}`, q.id);
     } catch (err) {
       console.error(err);
-      setSttDetail(`${err instanceof Error ? err.message : String(err)} (${facts})`);
       // The service said the file itself was no good: that is this recording, not an outage.
       if (err instanceof TranscribeError && err.status === 400) {
         if (activeRef.current && turn === turnRef.current) await handleNoAnswer();
@@ -1429,9 +1417,6 @@ export function HandsFreeMode({
                   onSubmit={() => void submitDraft()}
                   placeholder={placeholder}
                 />
-                {(degraded === 'stt-down' || typeFallback) && sttDetail && (
-                  <p className="mt-2 break-words text-xs text-muted">Reason: {sttDetail}</p>
-                )}
                 {typeFallback && !typing && (
                   <button
                     onClick={(e) => {
