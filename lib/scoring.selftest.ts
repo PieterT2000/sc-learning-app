@@ -39,6 +39,19 @@ is('American spelling and joined words', 63, 'The fifth commandment is, Honor th
 is('"um" and a stutter are ignored', 1, "Um, man's chief end is is to glorify God, and to, er, enjoy him for ever", 'gold');
 is('a one-letter slip in a hard word is forgiven', 33, "Justification is an act of God's free grace, wherein he pardoneth all our sins, and accepteth us as righteous in his sight, only for the righteousness of Christ inputed to us, and received by faith alone", 'gold');
 {
+  const q82 = (w: string) => `No mere man since the fall is able in this life perfectly to keep the commandments of God, but ${w} daily break them in thought, word, and deed`;
+  is('Q82 "doth" heard as "dot" is Gold', 82, q82('dot'), 'gold');
+  is('Q82 "doth" said as "does" is not Gold', 82, q82('does'), 'silver');
+  is('Q82 "doth" said as "do" (two letters off) is not Gold', 82, q82('do'), 'silver');
+  is('Q55 "maketh" heard as "makes" is not Gold', 55, 'The third commandment forbiddeth all profaning or abusing of anything whereby God makes himself known', 'silver');
+  is('Q55 "maketh" heard as "makith" is Gold', 55, 'The third commandment forbiddeth all profaning or abusing of anything whereby God makith himself known', 'gold');
+  is('Q7 "hath" heard as "hat" is Gold', 7, 'The decrees of God are, his eternal purpose, according to the counsel of his will, whereby, for his own glory, he hat foreordained whatsoever comes to pass', 'gold');
+  const q63 = (w: string) => `The fifth commandment is, Honour thy father and thy mother: that thy days may be long upon the land which the Lord thy God ${w}`;
+  is('Q63 "giveth" heard as "givith" is Gold', 63, q63('givith thee'), 'gold');
+  is('Q63 "thee" as "the" is not forgiven: "the" is a word of the answer', 63, q63('giveth the'), 'silver');
+  is('Q67 "Thou" as "though" (two letters off) is not Gold', 67, 'The sixth commandment is, Though shalt not kill', 'silver');
+}
+{
   const q18 = (said: string) => `The sinfulness of that estate ${said} man fell, consists in the guilt of Adam's first sin, the want of original righteousness, and the corruption of his whole nature, which is commonly called original sin; together with all actual transgressions which proceed from it`;
   for (const heard of ['wearing to', 'where into', 'wherein to', "we're into", "we’re on to", 'wear onto', 'were into', 'Where-into']) {
     is(`Q18 "whereinto" heard as "${heard}" is still Gold`, 18, q18(heard), 'gold');
