@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { OfflineBar } from '@/components/OfflineBar';
 import { WindowScreens } from '@/components/WindowScreens';
+import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
@@ -75,6 +77,9 @@ export default function Home() {
       clearTimeout(timer);
     };
   }, []);
+
+  // Checked as the app opens; after that, only as a session starts (components/HandsFreeMode.tsx).
+  useEffect(() => void checkOffline(), []);
 
   // Every permission is asked for up front: the microphone as the app opens (unless answers are
   // typed), and the phone's motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
@@ -160,7 +165,8 @@ export default function Home() {
 
   return (
     // On a wide screen each page lays itself out across this width (two columns, mostly).
-    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-10 lg:pb-10 lg:max-w-[1280px] lg:px-10">
+    <main className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+var(--bar))] lg:pb-10 lg:max-w-[1280px] lg:px-10">
+      {view === 'home' && <OfflineBar />}
       {/* One element for both, so the window moves between them instead of being redrawn. */}
       {(view === 'home' || view === 'progress') && (
         <WindowScreens

@@ -27,6 +27,7 @@ html {
  * questions may grow to under it. On a wide screen the window sits beside the list, with the card under it.
  */
 :root {
+  --bar: 0px; /* the height of Home's bar in offline mode (components/OfflineBar.tsx) */
   --open-size: min(100vw - 1.5rem, 360px);
   --window-popup-max: clamp(120px, calc(100dvh - 180px - var(--open-size)), 38dvh);
 }

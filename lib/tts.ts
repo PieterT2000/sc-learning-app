@@ -13,6 +13,7 @@
  * on screen too).
  */
 
+import { isOffline } from './connection';
 import { commasAroundQuotes } from './speechPauses';
 
 export function isSpeechSynthesisSupported(): boolean {
@@ -147,6 +148,8 @@ function fetchServerAudioUrl(text: string, rate: number): Promise<string | null>
     audioCache.set(key, cached); // bump to most-recently-used
     return Promise.resolve(cached);
   }
+
+  if (isOffline()) return Promise.resolve(null); // the browser's voice at once, not after a request that can't work
 
   let pending = inflight.get(key);
   if (!pending) {
