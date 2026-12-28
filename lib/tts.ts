@@ -1,12 +1,11 @@
 /**
  * Text-to-speech for the hands-free loop.
  *
- * Primary path: POST the text to `/api/tts`, which renders it with Microsoft
- * Azure AI Speech (a smooth en-GB neural voice) and returns an MP3 we play
- * through a single reused <audio> element.
+ * Primary path: POST the text to `/api/tts`, which renders it with Google
+ * Cloud Text-to-Speech (a British voice) and returns an MP3 we play through a single reused <audio> element.
  *
  * Fallback path: the browser's built-in `speechSynthesis`. Used automatically
- * whenever the server route is unconfigured (HTTP 501), errors, or the audio
+ * whenever the server route is unconfigured or past its monthly allowance (HTTP 501), errors, or the audio
  * fails to play (e.g. an iOS autoplay block). Callers don't need to know which
  * path ran - `speak()` resolves when the utterance finishes either way, and
  * resolves silently if neither path can produce sound (the question is always
@@ -69,9 +68,9 @@ function speakWithWebSpeech(text: string, rate: number): Promise<void> {
   });
 }
 
-// --- Azure server path ------------------------------------------------
+// --- Google voice, through the server ------------------------------------------------
 
-// Once the route reports it's unconfigured (501) there's no point asking again
+// Once the route reports it's unconfigured or used up (501) there's no point asking again
 // this session - go straight to the browser voice.
 let serverTtsDisabled = false;
 
@@ -168,7 +167,7 @@ async function renderClip(text: string, rate: number, key: string): Promise<stri
     });
 
     if (res.status === 501) {
-      serverTtsDisabled = true; // not configured - stop trying
+      serverTtsDisabled = true; // not configured or used up - stop trying
       return null;
     }
     if (!res.ok) return null; // transient upstream error - retry next call
@@ -322,7 +321,7 @@ export function primeVoices(): void {
 }
 
 /**
- * Immediately stops whatever `speak()` is currently playing (both the Azure
+ * Immediately stops whatever `speak()` is currently playing (both the Google
  * <audio> element and the Web Speech utterance) and makes the in-flight
  * `speak()` call resolve without falling back to another voice.
  */
@@ -370,7 +369,7 @@ export function prefetchSpeech(text: string | undefined, opts: { rate?: number }
 }
 
 /**
- * Speaks text aloud, resolving once speech finishes. Tries the Azure route
+ * Speaks text aloud, resolving once speech finishes. Tries the Google route
  * first, then the browser voice. Resolves immediately (without throwing) if
  * nothing can produce sound, or if abortSpeech() is called mid-utterance.
  */

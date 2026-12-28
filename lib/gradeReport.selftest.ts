@@ -56,7 +56,7 @@ console.log('waiting on the device');
   check('sent ones are removed', removeReports([one]).length === 1);
   for (let i = 0; i < MAX_REPORTS + 5; i++) toggleReport({ ...one, transcript: `try ${i}` });
   check('the oldest make room', loadReports().length === MAX_REPORTS && !isFlagged({ ...one, transcript: 'try 0' }));
-  store.set('catechism-voice-grade-reports-v1', '{nonsense');
+  store.set('catechesis-grade-reports-v1', '{nonsense');
   check('unreadable storage is empty', loadReports().length === 0);
 }
 

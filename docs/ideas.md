@@ -20,4 +20,8 @@ In the window's full-screen view, a bird sometimes flies quickly past in front o
 
 ## Fisher's Catechism
 
-On the Catechism page, tap a phrase of an answer to see the questions Fisher's Catechism (1753) asks about those words, in place of the scripture references. A working version is on the branch [`feat/fishers-catechism`](https://github.com/PieterT2000/sc-learning-app/tree/feat/fishers-catechism), with its scope in `docs/fishers-catechism.md` there. Phrases are matched for Q1–38. Still to do: check those matches, match Q39–107, try it on a phone and offline, and check Monergism's terms for reusing its copy of the text.
+On the Catechism page, tap a phrase of an answer to see the questions Fisher's Catechism (1753) asks about those words, in place of the scripture references. A working version is on the branch [`feat/fishers-catechism`](https://github.com/MunnsCode/Catechesis/tree/feat/fishers-catechism), with its scope in `docs/fishers-catechism.md` there. Phrases are matched for Q1–38. Still to do: check those matches, match Q39–107, try it on a phone and offline, and check Monergism's terms for reusing its copy of the text.
+
+## About Catechesis page
+
+A page in Settings that explains a little about the catechism, who made the app, how they made it and why.

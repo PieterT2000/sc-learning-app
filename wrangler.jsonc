@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "catechesis",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "routes": [
+    { "pattern": "catechesis.co.uk", "custom_domain": true },
+    { "pattern": "www.catechesis.co.uk", "custom_domain": true } // redirected in next.config.js
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "catechesis" }],
+  // Grade reports (app/api/report). It can write to the support address only, which must be a verified destination address in Email Routing.
+  "send_email": [{ "name": "EMAIL", "destination_address": "catechesis.support@gmail.com" }],
+  // Counts the reading voice's characters each month (lib/voiceAllowance.ts). Its tables are in migrations/.
+  "d1_databases": [{ "binding": "DB", "database_name": "catechesis", "database_id": "69fee3cd-b9ec-41bd-9397-f6d54136ee5a" }],
+  "observability": { "enabled": true },
+  // Calls a minute from one IP address, per route: the perMinute numbers in lib/apiGuard.ts (npm run test:guard checks they match).
+  "ratelimits": [
+    { "name": "LIMIT_ANSWERS", "namespace_id": "1001", "simple": { "limit": 60, "period": 60 } },
+    { "name": "LIMIT_TTS", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } },
+    { "name": "LIMIT_LAB", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } },
+    { "name": "LIMIT_REPORT", "namespace_id": "1005", "simple": { "limit": 5, "period": 60 } }
+  ]
+}

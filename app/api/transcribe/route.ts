@@ -3,7 +3,7 @@ import { DEFAULT_ANSWER_CHAIN, createCooldown, failureStatus, parseChain, runCha
 import { PROVIDERS, isConfigured, runProvider } from '@/lib/stt/providers';
 import { guard, tooLarge } from '@/lib/apiGuard';
 
-// Using the Node.js runtime (not Edge) for this prototype: it has the most
+// Using the Node.js runtime (not Edge) here: it has the most
 // reliable FormData/Blob handling across environments. Swap to `edge` later
 // if you want lower cold-start latency -
 // the logic below doesn't depend on the runtime.
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     // Pages still open on a build from before voice commands were removed keep sending short clips to check for one.
     // They get an empty reply, at no cost. Remove once those builds are gone.
     if (incoming.get('purpose') === 'trigger') return NextResponse.json({ transcript: '' });
-    const refused = guard(req, 'answers');
+    const refused = await guard(req, 'answers');
     if (refused) return refused;
     const audio = incoming.get('audio');
 
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
 
     if (failed.length === 0) {
       return NextResponse.json(
-        { error: 'No speech-to-text service is set up on the server (set OPENAI_API_KEY or GROQ_API_KEY).' },
+        { error: 'No speech-to-text service is set up on the server (set OPENAI_API_KEY).' },
         { status: 500 }
       );
     }

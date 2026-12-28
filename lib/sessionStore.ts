@@ -13,7 +13,7 @@
 import { loadSettings } from './progressStore';
 import type { Level } from './levels';
 
-const STORAGE_KEY = 'catechism-voice-sessions-v1';
+const STORAGE_KEY = 'catechesis-sessions-v1';
 
 /** Where the session was started. */
 export type SessionOrigin = 'jump-in' | 'categories' | 'catechism' | 'window' | 'rerun';
