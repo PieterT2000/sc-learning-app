@@ -9,12 +9,6 @@ import type { ProviderId, ProviderResult } from './providers';
  */
 export const DEFAULT_ANSWER_CHAIN: ProviderId[] = ['openai-gpt-transcribe', 'groq-large-v3'];
 
-/**
- * The short checks for "Submit", "Skip" and so on, which are many and tiny: the
- * free Groq model first, OpenAI's cheapest model once Groq's daily allowance is used.
- */
-export const DEFAULT_TRIGGER_CHAIN: ProviderId[] = ['groq-turbo', 'openai-gpt-4o-mini-transcribe'];
-
 /** A comma-separated list from an environment variable. Unknown names are dropped; nothing usable gives the default. */
 export function parseChain(
   value: string | undefined,

@@ -34,13 +34,13 @@ npm run dev                  # http://localhost:3000
 OPENAI_API_KEY=sk-...
 ```
 
-**Groq (optional)** is the backup for answers and the first stop for the short voice-command checks. Get a free key at <https://console.groq.com/keys>. The free plan allows only a small number of requests a day for each speech model (100 when last checked), so see your limits at <https://console.groq.com/settings/limits>.
+**Groq (optional)** is the backup for answers. Get a free key at <https://console.groq.com/keys>. The free plan allows only a small number of requests a day for each speech model (100 when last checked), so see your limits at <https://console.groq.com/settings/limits>.
 
 ```
 GROQ_API_KEY=gsk_...
 ```
 
-Set at least one of the two. A service with no key is skipped. Answers go to OpenAI `gpt-transcribe` and then, if it fails, to Groq `whisper-large-v3`; voice-command checks go to Groq `whisper-large-v3-turbo` and then to OpenAI `gpt-4o-mini-transcribe`. To change the order, set `STT_PROVIDERS` (answers) or `STT_TRIGGER_PROVIDERS` (voice commands) to a comma-separated list of the names in `lib/stt/providers.ts`.
+Set at least one of the two. A service with no key is skipped. Answers go to OpenAI `gpt-transcribe` and then, if it fails, to Groq `whisper-large-v3`. To change the order, set `STT_PROVIDERS` to a comma-separated list of the names in `lib/stt/providers.ts`.
 
 **Azure AI Speech (optional)** for an `en-GB` neural reading voice; without it the app uses the browser's voice. Create a **Speech** resource on the **F0 / free** tier in the [Azure portal](https://portal.azure.com) (500,000 characters a month) and copy a key and region from **Keys and Endpoint**.
 
@@ -82,6 +82,7 @@ npm run build
 
 - **Listening:** OpenAI `gpt-transcribe`, with Groq Whisper behind it, turns speech into text (`app/api/transcribe`, `lib/stt/`). The route tries each service in turn and moves on after a rate limit, an error or 8 seconds. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
 - **Reading aloud:** Azure Speech (`app/api/tts`). If Azure fails for any reason, the app switches to the browser's voice and the session carries on.
+- **Long answers:** the mic stays open for at most 2 minutes for one answer, not counting time paused by tapping the middle (`maxRecordingMs` in `lib/handsFreeConfig.ts`). After 1 minute a note says a tap pauses, and for the last 10 seconds a note counts down. At 2 minutes the recording is thrown away without being sent and the question is asked again. `/api/transcribe` refuses recordings over 2 MB, so a long recording can't be sent another way to run up the speech-to-text bill.
 - **No mic or no speech service:** if mic permission is denied, no speech service can be reached, or two attempts in a row catch nothing, the session switches to a box for typing the answer. The browser's own speech recognition is not used as a fallback, because it gets archaic words wrong.
 
 ### Grading
@@ -103,11 +104,13 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 ### Learning options
 
-**Feedback:** the grade is always shown and read out. On screen it can come with the graded answer (your words marked up, under a tip on improving) and the correct answer; out loud, either what the screen shows or any of how to improve and the correct answer. Coloured words can't be read out, so the graded answer is spoken as the tip. **Answering:** Speak, Speak and edit, or Type. With Speak, how long a silence ends the answer can be set; with Speak and edit, 10 seconds of silence brings up the text to edit. Reading the question aloud, the wait before the next question and voice commands sit below. In a session, the ⋯ button shows Feedback alone, with "All options" for the rest; the Settings page shows everything. Choices saved by older versions are carried over (`normaliseSettings` in `lib/progressStore.ts`).
+**Feedback:** Full, Limited or None (`lib/feedbackLevels.ts`). On screen, Full is the grade, your graded answer, a feedback message and the full answer; Limited is the grade and your graded answer; None is the grade. Out loud, Full is the grade and the feedback message, and Limited and None the grade. "Separate visual and auditory feedback" adds a second Full, Limited or None for what is said: the grade, feedback and full answer; the grade and feedback; or only the grade. The grade is always said. **Feedback review time** is how long a result stays before the next question comes: 0 to 30 seconds, or never (tap Next). **Answering:** Speak, Speak and edit, or Type, and the listening time, how long a silence ends a spoken answer. The question is always read aloud: there is no setting to turn sound off, since the volume does that. In a session, the ⋯ button shows Feedback alone, with "All options" for the rest; the Settings page shows everything. Choices saved by older versions are carried over (`normaliseSettings` in `lib/progressStore.ts`).
 
 ### Progress
 
 Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays.
+
+**Retry** on a result asks the question again at once. The new answer replaces the earlier one in the session (the bar at the top, the review page and session history), and both are saved to the question's progress.
 
 **Reporting a grade.** The flag beside the ⓘ under a graded answer, on a result or on the review page, marks it without interrupting practice. The review page lists what is flagged, takes the grade it should have been, and Send emails them to support (`app/api/report`, `lib/gradeReport.ts`). Flags not sent are discarded on leaving the review page. The email holds the question, what was said or typed and both grades, which is enough to reproduce it, since grading is done by code. It needs `RESEND_API_KEY` from a [Resend](https://resend.com) account registered with the support address: its shared sender can only write to that address, so no domain is needed.
 
@@ -115,7 +118,9 @@ Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each 
 
 ### Install and offline
 
-The app is a PWA: `app/manifest.ts` makes it installable (Add to Home Screen on a phone, Install in a desktop browser), and `public/sw.js` is a small hand-written service worker, registered only in production builds (`components/RegisterServiceWorker.tsx`). It keeps the page, the scripts (which hold the questions and the grading dictionary) and the images, so the app opens without a connection and shows progress, the window and the catechism. Speaking an answer still needs a connection, because speech and the reading voice go through `/api/*`, which the worker never touches or stores. Pages are fetched from the network first, so a new deploy shows at once. To clear what users have saved, change `VERSION` at the top of `public/sw.js`.
+The app is a PWA: `app/manifest.ts` makes it installable (Add to Home Screen on a phone, Install in a desktop browser), and `public/sw.js` is a small hand-written service worker, registered only in production builds (`components/RegisterServiceWorker.tsx`). One visit online saves the whole app: the page, every screen's scripts (which hold the questions, the grading dictionary and the proof texts) and the images. With no connection it opens from that copy at once, and the catechism, the window, progress and typed practice all work. Pages are fetched from the network first, so a new deploy shows at once; if the network takes over 2 seconds, the saved copy opens instead.
+
+**Offline mode** (`lib/connection.ts`). The app checks for a connection as it opens and as each practice session starts, and not in between. Without one, a bar across the top of Home says so (`components/OfflineBar.tsx`), answers are typed and the browser's voice reads aloud, because speech-to-text and the Azure voice go through `/api/*`, which the worker never stores. The Answering setting is not changed, so the next session that starts with a connection goes back to it. To clear what users have saved, change `VERSION` at the top of `public/sw.js`.
 
 To try it, run `npm run build && npm start` and open the site; `npm run dev` has no service worker. In Chrome's DevTools, Application → Manifest shows installability, and Network → Offline tests it.
 

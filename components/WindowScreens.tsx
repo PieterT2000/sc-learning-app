@@ -14,7 +14,7 @@ import {
   type ProgressState,
 } from '@/lib/progressStore';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
-import { idsForQuestionSet, questionSetById, questionSets } from '@/lib/questionSets';
+import { areasTitle, idsForQuestionSet, questionSetById, questionSets, wholeAreas } from '@/lib/questionSets';
 import { loadSessions } from '@/lib/sessionStore';
 import { catechism } from '@/lib/catechism';
 import { startFromButton } from '@/lib/startFromButton';
@@ -42,7 +42,7 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
 // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
 const HOME_ROOT =
-  'flex max-h-[calc(100dvh-5rem)] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem)] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
+  'flex max-h-[calc(100dvh-5rem-var(--bar))] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem-var(--bar))] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
 // On a wide screen: the window on the left, the title and buttons beside it.
 const HOME_RIGHT = 'lg:col-start-2';
 // On Home the window's box is 300px tall (344px for the Larger's 196 panes, app/globals.css) but is the one thing that gives way on a short
@@ -624,15 +624,12 @@ export function WindowScreens({
     setLastMark(m);
   };
   const picked = set ? questionSetById(set) : null;
-  const startLabel = picked
-    ? picked.id === 'all'
-      ? 'The whole catechism'
-      : picked.label
-    : ids.length === 1
-      ? `Question ${ids[0]}`
-      : `${ids.length} questions`;
-  const startSub = picked
-    ? `${ids.length} questions · ${range(picked.from, picked.to)}`
+  // Questions picked one by one that make up whole areas are named after them, as if the areas were picked.
+  const areas = picked ? [picked] : ids.length > 1 ? wholeAreas(ids) : null;
+  const named = areas && (areas[0].id === 'all' ? 'The whole catechism' : areasTitle(areas));
+  const startLabel = named ?? (ids.length === 1 ? `Question ${ids[0]}` : `${ids.length} questions`);
+  const startSub = areas?.length === 1
+    ? `${ids.length} questions · ${range(areas[0].from, areas[0].to)}`
     : ids.length === 1
       ? getAllQuestions().find((q) => q.id === ids[0])?.question
       : ids.map((q) => `Q${q}`).join(', ');
@@ -654,7 +651,7 @@ export function WindowScreens({
       show={sel.size > 0 && !selecting}
       label={startLabel}
       detail={startSub}
-      onStart={(from) => onStartQuestions(picked ? picked.label : startLabel, ids, from)}
+      onStart={(from) => onStartQuestions(areas?.length === 1 ? areas[0].label : startLabel, ids, from)}
       inline={inline}
     />
   );
