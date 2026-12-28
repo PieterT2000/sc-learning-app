@@ -13,7 +13,12 @@ const nextConfig = {
   poweredByHeader: false,
   // One address only: saved progress belongs to the exact address it was made on.
   async redirects() {
-    return [{ source: '/:path*', has: [{ type: 'host', value: 'www.catechesis.co.uk' }], destination: 'https://catechesis.co.uk/:path*', permanent: true }];
+    const toMain = (has) => ({ source: '/:path*', has, destination: 'https://catechesis.co.uk/:path*', permanent: true });
+    return [
+      toMain([{ type: 'host', value: 'www.catechesis.co.uk' }]),
+      // The microphone only works over HTTPS.
+      toMain([{ type: 'host', value: 'catechesis.co.uk' }, { type: 'header', key: 'x-forwarded-proto', value: 'http' }]),
+    ];
   },
   async headers() {
     return [
