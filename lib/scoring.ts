@@ -83,6 +83,9 @@ const SPACING = phraseRules([...dictionary.sameSpacing, ...dictionary.bookWordin
 const MODERN_NAMES = phraseRules(dictionary.modernNames);
 
 const HARD_TO_HEAR = new Set(dictionary.hardToHear.map(strip));
+// The old forms ("doth", "maketh", "thee"), whatever their length. Three-letter
+// ones ("thy", "art", "who") are left out: a letter off is another everyday word.
+const OLD_WORDS = new Set([...OLD_FORMS.keys()].filter((w) => w.length >= 4));
 
 /** The key two words are compared by for Gold: case, punctuation and spelling ignored. */
 function exactKey(raw: string): string {
@@ -144,14 +147,20 @@ function oneLetterApart(a: string, b: string): boolean {
 /**
  * Tidy what was said before comparing it: drop "um" and stutters, and forgive
  * a one-letter slip in the old or unusual words speech-to-text struggles with.
+ * Compared as written, so "dot" is near "doth" even where "doth" is keyed "does".
  */
 function tidy(said: Word[], answer: Word[]): Word[] {
   const answerKeys = new Set(answer.map((w) => w.key));
-  const difficult = answer.filter((w) => w.key.length >= 6 && HARD_TO_HEAR.has(w.key));
+  const difficult = answer.filter((w) => {
+    const key = exactKey(w.raw);
+    return OLD_WORDS.has(key) || (key.length >= 6 && HARD_TO_HEAR.has(key));
+  });
   return said
     .filter((w) => !FILLERS.has(w.key))
     .map((w) =>
-      answerKeys.has(w.key) ? w : (difficult.find((d) => oneLetterApart(w.key, d.key)) ?? w)
+      answerKeys.has(w.key)
+        ? w
+        : (difficult.find((d) => oneLetterApart(exactKey(w.raw), exactKey(d.raw))) ?? w)
     )
     .filter((w, i, all) => i === 0 || w.key !== all[i - 1].key);
 }
