@@ -1,12 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { OfflineBar } from '@/components/OfflineBar';
 import { WindowScreens } from '@/components/WindowScreens';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
+import { pageInUrl, VIEW_URL } from '@/lib/pageUrl';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
@@ -19,8 +20,8 @@ type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'picker' 
 type Layer = { kind: 'catechism' | 'details'; id: number } | { kind: 'history'; focus?: string };
 
 /** The phone's back gesture closes this layer (lib/useBackLayer.ts). */
-function BackLayer({ close }: { close: () => void }) {
-  useBackLayer(true, close);
+function BackLayer({ close, page }: { close: () => void; page: string }) {
+  useBackLayer(true, close, true, page);
   return null;
 }
 
@@ -50,6 +51,39 @@ export default function Home() {
   const [layers, setLayers] = useState<Layer[]>([]);
   // Areas chosen as Categories opens, from a session's link.
   const [pickerChosen, setPickerChosen] = useState<string[]>([]);
+  // The question a link opened the app at (/#q1).
+  const [linked, setLinked] = useState<number | null>(null);
+  // Opens the page in the address, over Home. After a reload, first steps back to Home's own history entry,
+  // so Back works from there as it did before.
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return; // React runs effects twice in development
+    opened.current = true;
+    const page = pageInUrl(location.hash);
+    const openPage = () => {
+      if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
+      if (page?.kind === 'view') setView(page.view);
+      else if (page?.kind === 'question') {
+        setLinked(page.id);
+        setView('catechism');
+      } else if (page) setLayers([page]);
+    };
+    const depth: number = history.state?.backLayer ?? 0;
+    if (depth > 0 && history.length > depth) {
+      addEventListener('popstate', openPage, { once: true });
+      history.go(-depth);
+    } else openPage();
+  }, []);
+  // A page's address typed or pasted while the app is open (an entry the app didn't make) starts it afresh there.
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      if (e.state || !pageInUrl(location.hash)) return;
+      e.stopImmediatePropagation();
+      location.reload();
+    };
+    addEventListener('popstate', onPop);
+    return () => removeEventListener('popstate', onPop);
+  }, []);
   // The other screens, fetched once Home is drawn; a screen opened before they arrive shows when they do.
   const [screens, setScreens] = useState<typeof import('@/components/screens') | null>(null);
   // A failed fetch (a dropped connection) tries again, so the other screens don't stay dead until a reload.
@@ -95,7 +129,7 @@ export default function Home() {
 
   // The phone's back gesture closes the top one of these, instead of leaving the app.
   // Escape leaves a session alone: a stray key press shouldn't end it.
-  useBackLayer(view !== 'home', () => (view === 'summary' ? doneReviewing() : backHome()), view !== 'session');
+  useBackLayer(view !== 'home', () => (view === 'summary' ? doneReviewing() : backHome()), view !== 'session', VIEW_URL[view]);
   // A session lasts until the practice screens are left for Home.
   useEffect(() => {
     if (view === 'home') closeSessionRecord();
@@ -180,7 +214,10 @@ export default function Home() {
             setPickerChosen([]);
             setView('picker');
           }, 'forward')}
-          onOpenCatechism={() => goTo(() => setView('catechism'), 'forward')}
+          onOpenCatechism={() => goTo(() => {
+            setLinked(null);
+            setView('catechism');
+          }, 'forward')}
           onOpenSettings={() => goTo(() => setView('settings'), 'forward')}
           onOpenQuestion={openCatechismAt}
         />
@@ -205,6 +242,7 @@ export default function Home() {
 
       {view === 'catechism' && CatechismScreen && (
         <CatechismScreen
+          startAt={linked}
           onBack={backHome}
           onStart={(id, from) => startIds('catechism', `Question ${id}`, [id], from)}
           onOpenDetails={openDetails}
@@ -232,7 +270,8 @@ export default function Home() {
       )}
       {layers.map((layer, i) => (
         <div key={i} className="relative z-40">
-          <BackLayer close={pop} />
+          {/* The Catechism page has its own, as its address follows the open question. */}
+          {layer.kind !== 'catechism' && <BackLayer close={pop} page={layer.kind === 'details' ? `q${layer.id}-history` : 'history'} />}
           {layer.kind === 'catechism' && CatechismScreen && (
             <CatechismScreen
               openAt={layer.id}
