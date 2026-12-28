@@ -1,5 +1,5 @@
 {
-  "about": "Grading dictionary for Catechism Voice. DRAFT written by Claude for review: please check the theology of every key idea and substitution. Edit this file directly, then run `npm run test:scoring`.",
+  "about": "Grading dictionary for Catechesis. DRAFT written by Claude for review: please check the theology of every key idea and substitution. Edit this file directly, then run `npm run test:scoring`.",
   "howGradingUsesThis": [
     "Gold (word perfect): every word of the answer, in order. Only sameSpelling, sameSpacing, hesitations and a one-letter slip in a hardToHear word are forgiven.",
     "oldForms and modernNames are forgiven for Silver and Bronze, never for Gold.",

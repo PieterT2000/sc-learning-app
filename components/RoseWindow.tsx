@@ -55,7 +55,7 @@ export function RoseWindow({
   const [noGlass, setNoGlass] = useState(false);
   const detailRef = useRef(detail);
   detailRef.current = detail;
-  const fitRef = useRef<() => void>();
+  const fitRef = useRef<() => void>(undefined);
 
   // Make the glass and draw it about 30 times a second.
   useEffect(() => {

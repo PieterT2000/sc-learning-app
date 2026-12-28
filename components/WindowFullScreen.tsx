@@ -55,7 +55,7 @@ export function WindowFullScreen({
   // How sharp the glass is drawn: caught up with the zoom once a pinch or scroll ends, not on every step.
   const [detail, setDetail] = useState(1);
   // Black status bar while open, to match; back to the page's colour as it starts to close.
-  const pageBar = useRef<string>();
+  const pageBar = useRef<string>(undefined);
   useEffect(() => {
     pageBar.current = barColour('#000000');
     return () => void barColour(pageBar.current);

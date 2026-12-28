@@ -1,17 +1,20 @@
 /**
- * Limits on the routes that spend money or a monthly allowance (speech-to-text, the Azure voice,
- * AI feedback), so a script can't use them up:
+ * Limits on the routes that spend money or a monthly allowance (speech-to-text, the Google voice), so a script can't use them up:
  *
  *  - Only the app's own pages may call them: a POST must carry an Origin header matching the site.
  *    This stops other websites using them through a visitor's browser; a script can fake the header,
  *    which the limits below are for.
  *  - Each IP address gets a number of calls a minute and a day, per route.
  *
- * ponytail: counts live in the server's memory, so each running instance counts on its own and a
- * restart forgets them. Enough to stop one person scripting the routes; for a hard cap across
- * instances, add a rate-limit rule in Vercel's Firewall or move the counts to a shared store.
+ * On Cloudflare the minute limit is also counted by its rate limiter (`ratelimits` in wrangler.jsonc), as
+ * each of the many short-lived copies of the server has its own memory.
+ *
+ * ponytail: the day limit lives in the server's memory only, so each copy counts on its own and a restart
+ * forgets it. The spend limit on the OpenAI account is the hard stop; for a true day limit, keep the
+ * counts in a database.
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { bindings, onCloudflare } from './cloudflare';
 
 export interface Limit {
   perMinute: number;
@@ -25,7 +28,6 @@ export interface Limit {
 export const LIMITS = {
   answers: { perMinute: 60, perDay: 2000 },
   tts: { perMinute: 120, perDay: 4000 },
-  feedback: { perMinute: 30, perDay: 1000 },
   lab: { perMinute: 10, perDay: 200 },
   // Each call is one email to support, out of an allowance of about 100 a day for everyone.
   report: { perMinute: 5, perDay: 30 },
@@ -83,9 +85,8 @@ export function sameSite(origin: string | null, host: string | null): boolean {
   }
 }
 
-/** Vercel sets x-real-ip and puts the caller first in x-forwarded-for. */
-const ipOf = (req: NextRequest) =>
-  callerKey(req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown');
+/** Cloudflare sets cf-connecting-ip, which is only trusted there: anywhere else the caller could write it themselves. */
+const ipOf = (req: NextRequest) => callerKey((onCloudflare() && req.headers.get('cf-connecting-ip')) || 'unknown');
 
 /**
  * Who the limits count as one caller: an IPv4 address, or an IPv6 address's first four groups (its /64),
@@ -101,12 +102,25 @@ export function callerKey(ip: string): string {
   return full.slice(0, 4).map((g) => g.toLowerCase().replace(/^0+(?=.)/, '')).join(':') + '::/64';
 }
 
+/** False if Cloudflare's rate limiter says this caller is over the minute limit; true anywhere else. */
+async function underSharedLimit(route: keyof typeof LIMITS, key: string): Promise<boolean> {
+  if (!onCloudflare()) return true;
+  try {
+    const env = await bindings<Record<string, { limit(o: { key: string }): Promise<{ success: boolean }> }>>();
+    return (await env[`LIMIT_${route.toUpperCase()}`].limit({ key })).success;
+  } catch (err) {
+    console.error('rate limiter unavailable:', err);
+    return true; // the count in memory still applies
+  }
+}
+
 /** Call first in a guarded route: a response to send back if the call is refused, or null to go ahead. */
-export function guard(req: NextRequest, route: keyof typeof LIMITS): NextResponse | null {
+export async function guard(req: NextRequest, route: keyof typeof LIMITS): Promise<NextResponse | null> {
   if (!sameSite(req.headers.get('origin'), req.headers.get('host'))) {
     return NextResponse.json({ error: 'Not allowed.' }, { status: 403 });
   }
-  const wait = limiters[route](ipOf(req));
+  const ip = ipOf(req);
+  const wait = limiters[route](ip) || ((await underSharedLimit(route, ip)) ? 0 : 60);
   if (wait) {
     console.warn(`${route}: rate limit reached for one caller, retry in ${wait}s`);
     return NextResponse.json(

@@ -3,11 +3,10 @@
 import type { ProviderId, ProviderResult } from './providers';
 
 /**
- * Spoken answers: OpenAI first (it caught the old words best in testing), Groq
- * behind it. A service with no key set is skipped, so a site with only the Groq
- * key behaves as it always did.
+ * Spoken answers: OpenAI only (it caught the old words best in testing). If it fails, the app
+ * switches to typing. STT_PROVIDERS can name others to try after it.
  */
-export const DEFAULT_ANSWER_CHAIN: ProviderId[] = ['openai-gpt-transcribe', 'groq-large-v3'];
+export const DEFAULT_ANSWER_CHAIN: ProviderId[] = ['openai-gpt-transcribe'];
 
 /** A comma-separated list from an environment variable. Unknown names are dropped; nothing usable gives the default. */
 export function parseChain(
@@ -27,7 +26,7 @@ export const COOLDOWN_MS = 2 * 60 * 1000;
 
 /**
  * Remembers which services were rate limited a moment ago, so the next request
- * doesn't wait for the same refusal again (Groq takes about 3 seconds to say no).
+ * doesn't wait for the same refusal again.
  * Kept in the server's memory: each instance learns for itself, which is enough.
  */
 export function createCooldown(ms: number = COOLDOWN_MS, now: () => number = Date.now) {

@@ -206,7 +206,7 @@ export default function SttLab() {
 
       <section className="space-y-2">
         <h2 className="font-bold">1. Services</h2>
-        {(['Groq', 'Azure', 'OpenAI'] as const).map((vendor) => (
+        {(['OpenAI', 'Azure'] as const).map((vendor) => (
           <div key={vendor} className="rounded-lg border border-line bg-card p-3">
             <div className="text-sm font-bold">{vendor}</div>
             {providers

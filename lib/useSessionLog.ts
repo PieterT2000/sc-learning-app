@@ -40,14 +40,7 @@ export function useSessionLog() {
     ];
   }, []);
 
-  /** Swap in the LLM-phrased feedback when it arrives, so the summary matches. */
-  const addFeedback = useCallback((questionId: number, feedback: string) => {
-    answersRef.current = answersRef.current.map((a) =>
-      a.question.id === questionId ? { ...a, result: { ...a.result, feedback } } : a
-    );
-  }, []);
-
   const answers = useCallback(() => answersRef.current, []);
 
-  return { record, addFeedback, answers };
+  return { record, answers };
 }
