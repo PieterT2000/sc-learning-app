@@ -19,10 +19,10 @@ assert.equal(allow('a', t + MIN + 1), 0);
 assert.ok(allow('a', t + MIN + 2) > 60 * 60, 'past the day limit, waits for the day to end');
 assert.ok(allow('a', t + 5 * MIN) > 0, 'refused calls are not counted, but the day limit still holds');
 
-assert.equal(sameSite('https://sc-learning-app.vercel.app', 'sc-learning-app.vercel.app'), true);
+assert.equal(sameSite('https://catechesis.co.uk', 'catechesis.co.uk'), true);
 assert.equal(sameSite('http://localhost:3000', 'localhost:3000'), true);
-assert.equal(sameSite('https://evil.example', 'sc-learning-app.vercel.app'), false);
-assert.equal(sameSite(null, 'sc-learning-app.vercel.app'), false, 'no Origin (a script) is refused');
+assert.equal(sameSite('https://evil.example', 'catechesis.co.uk'), false);
+assert.equal(sameSite(null, 'catechesis.co.uk'), false, 'no Origin (a script) is refused');
 assert.equal(sameSite('null', 'localhost:3000'), false);
 
 assert.equal(callerKey('203.0.113.7'), '203.0.113.7');

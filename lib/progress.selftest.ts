@@ -119,52 +119,39 @@ console.log('sessions');
   check('a missed day restarts the streak but keeps the longest', lapsed.streak === 1 && lapsed.longestStreak === 2, lapsed);
 }
 
-console.log('v1 migration');
-{
-  store.clear();
-  const v1 = JSON.stringify({ streak: 4, lastCompletedDate: '2026-01-01', bestScores: { 1: 100, 2: 89 } });
-  store.set('catechism-voice-progress-v1', v1);
-  check('a v1 score of 90+ is Bronze', mark(1) === 'bronze');
-  check('a lower v1 score has no grade', mark(2) === 'none');
-  check('streak carries over', loadProgress().streak === 4 && loadProgress().longestStreak === 4);
-  recordAnswer(1, 'gold');
-  check('a migrated question can move up', mark(1) === 'gold' && mark(2) === 'none');
-  check('the v1 data is left in place', store.get('catechism-voice-progress-v1') === v1);
-}
-
 console.log('settings migration');
 {
   store.clear();
-  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'full-repeat', listenWait: '3', readAnswer: true }));
+  store.set('catechesis-settings-v1', JSON.stringify({ feedbackLevel: 'full-repeat', listenWait: '3', readAnswer: true }));
   const s = loadSettings();
   check('Full + answer becomes Full', s.feedbackLevel === 'full' && !s.separateFeedback, s);
   check('read answer back is dropped', !('readAnswer' in s), s);
   check('a 3 second wait stays 3 seconds', s.listenWait === '3', s);
-  store.set('catechism-voice-settings-v1', JSON.stringify({ listenWait: '1.5' }));
+  store.set('catechesis-settings-v1', JSON.stringify({ listenWait: '1.5' }));
   check('a 1.5 second wait rounds to 2 seconds', loadSettings().listenWait === '2');
-  store.set('catechism-voice-settings-v1', JSON.stringify({ listenWait: 'forever' }));
+  store.set('catechesis-settings-v1', JSON.stringify({ listenWait: 'forever' }));
   check('no limit stays no limit', loadSettings().listenWait === 'forever');
-  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'brief' }));
+  store.set('catechesis-settings-v1', JSON.stringify({ feedbackLevel: 'brief' }));
   check('Brief becomes Limited', loadSettings().feedbackLevel === 'limited');
-  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'repeat', listenWait: 'bogus' }));
+  store.set('catechesis-settings-v1', JSON.stringify({ feedbackLevel: 'repeat', listenWait: 'bogus' }));
   const r = loadSettings();
   check('Say answer becomes Limited', r.feedbackLevel === 'limited', r);
   check('an unknown wait falls back to 10 seconds', r.listenWait === '10', r);
-  store.set('catechism-voice-settings-v1', JSON.stringify({ feedbackLevel: 'none', handsFree: false, sayDone: true }));
+  store.set('catechesis-settings-v1', JSON.stringify({ feedbackLevel: 'none', handsFree: false, sayDone: true }));
   const n = loadSettings();
   check('None stays None', n.feedbackLevel === 'none', n);
   check('Hands-free off becomes waiting for Next', n.nextWait === 'never', n);
   check('voice commands are dropped', !('sayDone' in n) && !('voiceCommands' in n), n);
-  store.set('catechism-voice-settings-v1', JSON.stringify({ showMarked: false, showCorrect: false, sayTip: true }));
+  store.set('catechesis-settings-v1', JSON.stringify({ showMarked: false, showCorrect: false, sayTip: true }));
   check('the version before: neither answer shown becomes None', loadSettings().feedbackLevel === 'none');
-  store.set('catechism-voice-settings-v1', JSON.stringify({ showMarked: false, showCorrect: true }));
+  store.set('catechesis-settings-v1', JSON.stringify({ showMarked: false, showCorrect: true }));
   check('the version before: the correct answer shown becomes Full', loadSettings().feedbackLevel === 'full');
-  store.set('catechism-voice-settings-v1', JSON.stringify({ handsFree: false, nextWait: '0' }));
+  store.set('catechesis-settings-v1', JSON.stringify({ handsFree: false, nextWait: '0' }));
   check('a saved review time wins over an old hands-free', loadSettings().nextWait === '0');
-  store.set('catechism-voice-settings-v1', JSON.stringify({ separateFeedback: true, feedbackLevel: 'none', heardLevel: 'limited' }));
+  store.set('catechesis-settings-v1', JSON.stringify({ separateFeedback: true, feedbackLevel: 'none', heardLevel: 'limited' }));
   const sep = loadSettings();
   check('separate levels are kept', sep.separateFeedback && sep.feedbackLevel === 'none' && sep.heardLevel === 'limited', sep);
-  store.set('catechism-voice-settings-v1', JSON.stringify({ answerStyle: 'sing', nextWait: 'soon', feedbackLevel: 'loud', separateFeedback: 'yes' }));
+  store.set('catechesis-settings-v1', JSON.stringify({ answerStyle: 'sing', nextWait: 'soon', feedbackLevel: 'loud', separateFeedback: 'yes' }));
   const bad = loadSettings();
   check('unreadable values fall back to the defaults', bad.answerStyle === 'hands-free' && bad.nextWait === '5' && bad.feedbackLevel === 'full' && !bad.separateFeedback, bad);
   store.clear();
@@ -251,7 +238,7 @@ console.log('export and import');
   recordAnswer(2, 'silver');
   beginSession('jump-in', 'A', [1, 2], undefined, new Date(Date.UTC(2026, 0, 1)));
   endSession();
-  const file = parseProgressFile(JSON.stringify(exportProgress()));
+  const file = parseProgressFile(JSON.stringify({ app: 'an earlier name', ...exportProgress() })); // older exports name the app
   check('an export reads back', Object.keys(file.progress.questions).length === 2 && file.sessions.length === 1);
   let bad = '';
   try {

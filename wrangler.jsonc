@@ -4,6 +4,12 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "routes": [
+    { "pattern": "catechesis.co.uk", "custom_domain": true },
+    { "pattern": "www.catechesis.co.uk", "custom_domain": true } // redirected in next.config.js
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "catechesis" }],
   // Grade reports (app/api/report). It can write to the support address only, which must be a verified destination address in Email Routing.

@@ -9,7 +9,7 @@ import { gradeAnswer } from './scoring';
 import type { Level } from './levels';
 import seed from './seed.json';
 
-const STORAGE_KEY = 'catechism-voice-grade-reports-v1';
+const STORAGE_KEY = 'catechesis-grade-reports-v1';
 
 /** Most reports kept waiting, and sent in one email. */
 export const MAX_REPORTS = 20;

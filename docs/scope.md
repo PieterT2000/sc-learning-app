@@ -50,4 +50,4 @@ Progress is stored on the device only.
 - **No setting turns sound off.** The question is always read aloud and the grade always said; anyone who doesn't want sound turns their volume down.
 - **Google WaveNet voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
 - **A web app, not an app-store app.** Shared by link, installed from the browser.
-- **Free tiers where they last, a small paid service where they don't.** Google's WaveNet voice (4 million characters a month) and Vercel are free. OpenAI speech-to-text costs about $0.0045 a minute of speech.
+- **Free tiers where they last, a small paid service where they don't.** Google's WaveNet voice (4 million characters a month) and Cloudflare hosting are free. OpenAI speech-to-text costs about $0.0045 a minute of speech.

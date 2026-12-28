@@ -1,6 +1,6 @@
 /**
  * Deterministic checks for the grading logic (scoring.ts) and the grading
- * dictionary. No test framework in the prototype - run it directly:
+ * dictionary. No test framework - run it directly:
  *
  *   npm run test:scoring
  */

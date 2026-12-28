@@ -59,7 +59,7 @@ export function PrivacyPolicy() {
 
       <Section title="Hosting">
         <p>
-          The site is hosted by <a className={link} href="https://vercel.com/legal/privacy-policy">Vercel</a>, which logs standard request details
+          The site is hosted by <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which logs standard request details
           such as your IP address.
         </p>
       </Section>

@@ -15,4 +15,3 @@ certificates/
 
 # Local tooling / deploy state
 .claude/
-.vercel/

@@ -1,6 +1,6 @@
 # Catechesis
 
-**Live:** <https://sc-learning-app.vercel.app/>
+**Live:** <https://catechesis.co.uk>
 
 A voice first experience for memorising the Westminster Shorter Catechism.
 

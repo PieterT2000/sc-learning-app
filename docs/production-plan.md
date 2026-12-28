@@ -1,6 +1,6 @@
 # Production plan
 
-Takes the app from a test site on a borrowed setup to a public launch. Prices checked 28 December 2026, in US dollars; check them again at checkout.
+Takes the app from a test site to a public launch. Prices checked 28 December 2026, in US dollars; check them again at checkout.
 
 ## Summary
 
@@ -10,7 +10,7 @@ Takes the app from a test site on a borrowed setup to a public launch. Prices ch
 | --- | --- | --- | --- |
 | 1 | Name and domain | The poster, the installed app and saved progress all depend on the address | About $6 a year |
 | 2 | GitHub organisation | Automatic deploys need a repo the team controls | Free |
-| 3 | Hosting and automatic deploys | Ends the manual `git syncdeploy` | Free, or $5 a month if a free limit is hit |
+| 3 | Hosting and automatic deploys | The live site runs from the team's own accounts | Free, or $5 a month if a free limit is hit |
 | 4 | Launch checks and spending limits | Before strangers arrive | Free |
 | 5 | Small launch | Finds problems with 20 people, not 500 | Free |
 | 6 | Sync across devices | Useful, but nobody needs it on day one | Free |
@@ -30,13 +30,13 @@ The app keeps the name Catechesis, at **catechesis.co.uk**. Because the name is 
 - [x] The domain is in the Cloudflare account
 - [ ] Forward `support@catechesis.co.uk` to the support Gmail (Cloudflare Email Routing, free)
 
-**Progress does not follow a change of address.** Browsers keep saved data per site, so testers start empty on the new domain. They can move it with Settings → Export or import progress. Tell them before the switch, and keep the old Vercel address up for a month with a notice.
+**Progress does not follow a change of address.** Browsers keep saved data per site, so testers start empty on the new domain. They can move it with Settings → Export or import progress. Keep the old site up for a month so they can.
 
 ## 2. GitHub
 
 **A GitHub organisation is free**, with unlimited public repos and members. On a public repo, branch rules and Actions (GitHub's build and deploy runner) are free too. On a private repo, branch rules need a paid plan, so keep it public.
 
-`main` has no protection yet, and the live site still deploys from a second copy under Damunns until step 3.
+`main` has no protection yet.
 
 **Ownership:** the organisation owns the code, and John and David are both owners of it, so neither can be a bottleneck. Use personal GitHub accounts only, not work-managed ones.
 
@@ -53,11 +53,9 @@ The app keeps the name Catechesis, at **catechesis.co.uk**. Because the name is 
 
 | | Fixed cost | Works with an organisation's repo | Domain, database and email in one place |
 | --- | --- | --- | --- |
-| **Cloudflare Workers** (recommended) | Free; $5 a month for higher limits | Yes | Yes |
-| Vercel Hobby (today) | Free, personal or non-commercial use only | No, by its limits page | Domain only; database through partners |
-| Vercel Pro | $20 a month for each developer | Yes | Domain only; database through partners |
+| **Cloudflare Workers** | Free; $5 a month for higher limits | Yes | Yes |
 
-Vercel is the least work today, but its free plan does not support repos owned by an organisation, which is what step 2 creates. Cloudflare's free plan serves the app's files without limit and allows 100,000 server requests a day.
+Cloudflare's free plan serves the app's files without limit and allows 100,000 server requests a day.
 
 **The work:**
 
@@ -66,16 +64,15 @@ Vercel is the least work today, but its free plan does not support repos owned b
 - [x] On Cloudflare, read the caller's address from `CF-Connecting-IP` and count the minute limits with its rate limiter. The day limits are counted in memory, so there they barely hold; the OpenAI spend limit is the real stop
 - [x] A deploy step in CI, off until the repository variable `CLOUDFLARE_DEPLOY` is `on`
 - [ ] Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the repo's Actions secrets
-- [x] Deploy to a test address: <https://catechesis.catechism-voice.workers.dev>. To update it by hand, run `npx opennextjs-cloudflare build` then `npx wrangler deploy`
-- [ ] Add the HSTS header, which Vercel was adding
-- [ ] Add the keys as Worker secrets, one at a time with `npx wrangler secret put NAME`: `OPENAI_API_KEY` and `GOOGLE_TTS_KEY`
+- [x] Add the HSTS header, which makes browsers always use HTTPS
+- [x] Add the keys as Worker secrets, one at a time with `npx wrangler secret put NAME`: `OPENAI_API_KEY` and `GOOGLE_TTS_KEY`
 - [x] For grade reports: turn on Email Routing for catechesis.co.uk, add the support Gmail as a destination address and click the link Cloudflare emails to it. No key is needed
 - [ ] Test voice, typing, reading aloud, install and offline on a real iPhone and Android phone
-- [ ] Connect catechesis.co.uk to it (Worker → Settings → Domains & Routes). The domain goes straight to Cloudflare and never to Vercel
-- [ ] Change the hosting section of the privacy policy
-- [ ] After the month's notice, delete the Vercel project
+- [x] Connect catechesis.co.uk, with `www` redirecting to it
+- [x] Change the hosting section of the privacy policy
+- [ ] After a month, delete the old site and the copy of the repo it deploys from
 
-**Free or $5:** expect to need the $5 plan. The free plan allows 10 ms of processor time per request. On the test address, receiving a recording took 7 to 10 ms before sending it anywhere, and 78 to 146 ms on two of eight requests. Cloudflare let them all through, but it may refuse requests over the limit when the app is busy, and people would lose answers. Look at the figures again once the keys are in: Worker → Metrics, or `npx wrangler tail`.
+**Free or $5:** move to the $5 plan before sharing the app widely. The free plan allows 10 ms of processor time per request. Recordings and spoken clips mostly take 6 to 14 ms, with a few much longer. Cloudflare has let them all through, but it may refuse requests over the limit when the app is busy, and people would lose answers. Check with Worker → Metrics, or `npx wrangler tail`.
 
 **The pipeline**, extending `.github/workflows/ci.yml`:
 
@@ -83,7 +80,7 @@ Vercel is the least work today, but its free plan does not support repos owned b
 2. Merge to `main`: the same checks, then deploy to the live site.
 3. Undo: `wrangler rollback` puts the previous version back.
 
-The Cloudflare token lives in GitHub's secrets, limited to this one Worker. Afterwards delete the Damunns copy, the `deploy` remote, `git syncdeploy` and most of `docs/deployment.md`.
+The Cloudflare token lives in GitHub's secrets, limited to this one Worker. The steps to turn it on are in [deployment.md](deployment.md).
 
 ## 4. Launch checks and spending limits
 
@@ -184,7 +181,6 @@ The app's first screen is a few buttons, so it gives a search engine little to r
 - [x] `robots.txt` and `sitemap.xml`, allowing everything except `/api/` and `/dev/`
 - [x] A picture and text for shared links, which WhatsApp and Facebook use
 - [x] A `noindex` header on every address except catechesis.co.uk. A change of domain means changing `lib/site.ts` and `next.config.js`
-- [ ] Once the month's notice in step 1 ends, permanently redirect the old address to the new one
 - [ ] Add the domain to [Google Search Console](https://search.google.com/search-console) and [Bing Webmaster Tools](https://www.bing.com/webmasters), and submit the sitemap to both
 
 ### AI answers (Google's AI results, ChatGPT, Claude, Perplexity)
@@ -285,7 +281,7 @@ Skip paid adverts until people who arrive for free are coming back.
 
 ## Sources
 
-- Hosting: [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [OpenNext for Cloudflare](https://opennext.js.org/cloudflare), [Vercel limits](https://vercel.com/docs/limits), [Vercel Hobby](https://vercel.com/docs/plans/hobby), [Vercel terms](https://vercel.com/legal/terms)
+- Hosting: [Cloudflare Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/), [Workers limits](https://developers.cloudflare.com/workers/platform/limits/), [OpenNext for Cloudflare](https://opennext.js.org/cloudflare)
 - GitHub: [plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets), [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions), [transferring a repo](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
 - Domains: [Porkbun prices](https://porkbun.com/products/domains), [Cloudflare Registrar](https://developers.cloudflare.com/registrar/faq/)
 - Email: [Cloudflare Email Service](https://developers.cloudflare.com/email-service/platform/pricing/)

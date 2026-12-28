@@ -3,7 +3,7 @@ import { DEFAULT_ANSWER_CHAIN, createCooldown, failureStatus, parseChain, runCha
 import { PROVIDERS, isConfigured, runProvider } from '@/lib/stt/providers';
 import { guard, tooLarge } from '@/lib/apiGuard';
 
-// Using the Node.js runtime (not Edge) for this prototype: it has the most
+// Using the Node.js runtime (not Edge) here: it has the most
 // reliable FormData/Blob handling across environments. Swap to `edge` later
 // if you want lower cold-start latency -
 // the logic below doesn't depend on the runtime.

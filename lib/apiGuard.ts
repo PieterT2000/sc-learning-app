@@ -85,12 +85,8 @@ export function sameSite(origin: string | null, host: string | null): boolean {
   }
 }
 
-/**
- * Cloudflare sets cf-connecting-ip, which is only trusted there: anywhere else the caller could write it themselves.
- * Vercel sets x-real-ip and puts the caller first in x-forwarded-for.
- */
-const ipOf = (req: NextRequest) =>
-  callerKey((onCloudflare() ? req.headers.get('cf-connecting-ip') : null) ?? req.headers.get('x-real-ip') ?? req.headers.get('x-forwarded-for')?.split(',')[0].trim() ?? 'unknown');
+/** Cloudflare sets cf-connecting-ip, which is only trusted there: anywhere else the caller could write it themselves. */
+const ipOf = (req: NextRequest) => callerKey((onCloudflare() && req.headers.get('cf-connecting-ip')) || 'unknown');
 
 /**
  * Who the limits count as one caller: an IPv4 address, or an IPv6 address's first four groups (its /64),
