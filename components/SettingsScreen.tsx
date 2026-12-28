@@ -2,7 +2,7 @@
 
 import { useRef, useState, type ReactNode } from 'react';
 import { useWide } from '@/lib/useWide';
-import { ArrowDownUp, ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, Wrench, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { MARK_LABELS, MARK_BLURBS, resetProgress, todayKey } from '@/lib/progressStore';
 import { clearSessions } from '@/lib/sessionStore';
 import { clearReports } from '@/lib/gradeReport';
@@ -56,7 +56,7 @@ const GRADING_EXAMPLES = [
 // A row with `page` opens a page drawn over Settings instead of a sheet.
 type Row =
   | { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean }
-  | { page: 'history' | 'developer'; label: string; icon: LucideIcon };
+  | { page: 'history'; label: string; icon: LucideIcon };
 const GROUPS: [string, Row[]][] = [
   [
     'Learning',
@@ -74,22 +74,19 @@ const GROUPS: [string, Row[]][] = [
       { id: 'privacy', label: 'Privacy policy', icon: ShieldCheck },
     ],
   ],
-  ['Developer', [{ page: 'developer', label: 'Developer area', icon: Wrench }]],
   ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
 ];
 
 /**
  * The Settings page: a list of rows. On a phone each opens a sheet; on a wide screen the list is on the left
- * and the row picked shows beside it. Session history and the developer area open their own pages.
+ * and the row picked shows beside it. Session history opens its own page.
  */
 export function SettingsScreen({
   onBack,
   onOpenHistory,
-  onOpenDeveloper,
 }: {
   onBack: () => void;
   onOpenHistory: () => void;
-  onOpenDeveloper: () => void;
 }) {
   const wide = useWide();
   const [open, setOpen] = useState<Open>(null);
@@ -269,7 +266,7 @@ export function SettingsScreen({
                 </>
               );
               return 'page' in row ? (
-                <button key={row.page} onClick={row.page === 'history' ? onOpenHistory : onOpenDeveloper} className={className}>
+                <button key={row.page} onClick={onOpenHistory} className={className}>
                   {inner}
                 </button>
               ) : (

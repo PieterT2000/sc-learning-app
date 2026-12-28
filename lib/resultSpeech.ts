@@ -12,17 +12,20 @@ export interface Utterance {
 export interface SpokenParts {
   /** How to improve the answer: the feedback sentence. */
   tip: boolean;
+  /** The catechism answer. */
   correct: boolean;
 }
 
 /**
- * The parts to read out. "Read what is shown on screen" follows the screen, where the marked answer is read as the
- * feedback sentence: coloured words can't be spoken.
+ * The parts to read out. With one level for both, Full says the feedback sentence and Limited only the grade (the
+ * marked words can't be spoken); with the heard level chosen apart, Full adds the catechism answer and Limited says
+ * the feedback sentence.
  */
 export function spokenParts(s: Settings): SpokenParts {
-  return s.readScreen
-    ? { tip: s.showMarked, correct: s.showCorrect }
-    : { tip: s.sayTip, correct: s.sayCorrect };
+  if (s.separateFeedback) {
+    return { tip: s.heardLevel !== 'none', correct: s.heardLevel === 'full' };
+  }
+  return { tip: s.feedbackLevel === 'full', correct: false };
 }
 
 /**

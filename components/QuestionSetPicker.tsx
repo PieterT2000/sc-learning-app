@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
-import { ALL_SET_ID, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
-import { loadProgress, type ProgressState } from '@/lib/progressStore';
+import { ALL_SET_ID, areasTitle, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
+import { loadProgress, questionMark, type ProgressState } from '@/lib/progressStore';
 import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 import { Tap } from './Tap';
 import { StartBar } from './StartBar';
@@ -80,13 +80,13 @@ export function QuestionSetPicker({
 
   // Chosen areas never overlap, so their ranges can simply be joined.
   const ids = chosen.flatMap((s) => Array.from({ length: s.to - s.from + 1 }, (_, i) => s.from + i));
-  const title = chosen.map((s) => s.label).join(', ');
+  const title = areasTitle(chosen) ?? chosen.map((s) => s.label).join(', ');
 
   const start = (inline: boolean) => (
     <StartBar
       show={chosen.length > 0}
-      label={chosen.length === 1 ? chosen[0].label : `${chosen.length} areas`}
-      detail={`${ids.length} question${ids.length === 1 ? '' : 's'} · ${chosen.length === 1 ? range(chosen[0]) : title}`}
+      label={areasTitle(chosen) ?? `${chosen.length} areas`}
+      detail={`${ids.length} question${ids.length === 1 ? '' : 's'} · ${chosen.map(range).join(', ')}`}
       onStart={(from) => onStart(ids, title, from)}
       inline={inline}
     />
@@ -167,7 +167,23 @@ export function QuestionSetPicker({
             }`}
           >
             {sel && <span className="absolute -left-3 text-[13px] not-italic text-accent">✓</span>}
-            <span className={`max-w-[76%] flex-none ${s.level === 0 ? 'text-center' : ''}`}>{s.label}</span>
+            <span className={`max-w-[76%] flex-none ${s.level === 0 ? 'text-center' : ''}`}>
+              {s.label}
+              {/* The smallest categories show a tiny medal for each question after the name's last word, a hollow grey circle for one
+                  not answered or not graded, cut off where the line runs out. */}
+              {progress && !childSets(s).length && (
+                <span aria-hidden className="ml-1.5 inline-flex max-w-full gap-px overflow-hidden align-middle">
+                  {Array.from({ length: s.to - s.from + 1 }, (_, k) => questionMark(progress, s.from + k)).map((m, k) => (
+                    // The medals' inset rings would cover a disc this small, so the hollow circle gets a thinner one.
+                    <span
+                      key={k}
+                      className={`medal-${m === 'new' ? 'none' : m} h-[7px] w-[7px] flex-none rounded-full`}
+                      style={{ boxShadow: m === 'new' || m === 'none' ? 'inset 0 0 0 1px #a3a3a3' : 'none' }}
+                    />
+                  ))}
+                </span>
+              )}
+            </span>
             <span className="min-w-3 flex-1 -translate-y-1 border-b-[1.5px] border-dotted border-line" />
             <span className="flex-none text-xs normal-case tracking-normal text-muted tabular-nums">{range(s)}</span>
           </button>
