@@ -187,7 +187,7 @@ export default function Home() {
   const { HandsFreeMode, SettingsScreen, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails, SessionHistory } = screens ?? {};
 
   return (
-    // On a wide screen each page lays itself out across this width (two columns, mostly).
+    // On a wide screen each page lays itself out across this width (two columns, mostly; the window's page has three and fills the screen).
     <main
       onPointerDown={(e) => {
         swipe.current = view === 'home' && e.isPrimary ? { x: e.clientX, y: e.clientY, done: false } : null;
@@ -205,7 +205,7 @@ export default function Home() {
         if (swipe.current?.done) e.stopPropagation();
         swipe.current = null;
       }}
-      className="mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+var(--bar))] lg:pb-10 lg:max-w-[1280px] lg:px-10">
+      className={`mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+var(--bar))] ${view === 'progress' ? 'lg:max-w-none lg:px-6 lg:pb-4 lg:pt-4' : 'lg:max-w-[1280px] lg:px-10 lg:pb-10'}`}>
       {view === 'home' && <OfflineBar />}
       {/* One element for both, so the window moves between them instead of being redrawn. */}
       {(view === 'home' || view === 'progress') && (

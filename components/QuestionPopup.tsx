@@ -28,6 +28,15 @@ export function keepAbovePopup(el: Element | null | undefined) {
   );
 }
 
+/** On a wide screen, holds the card's place until something is picked, and says how to pick. */
+export function QuestionPlaceholder({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex h-[240px] items-center justify-center rounded-[18px] border-[1.5px] border-dashed border-line px-6 text-center text-[15px] leading-relaxed text-muted xl:px-10">
+      <p>{children}</p>
+    </div>
+  );
+}
+
 /**
  * The card above Start on the window's page and Categories: each picked
  * question with its medal (or "Not tried"). Tapping one goes to its place on the
