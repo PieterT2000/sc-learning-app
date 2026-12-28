@@ -21,12 +21,18 @@ export default function RegisterServiceWorker() {
         // The files that otherwise load later: every other screen, and the proof texts.
         await Promise.all([import('@/components/screens'), import('@/lib/scripture.json')]);
         // What this page has loaded, including before the worker was there to see it.
-        const loaded = performance
-          .getEntriesByType('resource')
-          .map((e) => new URL(e.name))
-          .filter((u) => u.origin === location.origin && u.pathname.startsWith('/_next/static/'))
-          .map((u) => u.pathname + u.search);
-        active?.postMessage({ type: 'save', page: location.pathname, files: [...new Set([...loaded, ...ART])] });
+        const save = () => {
+          const loaded = performance
+            .getEntriesByType('resource')
+            .map((e) => new URL(e.name))
+            .filter((u) => u.origin === location.origin && u.pathname.startsWith('/_next/static/'))
+            .map((u) => u.pathname + u.search);
+          active?.postMessage({ type: 'save', page: location.pathname, files: [...new Set([...loaded, ...ART])] });
+        };
+        save();
+        // Fisher's Catechism is several times larger than the rest, so the app is saved before it, not held up by it.
+        await import('@/lib/fishersCatechism.json');
+        save();
       } catch {
         // Not installable, or no connection to save from; the app works the same online.
       }

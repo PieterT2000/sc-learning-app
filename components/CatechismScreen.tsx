@@ -13,7 +13,9 @@ import {
   type WheelEvent,
 } from 'react';
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Search, X } from 'lucide-react';
+import { FisherPanel, PhrasedAnswer } from './Fisher';
 import { Tap } from './Tap';
+import { hasFisher, type FisherText } from '@/lib/fisher';
 import { getAllQuestions } from '@/lib/progressStore';
 import { QUESTION_SETS } from '@/lib/questionSets';
 import { startFromButton } from '@/lib/startFromButton';
@@ -99,6 +101,20 @@ export function CatechismScreen({
   useEffect(() => {
     import('@/lib/scripture.json').then((m) => setScripture(m.default as Record<string, string[][]>));
   }, []);
+
+  // Fisher's Catechism, shown for one question in place of its references: on a phrase of the answer, or all of it (null).
+  const [fisher, setFisher] = useState<{ id: number; phrase: string | null } | null>(null);
+  // Far larger than the rest of the page's text, so it is fetched when first asked for.
+  const [fisherText, setFisherText] = useState<FisherText | 'failed' | null>(null);
+  const showFisher = (id: number, phrase: string | null) => {
+    setFisher({ id, phrase });
+    if (fisherText && fisherText !== 'failed') return;
+    setFisherText(null);
+    import('@/lib/fishersCatechism.json').then(
+      (m) => setFisherText(m.default as unknown as FisherText),
+      () => setFisherText('failed')
+    );
+  };
 
   const cam = useRef<Cam>(FULL);
   const frame = useRef(0);
@@ -304,6 +320,8 @@ export function CatechismScreen({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).closest?.('input, textarea')) return;
+      // On a phrase of the answer, or in Fisher's Catechism, these keys press what has the focus.
+      if ((e.key === ' ' || e.key === 'Enter') && (e.target as HTMLElement).closest?.('[role=button], [data-fisher]')) return;
       const cols = gNow.current?.cols ?? 1;
       if (e.key === 'ArrowLeft') step.current(-1);
       else if (e.key === 'ArrowRight') step.current(1);
@@ -519,6 +537,7 @@ export function CatechismScreen({
           >
             {questions.map((q) => {
               const refs = scripture[q.id] ?? [];
+              const explained = fisher?.id === q.id ? fisher : null;
               const shown = detail?.id === q.id || leaving?.id === q.id;
               return (
                 <div key={q.id} data-id={q.id} className="sq" style={{ height: g.ch * F, '--bg': shade(q.id) } as CSSProperties}>
@@ -556,11 +575,11 @@ export function CatechismScreen({
                   )}
                   {shown && (
                     // On a wide screen the proof texts sit in a second column beside the answer.
-                    // A tap anywhere on the question, answer or references hides the answer, or shows it again (not a swipe, nor a button's tap).
+                    // A tap anywhere on the question, answer or references hides the answer, or shows it again (not a swipe, nor a tap on a button, a phrase or Fisher).
                     <div
                       className="d cursor-pointer text-ink"
                       onClick={(e) => {
-                        if (!swiped.current && !(e.target as HTMLElement).closest('button')) setHide((h) => !h);
+                        if (!swiped.current && !(e.target as HTMLElement).closest('button, [role=button], [data-fisher]')) setHide((h) => !h);
                       }}
                     >
                       <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3] lg:mb-[0.6em] lg:text-[clamp(38px,3.8vw,62px)] lg:leading-[1.12] lg:tracking-[-0.02em]">
@@ -572,8 +591,31 @@ export function CatechismScreen({
                             <Tap /> to reveal
                           </span>
                         </div>
-                        <div className="leading-[1.55] lg:text-[clamp(26px,2.5vw,40px)] lg:leading-[1.4]">{q.answer}</div>
-                        {refs.length > 0 && (
+                        <div className="leading-[1.55] lg:text-[clamp(26px,2.5vw,40px)] lg:leading-[1.4]">
+                          <PhrasedAnswer
+                            id={q.id}
+                            answer={q.answer}
+                            picked={explained?.phrase ?? null}
+                            hidden={hide}
+                            onPick={(phrase) => {
+                              if (swiped.current) return;
+                              if (explained?.phrase === phrase) setFisher(null);
+                              else showFisher(q.id, phrase);
+                            }}
+                          />
+                        </div>
+                        {explained && (
+                          <FisherPanel
+                            id={q.id}
+                            phrase={explained.phrase}
+                            questions={fisherText && fisherText !== 'failed' ? fisherText[q.id] : undefined}
+                            failed={fisherText === 'failed'}
+                            hidden={hide}
+                            onAll={() => showFisher(q.id, null)}
+                            onClose={() => setFisher(null)}
+                          />
+                        )}
+                        {!explained && refs.length > 0 && (
                           <div className="mt-[1.5em] lg:mt-[1.6em] lg:grid lg:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-x-10 lg:gap-y-3 lg:border-t lg:border-black/10 lg:pt-6 lg:[&_.text-muted]:text-[#555]">
                             {refs.map(([ref, verse]) => (
                               <div key={ref} className="py-[0.35em] text-[0.82em] lg:text-[17px] lg:font-semibold">
@@ -582,6 +624,18 @@ export function CatechismScreen({
                               </div>
                             ))}
                           </div>
+                        )}
+                        {!explained && hasFisher(q.id) && (
+                          <button
+                            onClick={(e) => {
+                              e.currentTarget.closest('.d')?.scrollTo({ top: 0 });
+                              showFisher(q.id, null);
+                            }}
+                            tabIndex={hide ? -1 : undefined}
+                            className="mt-[1.2em] block cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px] lg:mt-[1.6em] lg:text-[17px]"
+                          >
+                            Read Fisher&rsquo;s Catechism on this
+                          </button>
                         )}
                         <button
                           onClick={() => onOpenDetails(q.id)}

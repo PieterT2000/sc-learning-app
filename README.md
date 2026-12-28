@@ -73,6 +73,7 @@ npm run test:camera
 npm run test:stt
 npm run test:jumpin
 npm run test:guard
+npm run test:fisher
 npm run build
 ```
 
@@ -135,13 +136,15 @@ lib/          grading, speech, silence detection, progress storage, question set
 lib/stt/      the speech-to-text services the lab compares, and the hints sent to them
 lib/seed.json all 107 questions and answers
 lib/scripture.json  scripture references with KJV verses, for the Catechism page
+lib/fishersCatechism.json  Fisher's questions and answers on each question, for the Catechism page
+lib/fisherPhrases.json  which of his questions explain which words of an answer (edited by hand)
 public/sw.js  the service worker; public/icons/ holds the manifest's icons
 scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.png;
-              build-scripture.py rebuilds lib/scripture.json
+              build-scripture.py rebuilds lib/scripture.json; build-fisher.py rebuilds lib/fishersCatechism.json
 design/       UI redesign mockups
 docs/         scope, roadmap, ideas, deployment, PR conventions
 ```
 
 ## Licence and content
 
-The Westminster Shorter Catechism (1647) is public domain. The 107 questions and answers in [`lib/seed.json`](lib/seed.json) were parsed from [thewestminsterstandard.org](https://thewestminsterstandard.org/westminster-shorter-catechism/) by script rather than typed by hand, to reduce the risk of a wrong word in the answer key. The site mixes American and British spelling; `seed.json` uses British throughout (neighbour, honour, labour, endeavour), as the 1647 text does. The scripture references in [`lib/scripture.json`](lib/scripture.json) come from the same site, with verses from the King James Version (public domain).
+The Westminster Shorter Catechism (1647) is public domain. The 107 questions and answers in [`lib/seed.json`](lib/seed.json) were parsed from [thewestminsterstandard.org](https://thewestminsterstandard.org/westminster-shorter-catechism/) by script rather than typed by hand, to reduce the risk of a wrong word in the answer key. The site mixes American and British spelling; `seed.json` uses British throughout (neighbour, honour, labour, endeavour), as the 1647 text does. The scripture references in [`lib/scripture.json`](lib/scripture.json) come from the same site, with verses from the King James Version (public domain). Fisher's Catechism (1753, public domain) in [`lib/fishersCatechism.json`](lib/fishersCatechism.json) is parsed from [Monergism's copy](https://www.monergism.com/thethreshold/sdg/fisher/Fisher's%20Catechism.docx).

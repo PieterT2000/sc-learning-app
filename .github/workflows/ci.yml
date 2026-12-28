@@ -43,5 +43,8 @@ jobs:
       - name: Grade report self-tests
         run: npm run test:report
 
+      - name: Fisher's Catechism self-tests
+        run: npm run test:fisher
+
       - name: Build
         run: npm run build
