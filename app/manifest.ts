@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: '/',
     name: 'Catechesis',
     short_name: 'Catechesis',
-    description: 'Voice-first Westminster Shorter Catechism memorisation',
+    description: 'Voice-first memorisation of the Westminster Shorter and Larger Catechisms',
     start_url: '/',
     scope: '/',
     display: 'standalone',

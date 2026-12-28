@@ -20,7 +20,8 @@ Still to build:
 
 - [ ] **PWA: check on real phones.** The manifest, icons and service worker are built (see the README). Still to check: Add to Home Screen on iOS and Android, that the icon and name look right, that the installed app asks for and keeps the microphone permission (iOS especially), that it picks up a new deploy, and that it opens in airplane mode with the offline bar clear of the status bar.
 - [ ] **First-run screen.** One screen explaining the voice loop, which also asks for mic permission.
-- [ ] **Review the grading dictionary.** Check each question in `lib/gradingDictionary.json` and set its `reviewed` flag.
+- [ ] **Review the grading dictionary.** Check each question in `lib/gradingDictionary.json` and set its `reviewed` flag. The Larger's, `lib/gradingDictionary-larger.json`, is a first draft: none of its 196 questions has been reviewed.
+- [ ] **Try long answers on a real phone.** Larger Q99, Q105, Q145, Q151 and Q195 take over 2 minutes to say. Check that one is recorded, transcribed within the time limits and graded, and that it is read aloud to the end.
 - [ ] **Ask testers to reset progress at launch.** Answers given before session history have no session, so a fresh start gives the fullest session history.
 - [ ] **Usage tracking.** OpenAI spend and Groq requests per day, Azure characters per month, and the client error rate, so we know before a limit or a budget runs out. `/api/transcribe` logs which service answered each request.
 

@@ -30,3 +30,6 @@ export function savedCatechism(): CatechismId {
 
 /** A storage key for the current catechism: the Larger's get a suffix, so its Q1 isn't the Shorter's Q1. */
 export const storageKey = (key: string) => (catechism === 'larger' ? `${key}-larger` : key);
+
+/** The current catechism's name, or the other one's. */
+export const catechismName = (other = false) => ((catechism === 'larger') !== other ? 'Larger Catechism' : 'Shorter Catechism');

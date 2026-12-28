@@ -8,8 +8,8 @@
  *   none   - more key ideas are missing
  */
 import dictionary from './gradingDictionary.json';
-import largerSeed from './seed-larger.json';
-import { catechism } from './catechism';
+import larger from './gradingDictionary-larger.json';
+import { catechism, type CatechismId } from './catechism';
 import { wordLevelDiff } from './wordDiff';
 import { findCorrections, type Correction } from './corrections';
 import {
@@ -203,17 +203,48 @@ export function inOrder(phrases: string[], text: string): boolean {
 // --- grading ----------------------------------------------------------------
 
 const ENTRIES = new Map(dictionary.questions.map((q) => [q.id, q]));
-// ponytail: the Larger Catechism has no key ideas yet, so its answers are Gold (word for word) or no grade.
-// Silver and Bronze come with its own entries in a grading dictionary.
-const LARGER = new Map(largerSeed.map((q) => [q.id, { answer: q.answer, ideas: [] as Idea[] }]));
-const entryFor = (id: number) => (catechism === 'larger' ? LARGER : ENTRIES).get(id);
+const LARGER = new Map(larger.questions.map((q) => [q.id, q]));
+const entryFor = (id: number, which: CatechismId) => (which === 'larger' ? LARGER : ENTRIES).get(id);
+
+const POINT = /(^|\s)(\d+)\.\s+(?=(\S+))/g;
+const POINT_NAMES = [
+  ['1', 'one', 'first', 'firstly'],
+  ['2', 'two', 'second', 'secondly'],
+  ['3', 'three', 'third', 'thirdly'],
+  ['4', 'four', 'fourth', 'fourthly'],
+  ['5', 'five', 'fifth', 'fifthly'],
+  ['6', 'six', 'sixth', 'sixthly'],
+  ['7', 'seven', 'seventh', 'seventhly'],
+  ['8', 'eight', 'eighth', 'eighthly'],
+];
+
+/** An answer without the numbers of its points ("1. That the law is perfect..."), which needn't be said. */
+export const withoutNumbers = (answer: string) => answer.replace(POINT, '$1');
+
+/**
+ * What was said, without the numbers of the answer's points: "one", "first", "number one" or "1." straight before
+ * the word that point starts with. Each is taken out once, in order, so the same word elsewhere is left alone.
+ */
+function withoutSaidNumbers(said: string, answer: string): string {
+  let done = '';
+  let rest = said;
+  for (const [, , n, next] of answer.matchAll(POINT)) {
+    const names = POINT_NAMES[Number(n) - 1];
+    if (!names) continue;
+    const m = rest.match(new RegExp(`\\b(?:(?:number|point|rule)\\s+)?(?:${names.join('|')})\\b[.,:;)]*\\s+(?=${next}\\b)`, 'i'));
+    if (m?.index === undefined) continue;
+    done += rest.slice(0, m.index);
+    rest = rest.slice(m.index + m[0].length);
+  }
+  return done + rest;
+}
 
 /**
  * The old or unusual words in a question's answer, to prime speech-to-text
  * with - so that "hath" isn't written down as "has" and cost a Gold.
  */
-export function hardWordsFor(questionId: number): string[] {
-  const entry = entryFor(questionId);
+export function hardWordsFor(questionId: number, which: CatechismId = catechism): string[] {
+  const entry = entryFor(questionId, which);
   if (!entry) return [];
   const inAnswer = new Set(toWords(entry.answer, exactKey).map((w) => w.key));
   const old = dictionary.oldForms.flatMap((group) => group.slice(1));
@@ -234,17 +265,18 @@ export function hardWordsFor(questionId: number): string[] {
 
 const countNegations = (words: Word[]) => words.filter((w) => NEGATIONS.has(w.key)).length;
 
-export function gradeAnswer(question: { id: number }, heard: string): Grade {
-  const entry = entryFor(question.id);
+export function gradeAnswer(question: { id: number }, heard: string, which: CatechismId = catechism): Grade {
+  const entry = entryFor(question.id, which);
   if (!entry) throw new Error(`No grading entry for question ${question.id}`);
-  const spoken = fixMisheard(heard, entry.answer);
+  const answerText = withoutNumbers(entry.answer);
+  const spoken = fixMisheard(withoutSaidNumbers(heard ?? '', entry.answer), answerText);
   const ideas: Idea[] = entry.ideas;
 
-  const answer = toWords(entry.answer);
+  const answer = toWords(answerText);
   const said = tidy(toWords(spoken), answer);
 
   // Word for word: old forms and modern names count against this.
-  const exactAnswer = toWords(entry.answer, exactKey);
+  const exactAnswer = toWords(answerText, exactKey);
   const exactSaid = tidy(toWords(spoken, exactKey), exactAnswer);
   const { diffs } = wordLevelDiff(
     exactAnswer.map((w) => w.raw).join(' '),
@@ -288,7 +320,6 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
 
   let level: Level = 'none';
   if (exact) level = 'gold';
-  else if (catechism === 'larger') level = 'none';
   else if (negated) level = 'none';
   else if (ordered) level = 'silver';
   // Bronze may miss one key idea, unless the answer has only one.
@@ -310,9 +341,7 @@ export function gradeAnswer(question: { id: number }, heard: string): Grade {
     wordChanges: spokenCorrections(corrections),
   };
 
-  // With no key ideas to name, the Larger's feedback is what kept it from word perfect.
-  const feedback = catechism === 'larger' && !exact ? facts.wordChanges : templateFeedback(facts, entry.answer, corrections, ownWords);
-  return { ...facts, diffs, feedback };
+  return { ...facts, diffs, feedback: templateFeedback(facts, entry.answer, corrections, ownWords) };
 }
 
 /** The first few corrections, then a note that there are more. */

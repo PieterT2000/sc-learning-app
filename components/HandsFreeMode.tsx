@@ -29,6 +29,9 @@ import { MARK_STYLE } from './markStyles';
 import { AnswerEditor } from './AnswerEditor';
 import { SettingsSheet } from './SettingsSheet';
 
+/** The recording limits (maxRecordingMin) in words. */
+const MINUTES: Record<number, string> = { 2: 'two', 4: 'four' };
+
 /** A recording smaller than this holds no sound: even a second of speech is several times larger. */
 const MIN_RECORDING_BYTES = 1000;
 
@@ -555,7 +558,7 @@ export function HandsFreeMode({
         setHint(true);
         hintTimerRef.current = setTimeout(() => setHint(false), 3000);
       }
-      const left = CFG.maxRecordingMs - elapsed;
+      const left = CFG.maxRecordingMin[catechism] * 60_000 - elapsed;
       if (left <= CFG.endWarningMs) {
         setSecondsLeft(Math.max(1, Math.ceil(left / 1000)));
         setRing(Math.min(1, 1 - left / CFG.endWarningMs)); // the ring fills as the last seconds run out
@@ -656,7 +659,7 @@ export function HandsFreeMode({
     logEvent({ kind: 'too-long', q: questions[currentIndexRef.current].id });
     setPhase('too-long');
     const turn = turnRef.current;
-    await speak("That went over two minutes, so let's try the question again. Next time, you can tap the screen to pause and have a think.");
+    await speak(`That went over ${MINUTES[CFG.maxRecordingMin[catechism]]} minutes, so let's try the question again. Next time, you can tap the screen to pause and have a think.`);
     if (!activeRef.current || turn !== turnRef.current) return; // skipped meanwhile
     await moveRef.current('restart', () => goToQuestion(currentIndexRef.current));
   }, [goToQuestion, questions]);
@@ -678,7 +681,7 @@ export function HandsFreeMode({
       resultAtRef.current = performance.now();
 
       record(q, scored, answerText, box);
-      reportRef.current = { questionId: q.id, transcript: answerText, level: scored.level, typed: box };
+      reportRef.current = { catechism, questionId: q.id, transcript: answerText, level: scored.level, typed: box };
       setFlagged(isFlagged(reportRef.current));
       // The review page reads this out on arrival: fetch it now so it starts at once.
       if (currentIndexRef.current === questions.length - 1) prefetchSpeech(SESSION_DONE_LINE);
@@ -1405,7 +1408,7 @@ export function HandsFreeMode({
             </div>
             {phase === 'too-long' ? (
               <div role="status">
-                <h1 className="text-[34px] font-semibold leading-[1.2] tracking-[-0.3px] text-ink lg:text-[40px]">Over two minutes</h1>
+                <h1 className="text-[34px] font-semibold leading-[1.2] tracking-[-0.3px] text-ink lg:text-[40px]">Over {MINUTES[CFG.maxRecordingMin[catechism]]} minutes</h1>
                 <p className="mt-3 text-lg leading-normal text-[#444]">
                   Let’s try the question again. Next time, {tapWord().toLowerCase()} the screen to pause and have a think.
                 </p>
@@ -1577,7 +1580,7 @@ export function HandsFreeMode({
                       {result.feedback}
                     </p>
                   )}
-                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={catechism === 'larger' ? undefined : { on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
+                  <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
                   {applied.feedbackLevel === 'full' && (
                     <div className="mt-3 border-l-[3px] border-line py-1 pl-3">
                       <h2 className="text-[11px] uppercase tracking-[1.2px] text-muted">Correct answer</h2>

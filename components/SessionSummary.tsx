@@ -22,7 +22,7 @@ type Filter = Level | 'up' | null;
 /** The overall mark went up this session (to a medal, not just to "no grade"). */
 const isUp = (a: SessionAnswer) => a.after !== 'none' && MARK_RANK[a.after] > MARK_RANK[a.before];
 
-function Detail({ a, flag }: { a: SessionAnswer; flag?: { on: boolean; onToggle: () => void } }) {
+function Detail({ a, flag }: { a: SessionAnswer; flag: { on: boolean; onToggle: () => void } }) {
   return (
     <>
       <WordChips diffs={a.result.diffs} className="m-0 text-[15px] leading-[1.8]" flag={flag} />
@@ -446,10 +446,9 @@ export function SessionSummary({
                     <p className="mb-2.5 text-[15px] font-semibold leading-snug text-ink">{q.question}</p>
                   </>
                 );
-                // Grade reports name questions of the Shorter Catechism only, so the Larger has no flag.
-                const report = a && { questionId: id, transcript: a.transcript, level: a.result.level, typed: a.typed };
+                const report = a && { catechism, questionId: id, transcript: a.transcript, level: a.result.level, typed: a.typed };
                 const detail = a && report ? (
-                  <Detail a={a} flag={catechism === 'larger' ? undefined : { on: flaggedKeys.has(reportKey(report)), onToggle: () => setReports(toggleReport(report)) }} />
+                  <Detail a={a} flag={{ on: flaggedKeys.has(reportKey(report)), onToggle: () => setReports(toggleReport(report)) }} />
                 ) : (
                   <div className="border-l-[3px] border-line py-1 pl-3 text-sm leading-relaxed text-[#444]">{q.answer}</div>
                 );

@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from 'next/server';
 import { AI_FEEDBACK_ENABLED, FEEDBACK_MODEL, MAX_LISTED_MISSING } from '@/lib/scoringConfig';
 import { guard, tooLarge } from '@/lib/apiGuard';
 import seed from '@/lib/seed.json';
+import larger from '@/lib/seed-larger.json';
 
 /** Only real catechism answers are sent to the model, so the route can't be used as a general chatbot. */
-const ANSWERS = new Set(seed.map((q) => q.answer));
-const MAX_TRANSCRIPT_LEN = 1500;
+const ANSWERS = new Set([...seed, ...larger].map((q) => q.answer));
+const MAX_TRANSCRIPT_LEN = 3000;
 
 // Node runtime to match /api/transcribe - same reasoning (reliable fetch +
 // FormData; both can move to Edge later).
@@ -13,7 +14,7 @@ export const runtime = 'nodejs';
 
 const SYSTEM_PROMPT =
   'You give a learner brief, warm feedback on their spoken recitation of a ' +
-  'Westminster Shorter Catechism answer that is not yet good enough for a ' +
+  'Westminster Catechism answer that is not yet good enough for a ' +
   'grade. The list of what is missing has ALREADY been decided by an exact ' +
   'checker and is authoritative: never contradict it, never re-grade, never ' +
   'state a percentage or score. The app announces the result itself, so do not ' +
@@ -35,7 +36,7 @@ export async function POST(req: NextRequest) {
   if (!AI_FEEDBACK_ENABLED || !apiKey) return NextResponse.json({ feedback: null });
   const refused = guard(req, 'feedback');
   if (refused) return refused;
-  if (tooLarge(req, 8_000)) return NextResponse.json({ feedback: null });
+  if (tooLarge(req, 16_000)) return NextResponse.json({ feedback: null });
 
   try {
     const body = await req.json();
