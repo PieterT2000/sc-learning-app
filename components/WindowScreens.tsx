@@ -42,7 +42,7 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 const TOTAL = 107;
 // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
 const HOME_ROOT =
-  'flex max-h-[calc(100dvh-5rem)] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem)] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
+  'flex max-h-[calc(100dvh-5rem-var(--bar))] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem-var(--bar))] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
 // On a wide screen: the window on the left, the title and buttons beside it.
 const HOME_RIGHT = 'lg:col-start-2';
 // On Home the window's box is 300px tall but is the one thing that gives way on a short

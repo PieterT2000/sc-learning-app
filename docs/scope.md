@@ -31,6 +31,7 @@ Each question keeps the best grade it has reached.
 - Spoken feedback after each answer, at a level you choose
 - Typing the answer instead, when the mic or speech-to-text isn't available
 - Installable on a phone home screen (PWA)
+- Offline mode: everything but voice recognition works without a connection, with the whole catechism on the device
 - A privacy policy
 - A first-run screen explaining how it works
 - Counting usage and errors, to stay within the free tiers

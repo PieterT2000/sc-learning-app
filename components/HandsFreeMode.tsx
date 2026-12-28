@@ -4,6 +4,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
 import { resultUtterances, spokenParts } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType, labelAudio } from '@/lib/audioFormat';
+import { checkOffline } from '@/lib/connection';
 import { transcribeAudio, TranscribeError } from '@/lib/transcribeAudio';
 import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, speechLevel, unlockAfterInterruption } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
@@ -221,7 +222,7 @@ export function HandsFreeMode({
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false); // the keyboard is up on the edit screen
   // Persistent (session-long) fallback, shown as the text box's placeholder.
-  const [degraded, setDegraded] = useState<'' | 'no-mic' | 'stt-down'>('');
+  const [degraded, setDegraded] = useState<'' | 'no-mic' | 'stt-down' | 'offline'>('');
   const [typeFallback, setTypeFallback] = useState(false); // two misses in a row: typing instead
   // The ring: fills during silence while listening, counts down to the next question on a result.
   const [ring, setRing] = useState(0);
@@ -255,7 +256,7 @@ export function HandsFreeMode({
 
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
-  const sttDownRef = useRef(false); // true once /api/transcribe has failed - skip recording, go straight to typing
+  const sttDownRef = useRef(false); // true in offline mode, or once /api/transcribe has failed - skip recording, go straight to typing
   const noAnswerCountRef = useRef(0); // consecutive misses on the current question
   const currentIndexRef = useRef(0);
   const hasSpokenRef = useRef(false);
@@ -782,10 +783,19 @@ export function HandsFreeMode({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [presentResult, handleNoAnswer, startTyping, teardownAudio, questions]);
 
+  // Checked as the session opens, so the answer is usually in before the opening animation ends.
+  const offlineCheck = useRef<Promise<boolean> | null>(null);
+  useEffect(() => {
+    offlineCheck.current = checkOffline();
+  }, []);
+
   const startSession = useCallback(async () => {
     activeRef.current = true;
-    // Typed answers never open the mic.
-    if (loadSettings().answerStyle !== 'type') await checkMic();
+    // In offline mode this session's answers are typed; the Answering setting stays as it is for the next one.
+    if (await offlineCheck.current) {
+      sttDownRef.current = true;
+      setDegraded('offline');
+    } else if (loadSettings().answerStyle !== 'type') await checkMic(); // typed answers never open the mic
     if (!activeRef.current) return;
     void acquireWakeLock(); // keep the screen on for the whole session
     await goToQuestion(0);
@@ -1324,7 +1334,9 @@ export function HandsFreeMode({
       ? 'No microphone — type your answer'
       : degraded === 'stt-down'
         ? 'Can’t reach the transcription service — type your answer'
-        : 'Type your answer…';
+        : degraded === 'offline'
+          ? 'You’re offline — type your answer'
+          : 'Type your answer…';
 
   return (
     // On a wide screen the session's questions are listed beside it (SessionRail).
