@@ -17,6 +17,7 @@ Learn completely hands-free by a tool specifically trained on the nuances and de
 - [design/README.md](design/README.md): the approved screens of the UI redesign
 - [docs/pr-conventions.md](docs/pr-conventions.md): branch names, PR titles and commit messages
 - [docs/deployment.md](docs/deployment.md): how the live site is deployed
+- [android/README.md](android/README.md): the Android app and its home-screen widgets
 
 ## Setup
 
@@ -135,6 +136,7 @@ lib/          grading, speech, silence detection, progress storage, question set
 lib/stt/      the speech-to-text services the lab compares, and the hints sent to them
 lib/seed.json all 107 questions and answers
 lib/scripture.json  scripture references with KJV verses, for the Catechism page
+android/      the Android app: opens the site in Chrome and adds two home-screen widgets
 public/sw.js  the service worker; public/icons/ holds the manifest's icons
 scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.png;
               build-scripture.py rebuilds lib/scripture.json

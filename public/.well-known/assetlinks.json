@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls", "delegate_permission/common.use_as_origin"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "uk.co.catechesis",
+      "sha256_cert_fingerprints": [
+        "29:B4:03:FD:6A:C9:65:30:9F:2F:70:B0:77:C9:6D:35:8D:0C:C4:C4:D0:73:06:53:F1:57:EC:0C:4D:DB:70:19"
+      ]
+    }
+  }
+]
