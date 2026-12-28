@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { ALL_SET_ID, areasTitle, childSets, questionSetById, type QuestionSet } from '@/lib/questionSets';
 import { loadProgress, questionMark, type ProgressState } from '@/lib/progressStore';
-import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
+import { keepAbovePopup, POPUP_ROOM, QuestionPlaceholder, QuestionPopup } from './QuestionPopup';
 import { Tap } from './Tap';
 import { StartBar } from './StartBar';
 import { useWide } from '@/lib/useWide';
@@ -115,11 +115,9 @@ export function QuestionSetPicker({
           {progress && chosen.length > 0 ? (
             <QuestionPopup ids={ids} progress={progress} onOpen={onOpenQuestion} onClear={() => setChosenIds([])} maxHeight="calc(100dvh - 200px)" inline />
           ) : (
-            <div className="flex h-[240px] items-center justify-center rounded-[18px] border-[1.5px] border-dashed border-line px-10 text-center text-[15px] leading-relaxed text-muted">
-              <p>
-                Choose a category to practise, then <Tap lower /> start. <Tap /> one to choose it; Ctrl-<Tap lower /> or Shift-<Tap lower /> to choose several.
-              </p>
-            </div>
+            <QuestionPlaceholder>
+              Choose a category to practise, then <Tap lower /> start. <Tap /> one to choose it; Ctrl-<Tap lower /> or Shift-<Tap lower /> to choose several.
+            </QuestionPlaceholder>
           )}
           {start(true)}
         </div>
