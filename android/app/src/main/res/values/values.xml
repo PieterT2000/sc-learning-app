@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Catechesis</string>
+    <string name="jump_in">Jump in</string>
+    <string name="jump_in_range">Jump in · %s</string>
+    <string name="jump_in_first">Tap to begin</string>
+    <string name="jump_in_about">Starts the questions recommended for you next</string>
+    <string name="no_browser">Catechesis needs a web browser, such as Chrome</string>
+    <string name="window">Your window</string>
+    <string name="window_about">Your window, with a pane for every question. Drag its edges to resize it.</string>
+    <string name="window_tally">Your window: %s</string>
+
+    <!-- The same colours as tailwind.config.ts. -->
+    <color name="page">#f8f7f4</color>
+    <color name="accent">#3d5a80</color>
+
+    <style name="App" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:statusBarColor">@color/page</item>
+        <item name="android:navigationBarColor">@color/page</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { OfflineBar } from '@/components/OfflineBar';
 import { WindowScreens } from '@/components/WindowScreens';
+import { openedByJumpIn, updateAndroidWidgets } from '@/lib/androidWidgets';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
@@ -133,6 +134,7 @@ export default function Home() {
   // A session lasts until the practice screens are left for Home.
   useEffect(() => {
     if (view === 'home') closeSessionRecord();
+    if (view === 'home' || view === 'summary') void updateAndroidWidgets();
   }, [view]);
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
@@ -161,6 +163,15 @@ export default function Home() {
     const { title, ids } = jump ?? recommendJumpIn(loadProgress(), loadSessions());
     startIds('jump-in', title, ids, from, undefined, true);
   };
+
+  // Opened by the Android app's Jump in widget: start at once, unless Home has been left meanwhile.
+  const atHome = useRef(true);
+  atHome.current = view === 'home' && !layers.length;
+  useEffect(() => {
+    void openedByJumpIn().then((yes) => yes && atHome.current && jumpIn(null));
+    // Only as the app opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const backHome = () => goTo(() => setView('home'), 'back');
   // Layers slide in over the page below, and out again.
