@@ -24,6 +24,8 @@ function sector(r0: number, r1: number, a0: number, a1: number) {
   return `M${pt(r1, a0)}A${r1} ${r1} 0 ${large} 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 ${large} 0 ${pt(r0, a0)}Z`;
 }
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+/** The octagon's outline, as a share of the square it is drawn in. */
+const OCTAGON_CLIP = '[clip-path:polygon(29.3%_0,70.7%_0,100%_29.3%,100%_70.7%,70.7%_100%,29.3%_100%,0_70.7%,0_29.3%)]';
 /** When the window starts building itself after it appears, and how long the build takes. */
 export const BUILD_DELAY_MS = 800;
 export const BUILD_MS = 1800;
@@ -155,11 +157,11 @@ export function RoseWindow({
           onOpen();
         }
       }}
-      className={`relative z-10 ${octagon ? '' : 'rounded-full'} ${onOpen ? 'press-glow cursor-pointer' : 'touch-none'}`}
+      className={`relative z-10 ${octagon ? 'pointer-events-none' : 'rounded-full'} ${onOpen ? 'press-glow cursor-pointer' : 'touch-none'}`}
       style={{ width: size, height: size }}
     >
       <div
-        className={`absolute inset-0 ${octagon ? '' : 'overflow-hidden rounded-full'} ${noGlass ? `bg-[#dfe5ea] ${octagon ? '[clip-path:polygon(29.3%_0,70.7%_0,100%_29.3%,100%_70.7%,70.7%_100%,29.3%_100%,0_70.7%,0_29.3%)]' : ''}` : ''}`}
+        className={`absolute inset-0 ${octagon ? '' : 'overflow-hidden rounded-full'} ${noGlass ? `bg-[#dfe5ea] ${octagon ? OCTAGON_CLIP : ''}` : ''}`}
         style={
           octagon
             ? { filter: 'drop-shadow(0 8px 6px rgba(20,20,25,.25)) drop-shadow(0 2px 1.5px rgba(20,20,25,.25))' }
@@ -171,7 +173,8 @@ export function RoseWindow({
         }
       >
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
-        <svg viewBox="-100 -100 200 200" className="absolute inset-0 h-full w-full" aria-hidden>
+        {/* Only the octagon takes clicks, not the corners of its square. The clip is here, not on the whole window, where it would cut off the shadow. */}
+        <svg viewBox="-100 -100 200 200" className={`absolute inset-0 h-full w-full ${octagon ? `pointer-events-auto ${OCTAGON_CLIP}` : ''}`} aria-hidden>
           {octagon && octagonPaths().map((o) =>
             o.q ? (
               <path key={`q${o.q}`} data-q={o.q} d={o.d} {...hit} {...outline(!!selected?.has(o.q))} />
