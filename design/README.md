@@ -98,6 +98,17 @@ The approved mockup is [home/home-v2.html](home/home-v2.html). Home is the title
 
 The mockups draw the window as a flat wireframe. The real one must look like a window: a round wooden frame, lead between the panes, glass you can see is glass, and rain that runs and sticks on the glass as it does in life. The window needs its own design session and its own mockups, and that work must be done before Home is built. It is not to be added on as part of building Home.
 
+#### The Larger Catechism's window
+
+The approved layout is B, the octagon, in [larger-window/layouts.html](larger-window/layouts.html). It uses the same glass, lead, sky and coins as the Shorter's round window. The other four layouts on that page were not chosen.
+
+- **Layers:** the two divisions are layers, with what we are to do built round what we are to believe. From the middle out: the centre, Division 1's nine categories, Division 1's questions (Q1–90), Division 2's five categories, Division 2's questions (Q91–196). Broad lead separates the layers.
+- **Panes:** one per question, 196 in all. Each ring starts at the middle of the top side and runs clockwise. The inner ring has 12 panes on the top and bottom sides and 11 on the others; the outer ring has 14 and 13. Every corner falls between two panes.
+- **Categories:** each petal spans exactly its own questions and colours in by the same rule as the Shorter's.
+- **Centre:** clear glass until every question has a medal, then the coin. Tapping it picks the whole catechism.
+- **Opening:** it builds from the middle out, one layer at a time.
+- **Turning:** it does not turn when a category is picked.
+
 ### The window's page
 
 The approved mockup is [window/page-final.html](window/page-final.html). Opened by tapping the window on Home; it is the progress page and the progress grid.

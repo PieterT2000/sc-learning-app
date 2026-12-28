@@ -45,10 +45,10 @@ const HOME_ROOT =
   'flex max-h-[calc(100dvh-5rem)] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem)] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
 // On a wide screen: the window on the left, the title and buttons beside it.
 const HOME_RIGHT = 'lg:col-start-2';
-// On Home the window's box is 300px tall but is the one thing that gives way on a short
+// On Home the window's box is 300px tall (344px for the Larger's 196 panes, app/globals.css) but is the one thing that gives way on a short
 // screen; the window is the largest square that fits in it.
 const HOME_WINDOW_BOX =
-  'flex h-[300px] min-h-0 w-full justify-center [container-type:size] lg:col-start-1 lg:row-span-6 lg:row-start-1 lg:h-auto lg:max-h-[720px] lg:items-center lg:self-center lg:[aspect-ratio:1]';
+  'flex h-[var(--home-size)] min-h-0 w-full justify-center [container-type:size] lg:col-start-1 lg:row-span-6 lg:row-start-1 lg:h-auto lg:max-h-[720px] lg:items-center lg:self-center lg:[aspect-ratio:1]';
 const HOME_SIZE = 'min(100cqw, 100cqh)';
 // The window on its own page: nearly the width of the screen, a little larger than on Home.
 // Larger on a wide screen (app/globals.css).

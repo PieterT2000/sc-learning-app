@@ -29,12 +29,15 @@ html {
   /* The Catechism page's categories alternate between these two tints. */
   --shade-mid: hsl(214 52% 76%);
   --shade-light: hsl(214 52% 94%);
+  /* The most the window on Home may be on a phone. */
+  --home-size: 300px;
 }
 .larger {
   --accent: 128 24 28;
   --accent-soft: 249 238 236;
   --shade-mid: hsl(0 52% 80%);
   --shade-light: hsl(0 52% 95%);
+  --home-size: 344px;
 }
 
 /*

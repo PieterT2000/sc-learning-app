@@ -3,11 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { questionMark, type ProgressState } from '@/lib/progressStore';
 import { catechism } from '@/lib/catechism';
-import { ovalPaths } from '@/lib/ovalWindow';
+import { octagonPaths } from '@/lib/octagonWindow';
 import { categories, covers, createGlass, currentTilt, listenForTilt, RADII, sections, total, type Glass } from '@/lib/windowGlass';
 
 /**
- * The user's progress as a round stained-glass window, drawn live by lib/windowGlass.ts.
+ * The user's progress as a stained-glass window, round for the Shorter Catechism and an octagon for the Larger,
+ * drawn live by lib/windowGlass.ts.
  * Over the glass sits an invisible copy of its panes, petals (the inner half for the category, each outer piece
  * for a section) and centre, for tapping and
  * picking (data-q, data-set) and for the outline round what is picked.
@@ -118,8 +119,8 @@ export function RoseWindow({
     glass.current?.set(progress, selected);
   }, [progress, selected, noGlass]);
 
-  // The Larger Catechism's window is an oval (lib/ovalWindow.ts); it doesn't turn.
-  const oval = catechism === 'larger';
+  // The Larger Catechism's window is an octagon (lib/octagonWindow.ts); it doesn't turn.
+  const octagon = catechism === 'larger';
   const TOTAL = total(), STEP = (2 * Math.PI) / TOTAL, CATEGORIES = categories(), SECTIONS = sections();
   const learned = range(1, TOTAL).filter((id) => questionMark(progress, id) !== 'new').length;
   const label = `Your window: ${learned} of ${TOTAL} questions learned`;
@@ -154,13 +155,13 @@ export function RoseWindow({
           onOpen();
         }
       }}
-      className={`relative z-10 ${oval ? 'rounded-[50%]' : 'rounded-full'} ${onOpen ? 'press-glow cursor-pointer' : 'touch-none'}`}
+      className={`relative z-10 ${octagon ? '' : 'rounded-full'} ${onOpen ? 'press-glow cursor-pointer' : 'touch-none'}`}
       style={{ width: size, height: size }}
     >
       <div
-        className={`absolute inset-0 ${oval ? '' : 'overflow-hidden rounded-full'} ${noGlass ? (oval ? '[clip-path:ellipse(33%_50%)] bg-[#dfe5ea]' : 'bg-[#dfe5ea]') : ''}`}
+        className={`absolute inset-0 ${octagon ? '' : 'overflow-hidden rounded-full'} ${noGlass ? `bg-[#dfe5ea] ${octagon ? '[clip-path:polygon(29.3%_0,70.7%_0,100%_29.3%,100%_70.7%,70.7%_100%,29.3%_100%,0_70.7%,0_29.3%)]' : ''}` : ''}`}
         style={
-          oval
+          octagon
             ? { filter: 'drop-shadow(0 8px 6px rgba(20,20,25,.25)) drop-shadow(0 2px 1.5px rgba(20,20,25,.25))' }
             : {
                 transform: `rotate(${rotation}deg)`,
@@ -171,14 +172,14 @@ export function RoseWindow({
       >
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
         <svg viewBox="-100 -100 200 200" className="absolute inset-0 h-full w-full" aria-hidden>
-          {oval && ovalPaths().map((o) =>
+          {octagon && octagonPaths().map((o) =>
             o.q ? (
               <path key={`q${o.q}`} data-q={o.q} d={o.d} {...hit} {...outline(!!selected?.has(o.q))} />
             ) : (
-              <path key={`${o.kind}${o.set!.id}`} data-set={o.set!.id} d={o.d} {...hit} {...outline(covers(selected, o.set!))} />
+              <path key={o.set!.id} data-set={o.set!.id} d={o.d} {...hit} {...outline(covers(selected, o.set!))} />
             )
           )}
-          {!oval && CATEGORIES.map((c) => (
+          {!octagon && CATEGORIES.map((c) => (
             <path
               key={c.id}
               data-set={c.id}
@@ -187,7 +188,7 @@ export function RoseWindow({
               {...outline(covers(selected, c))}
             />
           ))}
-          {!oval && SECTIONS.map((s) => (
+          {!octagon && SECTIONS.map((s) => (
             <path
               key={s.id}
               data-set={s.id}
@@ -196,7 +197,7 @@ export function RoseWindow({
               {...outline(covers(selected, s))}
             />
           ))}
-          {!oval && range(1, TOTAL).map((id) => (
+          {!octagon && range(1, TOTAL).map((id) => (
             <path
               key={id}
               data-q={id}
@@ -205,7 +206,7 @@ export function RoseWindow({
               {...outline(!!selected?.has(id))}
             />
           ))}
-          {!oval && <circle r={R.centre} data-set="all" {...hit} {...outline(covers(selected, { from: 1, to: TOTAL }))} />}
+          {!octagon && <circle r={R.centre} data-set="all" {...hit} {...outline(covers(selected, { from: 1, to: TOTAL }))} />}
         </svg>
       </div>
     </div>

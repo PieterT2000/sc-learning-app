@@ -21,7 +21,8 @@ import {
 } from './progressStore';
 import { nextSession, setsCovering } from './questionSets';
 import { exportProgress, importProgress, parseProgressFile } from './progressFile';
-import { ovalPaths, PANES, pieceAt } from './ovalWindow';
+import { octagonPaths, panesIn, SIDES } from './octagonWindow';
+import { questionSets } from './questionSets';
 import { setCatechism } from './catechism';
 import largerSeed from './seed-larger.json';
 import { activeSessionId, beginRun, beginSession, endRun, endSession, firstAnswers, loadSessions, logEvent, unreached } from './sessionStore';
@@ -247,38 +248,25 @@ console.log('export and import');
   check('merging the same file again changes nothing', loadProgress().totalAttempts === 4 && loadSessions().length === 2);
 }
 
-console.log('the Larger Catechism\'s oval window');
+console.log('the Larger Catechism\'s octagon window');
 {
   setCatechism('larger');
-  check('one pane per question: 196', PANES === 196 && PANES === largerSeed.length, PANES);
-  const paths = ovalPaths().filter((o) => o.q).map((o) => o.q!).sort((a, b) => a - b);
-  check('a tap target for every pane, each question once', paths.length === 196 && paths.every((q, i) => q === i + 1), paths.length);
-  // Every pane can be seen: a fine grid over the window lands in each of them, and in nothing else numbered.
-  const seen = new Map<number, number>();
-  const petals = new Set<string>(), centres = new Set<string>();
-  const N = 700;
-  for (let j = 0; j < N; j++)
-    for (let i = 0; i < N; i++) {
-      const p = pieceAt((i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1);
-      if (p.kind === 'pane') seen.set(p.q, (seen.get(p.q) ?? 0) + 1);
-      if (p.kind === 'petal') petals.add(p.set.id);
-      if (p.kind === 'centre') centres.add(p.set.id);
-    }
-  const hidden = Array.from({ length: 196 }, (_, i) => i + 1).filter((q) => (seen.get(q) ?? 0) < 20);
-  check('every one of the 196 panes shows', seen.size === 196 && hidden.length === 0, { panes: seen.size, tooSmall: hidden });
-  check('a petal for each of the 14 categories', petals.size === 14, [...petals]);
-  check('a centre for each division', centres.size === 2 && centres.has('d1') && centres.has('d2'), [...centres]);
-  check('Division 1 is the top half', [...seen.keys()].every((q) => q <= 90 === (pieceAtCentreY(q) > 0)));
+  const sets = questionSets(), size = (s: { from: number; to: number }) => s.to - s.from + 1;
+  const [d1, d2] = sets.filter((s) => s.level === 1);
+  check('each ring has a pane for every question in its division', panesIn(SIDES.ring1) === size(d1) && panesIn(SIDES.ring2) === size(d2), [panesIn(SIDES.ring1), panesIn(SIDES.ring2)]);
+  const paths = octagonPaths(), panes = paths.filter((o) => o.q);
+  const qs = panes.map((o) => o.q!).sort((a, b) => a - b);
+  check('196 panes, each question once', qs.length === 196 && qs.length === largerSeed.length && qs.every((q, i) => q === i + 1), qs.length);
+  check('a petal for each of the 14 categories, and the centre', paths.filter((o) => o.set?.level === 2).length === 14 && paths.filter((o) => o.set?.id === 'all').length === 1);
+  check('the centre\'s outline never runs in to the middle', !/(^M|L)-?0\.00 -?0\.00(L|Z)/.test(paths.find((o) => o.set?.id === 'all')!.d));
+  /** The area of a path, in a window 200 across. */
+  const area = (d: string) => {
+    const p = d.slice(1, -1).split('L').map((xy) => xy.split(' ').map(Number));
+    return Math.abs(p.reduce((sum, [x, y], i) => sum + x * p[(i + 1) % p.length][1] - y * p[(i + 1) % p.length][0], 0)) / 2;
+  };
+  const areas = panes.map((o) => area(o.d));
+  check('no pane is squeezed: the smallest is at least half the largest', Math.min(...areas) > Math.max(...areas) / 2, [Math.min(...areas), Math.max(...areas)]);
   setCatechism('shorter');
-
-  /** Which half a pane is in, from where the grid found it. */
-  function pieceAtCentreY(q: number) {
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const y = (j + 0.5) / N * 2 - 1, p = pieceAt((i + 0.5) / N * 2 - 1, y);
-      if (p.kind === 'pane' && p.q === q) return y;
-    }
-    return 0;
-  }
 }
 
 console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);

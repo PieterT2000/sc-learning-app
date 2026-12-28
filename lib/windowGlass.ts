@@ -10,7 +10,7 @@
 import { lowestMedal, questionMark, type Mark, type ProgressState } from './progressStore';
 import { questionSets } from './questionSets';
 import { catechism } from './catechism';
-import { BAR, C, CIRCLE, FRAME, ovalMaps, RX } from './ovalWindow';
+import { OCT, panesIn, SIDES } from './octagonWindow';
 
 /** The current catechism's questions, petals (its categories) and petal pieces (its sections, or the categories again where it has none). */
 export const total = () => questionSets()[0].to;
@@ -47,46 +47,94 @@ function hsl(h: number, s: number, l: number) {
 /** The approved medal glass colours. The coins take their metal from these too. */
 const MEDALS = { bronze: hsl(18, 33, 44), silver: hsl(199, 13, 64), gold: hsl(46, 37, 47) };
 
-/** The Larger Catechism's window is the oval (lib/ovalWindow.ts); the Shorter's is round. */
-const isOval = () => catechism === 'larger';
+/** The Larger Catechism's window is an octagon (lib/octagonWindow.ts); the Shorter's is round. */
+const isOctagon = () => catechism === 'larger';
 
-/**
- * The oval's pieces, from the map lib/ovalWindow.ts makes. The broad lead (the frame, and the bands round
- * each circle and round its ring) is worked out here instead, so it can be shaped like the round window's.
- */
-const ovalGeo = (whole: number) => `
+/** A number as the shader needs it, always with a decimal point. */
+const fl = (n: number) => n.toFixed(4);
+
+/** The octagon's pieces, from the numbers in lib/octagonWindow.ts. */
+const octagonGeo = ({ cat0, centre }: { cat0: number; centre: number }, nc: number) => {
+  const n1 = panesIn(SIDES.ring1);
+  /** A ring of panes, or of petals, between distances a and b. `first` is how many questions come before the ring. */
+  const layer = (kind: 'panes' | 'petals', [a, b]: readonly [number, number], [top, other]: readonly [number, number], first: number) => `
+  if (r >= ${fl(a)} && r <= ${fl(b)}) {
+    vec2 fw = along(p, ${fl(top)}, ${fl(other)});
+    float f = fw.x + ${fl(first)}, dA = 1., ends = min(r - ${fl(a)}, ${fl(b)} - r);
+    ${kind === 'panes'
+      ? 'h.id = floor(f); dA = min(fract(f), 1. - fract(f))*fw.y;'
+      : `for (int i = 0; i < ${nc}; i++) { if (f >= cb[i] && f < cb[i+1]) { h.id = ${cat0}. + float(i); dA = min(f - cb[i], cb[i+1] - f)*fw.y; } }`}
+    h.g = grade(h.id); h.sel = cell(h.id).g;
+    h.lead = min(dA, ends*1.6); h.blob = length(vec2(dA, ends));
+    return h;
+  }`;
+  return `
+// Which way the side of the octagon that p is on faces.
+vec2 facing(vec2 p){ float k = floor(atan(p.x, p.y)/(TAU/8.) + .5)*TAU/8.; return vec2(sin(k), cos(k)); }
+// How many panes round from the top p is, in a ring with \`top\` panes on the top and bottom sides and \`other\` on the rest;
+// and how wide a pane is there.
+vec2 along(vec2 p, float top, float other){
+  float a = atan(p.x, p.y); if (a < 0.) a += TAU;
+  float k = floor(a/(TAU/8.) + .5), ang = k*TAU/8.;
+  vec2 n = vec2(sin(ang), cos(ang));
+  float r = dot(p, n), len = 2.*r*${fl(Math.tan(Math.PI / 8))};
+  float u = clamp(dot(p, vec2(n.y, -n.x))/max(len, 1e-4) + .5, 0., .99999);   // 0 to 1 along the side
+  float count = (k == 0. || k == 4. || k == 8.) ? top : other;
+  float before = k == 0. ? -top*.5 : top*.5 + (k - 1.)*other + (k > 4. ? top - other : 0.);
+  return vec2(max(before + u*count, 0.), len/count*r/max(length(p), 1e-4));
+}
 Hit geo(vec2 p){
   Hit h; h.metal = 0.; h.lead = 1.; h.blob = 1.; h.id = -1.; h.g = 0.; h.x = 0.; h.ring = 0.; h.sel = 0.; h.o = vec2(0.); h.coin = 0.;
-  float ro = edgeR(p);
-  if (ro > ${FRAME}) { h.metal = 1.; h.x = (ro - ${FRAME})/(1. - ${FRAME}); return h; }
-  vec2 o = vec2(0., p.y >= 0. ? ${C} : -${C});
-  float d = length(p - o);
-  if (d < ${CIRCLE.out} && d > ${CIRCLE.band}) { h.metal = 1.; h.ring = 1.; h.o = o; h.x = (d - ${CIRCLE.band})/${(CIRCLE.out - CIRCLE.band).toFixed(4)}; return h; }
-  if (d < ${CIRCLE.ringIn} && d > ${CIRCLE.innerBand}) { h.metal = 1.; h.ring = 1.; h.o = o; h.x = (d - ${CIRCLE.innerBand})/${(CIRCLE.ringIn - CIRCLE.innerBand).toFixed(4)}; return h; }
-  if (d >= ${CIRCLE.out} && abs(p.y) < ${BAR}) { h.metal = 1.; h.ring = 1.; h.o = vec2(p.x, -${BAR}); h.x = (p.y + ${BAR})/${2 * BAR}; return h; }   // the bar across the middle
-  vec2 uv = p*.5 + .5;
-  vec4 m = texture2D(pieceMap, uv), dd = texture2D(distMap, uv);
-  h.id = floor(m.r*255. + .5); h.g = grade(h.id); h.sel = cell(h.id).g;
-  h.lead = dd.r*.255; h.blob = dd.g*.255;
-  if (m.g > .5) {   // a circle's centre: its division's glass, or once every question has a medal, the coin
-    h.o = o; h.lead = (${CIRCLE.centre} - d)*1.6; h.blob = 1.;
-    if (h.g < 1.5) h.g = 0.;
-    if (grade(${whole}.) > 1.5) { h.coin = 1.; h.g = grade(${whole}.); h.sel = max(h.sel, cell(${whole}.).g); }
+  float r = edgeR(p);
+  if (r > ${fl(OCT.panes2[1])}) { h.metal = 1.; h.o = p - facing(p); h.x = (r - ${fl(OCT.panes2[1])})/${fl(1 - OCT.panes2[1])}; return h; }
+${layer('panes', OCT.panes2, SIDES.ring2, n1)}${layer('petals', OCT.petals2, SIDES.ring2, n1)}${layer('panes', OCT.panes1, SIDES.ring1, 0)}${layer('petals', OCT.petals1, SIDES.ring1, 0)}
+  if (r > ${fl(OCT.centre)}) {   // the broad lead between the layers
+    vec2 b = r > ${fl(OCT.petals2[1])} ? vec2(${fl(OCT.petals2[1])}, ${fl(OCT.panes2[0])}) : r > ${fl(OCT.panes1[1])} ? vec2(${fl(OCT.panes1[1])}, ${fl(OCT.petals2[0])}) : vec2(${fl(OCT.petals1[1])}, ${fl(OCT.panes1[0])});
+    h.metal = 1.; h.ring = 1.; h.o = p - facing(p); h.x = (r - b.x)/(b.y - b.x); return h;
+  }
+  // the centre is clear glass until every question has a medal, then a coin set in the clear glass
+  h.id = ${centre}.; h.sel = cell(${centre}.).g; h.lead = (${fl(OCT.centre)} - r)*1.6;
+  float g = grade(${centre}.);
+  if (g > 1.5) {
+    if (length(p) < BOSS) { h.coin = 1.; h.g = g; }
+    else h.lead = min(h.lead, length(p) - BOSS);
   }
   return h;
 }`;
-// ponytail: the oval fades in as one piece; building it piece by piece comes with its design session.
-const OVAL_ASSEMBLE = `
-vec2 assemble(vec2 p, out float fade, out float flash){ fade = ease(build/.9); flash = 0.; return p; }`;
-let ovalMapCache: ReturnType<typeof ovalMaps> | null = null;
-const OVAL_MAP_SIZE = 1024;
+};
+/**
+ * The octagon builds itself from the middle out, a layer at a time: the broad lead first, then the centre, and
+ * each division's petals and panes, clockwise from the top.
+ */
+const octagonAssemble = (nc: number) => {
+  const n1 = panesIn(SIDES.ring1), n2 = panesIn(SIDES.ring2);
+  /** Each piece starts at `from` plus its share of `spread`, and takes .2 to land. */
+  const layer = (kind: 'panes' | 'petals', [a, b]: readonly [number, number], [top, other]: readonly [number, number], first: number, count: number, from: number, spread: number) => `
+  f = along(p, ${fl(top)}, ${fl(other)}).x;
+  ${kind === 'petals' ? `for (int i = 0; i < ${nc}; i++) { if (f + ${fl(first)} >= cb[i] && f + ${fl(first)} < cb[i+1]) lo = cb[i] - ${fl(first)}; }` : 'lo = floor(f);'}
+  k = (build - (${fl(from)} + lo/${fl(count)}*${fl(spread)}))/.2; e = ease(k); rs = r - (1.-e)*.07;
+  if (k > 0. && rs >= ${fl(a)} && rs <= ${fl(b)}) { fade = e; flash = sin(clamp(k, 0., 1.)*3.1416)*.14; return p*rs/r; }`;
+  return `
+vec2 assemble(vec2 p, out float fade, out float flash){
+  float r = max(edgeR(p), 1e-4), f, k, e, rs, lo = 0.;
+  fade = 0.; flash = 0.;
+  // The broad lead comes first and stays in front of the pieces sliding in.
+  k = build/.18; e = ease(k); rs = r/(1.06 - .06*e);
+  if (k > 0. && ((rs > ${fl(OCT.petals1[1])} && rs < ${fl(OCT.panes1[0])}) || (rs > ${fl(OCT.panes1[1])} && rs < ${fl(OCT.petals2[0])}) || (rs > ${fl(OCT.petals2[1])} && rs < ${fl(OCT.panes2[0])}))) { fade = e; return p*rs/r; }
+  if (r > ${fl(OCT.panes2[1])}) { fade = 1.; return p; }   // the outer edge is there from the start, round the sky
+${layer('panes', OCT.panes2, SIDES.ring2, n1, n2, 0.5, 0.3)}${layer('petals', OCT.petals2, SIDES.ring2, n1, n2, 0.4, 0.15)}${layer('panes', OCT.panes1, SIDES.ring1, 0, n1, 0.2, 0.25)}${layer('petals', OCT.petals1, SIDES.ring1, 0, n1, 0.1, 0.15)}
+  k = (build - .05)/.2; e = ease(k); rs = r/(.4 + .6*e);
+  if (k > 0. && rs < ${fl(OCT.centre)}) { fade = e; return p*rs/r; }
+  return p;
+}`;
+};
 
 const VS = 'attribute vec2 p; varying vec2 vUv; void main(){ vUv = p*.5+.5; gl_Position = vec4(p,0.,1.); }';
-const fragmentShader = (n = total(), nc = categories().length, ns = sections().length, { cat0, centre, sec0 } = slots(), oval = isOval()) => `
+const fragmentShader = (n = total(), nc = categories().length, ns = sections().length, { cat0, centre, sec0 } = slots(), octagon = isOctagon()) => `
 precision highp float;
 varying vec2 vUv;
 uniform vec2 res, tilt; uniform float t, anySel, build;
-uniform sampler2D prog, emblem${oval ? ', pieceMap, distMap' : ''};
+uniform sampler2D prog, emblem;
 uniform float cb[${nc + 1}], sb[${ns + 1}];
 uniform vec3 mB, mS, mG;
 
@@ -103,7 +151,7 @@ const vec2 sunPos = vec2(.34, .45); const float sunAmt = .7, cover = .5;
 const float SKY_ZOOM = .75, SKY_SHIFT = .3;
 vec2 LD2;   // where the light comes from; it moves as the window tilts
 // How far out a point is: 1 at the window's outer edge.
-float edgeR(vec2 p){ return ${oval ? `length(p/vec2(${RX}, 1.))` : 'length(p)'}; }
+float edgeR(vec2 p){ ${octagon ? 'p = abs(p); return max(max(p.x, p.y), (p.x + p.y)*.70710678);' : 'return length(p);'} }
 
 float h21(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float h11(float x){ return fract(sin(x*127.1)*43758.5453); }
@@ -136,7 +184,7 @@ vec3 sky(vec2 q){
 
 // What a point is: broad lead (metal = 1) or glass with its nearest thin lead, solder joint, piece id and whether it is picked.
 struct Hit { float metal; float lead; float blob; float id; float g; float x; float ring; float sel; vec2 o; float coin; };
-${oval ? ovalGeo(centre) : `Hit geo(vec2 p){
+${octagon ? octagonGeo({ cat0, centre }, nc) : `Hit geo(vec2 p){
   Hit h; h.metal = 0.; h.lead = 1.; h.blob = 1.; h.id = -1.; h.g = 0.; h.x = 0.; h.ring = 0.; h.sel = 0.; h.o = vec2(0.); h.coin = 0.;
   float r = length(p), a = atan(p.x, p.y); if (a < 0.) a += TAU;
   float s = TAU/${n}., f = a/s;
@@ -250,7 +298,7 @@ vec3 coin(vec2 p, float g){
 // Every point works out which piece would be over it now and where in the built window that piece's
 // glass comes from, so it is all one pass on the graphics chip.
 float ease(float k){ k = clamp(k, 0., 1.); return 1. - (1.-k)*(1.-k)*(1.-k); }
-${oval ? OVAL_ASSEMBLE : `vec2 assemble(vec2 p, out float fade, out float flash){
+${octagon ? octagonAssemble(nc) : `vec2 assemble(vec2 p, out float fade, out float flash){
   float r = length(p), a = atan(p.x, p.y); if (a < 0.) a += TAU;
   float f = a/(TAU/${n}.);
   vec2 dir = p/max(r, 1e-4);
@@ -453,17 +501,6 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
   const tProg = tex(0, gl.NEAREST), tEm = tex(1, gl.LINEAR);
   gl.uniform1i(U('prog'), 0);
   gl.uniform1i(U('emblem'), 1);
-  const oval = isOval();
-  if (oval) {
-    const { cat0, centre } = slots();
-    ovalMapCache ??= ovalMaps(OVAL_MAP_SIZE, { cat0, div0: centre + 1 });
-    tex(2, gl.NEAREST);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, OVAL_MAP_SIZE, OVAL_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, ovalMapCache.pieces);
-    tex(3, gl.LINEAR);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, OVAL_MAP_SIZE, OVAL_MAP_SIZE, 0, gl.RGBA, gl.UNSIGNED_BYTE, ovalMapCache.distance);
-    gl.uniform1i(U('pieceMap'), 2);
-    gl.uniform1i(U('distMap'), 3);
-  }
   const TOTAL = total(), CATEGORIES = categories(), SECTIONS = sections(), { cat0, centre: centreSlot, sec0 } = slots();
   gl.uniform1fv(U('cb'), [0, ...CATEGORIES.map((c) => c.to)]);
   gl.uniform1fv(U('sb'), [0, ...SECTIONS.map((c) => c.to)]);
@@ -483,9 +520,7 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
       CATEGORIES.forEach((c, i) => put(cat0 + i, lowestMedal(progress, range(c.from, c.to)), covers(selected, c)));
       const centre = lowestMedal(progress, range(1, TOTAL));
       put(centreSlot, centre, covers(selected, { from: 1, to: TOTAL }));
-      if (oval)   // the centre of each circle is a division
-        questionSets().filter((s) => s.level === 1).forEach((d, i) => put(centreSlot + 1 + i, lowestMedal(progress, range(d.from, d.to)), covers(selected, d)));
-      else SECTIONS.forEach((s, i) => put(sec0 + i, lowestMedal(progress, range(s.from, s.to)), covers(selected, s)));
+      SECTIONS.forEach((s, i) => put(sec0 + i, lowestMedal(progress, range(s.from, s.to)), covers(selected, s)));
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, tProg);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, b);
