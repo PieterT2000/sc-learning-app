@@ -3,6 +3,7 @@
 import { memo, useEffect, useRef, useState, type ReactNode } from 'react';
 import { loadSettings, saveSettings, type AnswerStyle, type Settings } from '@/lib/progressStore';
 import { useBackLayer } from '@/lib/useBackLayer';
+import { FEEDBACK_LEVELS, HEARD_LEVELS } from '@/lib/feedbackLevels';
 import {
   FOREVER_STEP,
   NEVER_STEP,
@@ -11,15 +12,14 @@ import {
   nextWaitFromStep,
   nextWaitStep,
   secondsLabel,
+  waitLabel,
 } from '@/lib/handsFreeConfig';
-import { isAppleMobile } from '@/lib/audioFormat';
-import { Check, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { Tap } from './Tap';
 
-const card = 'mt-3 rounded-2xl border border-line bg-white px-3.5 pb-1 pt-3';
-const cardTitle = 'text-base font-semibold text-ink';
-const subTitle = 'text-[11px] uppercase tracking-[1.2px] text-muted';
-const row = 'flex w-full items-center justify-between gap-3 border-b border-[#ececec] py-2.5 text-[15px] last:border-b-0';
+const group = 'mt-3.5 text-[11px] uppercase tracking-[1.2px] text-muted';
+const subgroup = 'mt-2 text-[13px] text-muted';
+const row = 'flex w-full items-center justify-between border-b border-[#ececec] py-2.5 text-[15px]';
 
 const ANSWER_STYLES: ReadonlyArray<{ id: AnswerStyle; label: string }> = [
   { id: 'hands-free', label: 'Speak' },
@@ -27,25 +27,16 @@ const ANSWER_STYLES: ReadonlyArray<{ id: AnswerStyle; label: string }> = [
   { id: 'type', label: 'Type' },
 ];
 
-function Label({ label, note }: { label: string; note?: ReactNode }) {
-  return (
-    <span>
-      {label}
-      {note && <span className="block text-xs text-muted">{note}</span>}
-    </span>
-  );
-}
-
-function Toggle({ label, note, on, onChange }: { label: string; note?: ReactNode; on: boolean; onChange: (on: boolean) => void }) {
+function Toggle({ label, on, onChange, last }: { label: string; on: boolean; onChange: (on: boolean) => void; last?: boolean }) {
   return (
     <button
       type="button"
       role="switch"
       aria-checked={on}
       onClick={() => onChange(!on)}
-      className={`${row} press-tint group cursor-pointer bg-transparent text-left text-ink`}
+      className={`${row} press-tint group cursor-pointer bg-transparent text-left text-ink ${last ? 'border-b-0' : ''}`}
     >
-      <Label label={label} note={note} />
+      <span>{label}</span>
       <span className={`relative h-7 w-[46px] flex-none rounded-full transition-colors ${on ? 'bg-accent' : 'bg-line'}`}>
         <span
           // The knob stretches while pressed, keeping to its side of the track.
@@ -56,88 +47,40 @@ function Toggle({ label, note, on, onChange }: { label: string; note?: ReactNode
   );
 }
 
-/** A card that is on or off by itself, for options that sit side by side. */
-function Choice({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={on}
-      disabled={disabled}
-      onClick={() => onChange(!on)}
-      className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border-[1.5px] px-1 py-2.5 text-[13px] ${
-        on ? 'border-accent bg-accent-soft text-accent' : 'border-line bg-white text-muted'
-      } ${disabled ? 'cursor-default opacity-40' : 'press-tint cursor-pointer'}`}
-    >
-      <span className={`flex h-4 w-4 flex-none items-center justify-center rounded border-[1.5px] ${on ? 'border-accent bg-accent text-white' : 'border-line'}`}>
-        {on && <Check size={12} strokeWidth={3} aria-hidden />}
-      </span>
-      {label}
-    </button>
-  );
-}
-
-/** One choice of a few, side by side in one bar. */
-function Segmented<T extends string>({
+function Radios<T extends string>({
   name,
-  label,
+  labelledBy,
   options,
   value,
   onChange,
+  last,
 }: {
   name: string;
-  label: string;
-  options: ReadonlyArray<{ id: T; label: string }>;
+  /** id of the heading that names the group */
+  labelledBy: string;
+  options: ReadonlyArray<{ id: T; label: string; blurb?: string }>;
   value: T;
   onChange: (v: T) => void;
+  last?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-label={label} className="mt-2.5 flex overflow-hidden rounded-xl border border-line bg-white">
+    <div role="radiogroup" aria-labelledby={labelledBy} className={`${row} lg:justify-start lg:gap-10 ${last ? 'border-b-0' : ''}`}>
       {options.map((o) => (
-        <label key={o.id} className="flex flex-1 cursor-pointer border-l border-line first:border-l-0">
-          <input type="radio" name={name} checked={o.id === value} onChange={() => onChange(o.id)} className="peer sr-only" />
-          <span className="flex flex-1 items-center justify-center px-1.5 py-2.5 text-center text-sm leading-tight text-ink peer-checked:bg-accent peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-inset peer-focus-visible:ring-accent">
-            {o.label}
+        <label key={o.id} title={o.blurb} className="flex cursor-pointer items-center gap-[7px] transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100">
+          <input
+            type="radio"
+            name={name}
+            checked={o.id === value}
+            onChange={() => onChange(o.id)}
+            className="peer sr-only"
+          />
+          <span className="flex h-5 w-5 flex-none items-center justify-center rounded-full border-[1.5px] border-line peer-checked:border-accent peer-checked:[&>span]:scale-100 peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
+            <span className="h-2.5 w-2.5 scale-0 rounded-full bg-accent transition-transform" />
           </span>
+          {o.label}
+          {o.blurb && <span className="sr-only">, {o.blurb}</span>}
         </label>
       ))}
-    </div>
-  );
-}
-
-/** A labelled slider with its value written out beside the label. */
-function Slider({
-  id,
-  label,
-  text,
-  min,
-  max,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  text: ReactNode;
-  min: number;
-  max: number;
-  value: number;
-  onChange: (n: number) => void;
-}) {
-  return (
-    <div className="border-b border-[#ececec] py-2.5 last:border-b-0">
-      <label htmlFor={id} className="block text-[15px] text-ink">{label}</label>
-      <input
-        id={id}
-        type="range"
-        min={min}
-        max={max}
-        step={1}
-        value={value}
-        aria-describedby={`${id}-value`}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="mt-2.5 w-full cursor-pointer accent-accent"
-      />
-      <output id={`${id}-value`} htmlFor={id} className="block text-center text-sm text-muted">{text}</output>
     </div>
   );
 }
@@ -225,7 +168,7 @@ export function LearningOptions({
   const brief = !!onAll;
 
   // "All options" goes as it is tapped, so the keyboard's place moves to what it brought up.
-  const answeringRef = useRef<HTMLElement>(null);
+  const answeringRef = useRef<HTMLDivElement>(null);
   const wasBrief = useRef(brief);
   useEffect(() => {
     if (wasBrief.current && !brief) answeringRef.current?.focus({ preventScroll: true });
@@ -237,38 +180,70 @@ export function LearningOptions({
   }, [reload]);
 
   const set = (patch: Partial<Settings>) => setS(saveSettings(patch));
-  const speaking = s.answerStyle !== 'type';
+  const blurb = (levels: typeof FEEDBACK_LEVELS, id: string) => (
+    <p className="border-b border-[#ececec] pb-2.5 text-sm text-muted">{levels.find((f) => f.id === id)?.blurb}</p>
+  );
 
   return (
     <>
-      <section className={card} aria-labelledby="opt-feedback">
-        <h3 id="opt-feedback" className={cardTitle}>Feedback</h3>
-        <div role="group" aria-labelledby="opt-screen">
-          <h4 id="opt-screen" className={`${subTitle} mt-1.5 py-1.5`}>On screen</h4>
-          <div className="flex gap-2">
-            <Choice label="Graded answer" on={s.showMarked} onChange={(showMarked) => set({ showMarked })} />
-            <Choice label="Correct answer" on={s.showCorrect} onChange={(showCorrect) => set({ showCorrect })} />
-          </div>
-        </div>
-        <div role="group" aria-labelledby="opt-loud" className="pb-2.5 pt-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <h4 id="opt-loud" className={subTitle}>Out loud</h4>
-            <label className="flex cursor-pointer items-center gap-1.5 py-1.5 text-xs text-muted">
-              <input
-                type="checkbox"
-                checked={s.readScreen}
-                onChange={(e) => set({ readScreen: e.target.checked })}
-                className="h-4 w-4 flex-none cursor-pointer accent-accent"
-              />
-              Read what is shown on screen
-            </label>
-          </div>
-          <div className="flex gap-2">
-            <Choice label="How to improve" on={s.sayTip} disabled={s.readScreen} onChange={(sayTip) => set({ sayTip })} />
-            <Choice label="Correct answer" on={s.sayCorrect} disabled={s.readScreen} onChange={(sayCorrect) => set({ sayCorrect })} />
-          </div>
-        </div>
-      </section>
+      <div id="opt-feedback" className={group}>Feedback</div>
+      {s.separateFeedback && <div id="opt-visual" className={subgroup}>Visual</div>}
+      <Radios
+        name="feedback"
+        labelledBy={s.separateFeedback ? 'opt-feedback opt-visual' : 'opt-feedback'}
+        options={FEEDBACK_LEVELS}
+        value={s.feedbackLevel}
+        onChange={(feedbackLevel) => set({ feedbackLevel })}
+        last
+      />
+      {blurb(FEEDBACK_LEVELS, s.feedbackLevel)}
+      {s.separateFeedback && (
+        <>
+          <div id="opt-heard" className={subgroup}>Auditory</div>
+          <Radios
+            name="heard"
+            labelledBy="opt-feedback opt-heard"
+            options={HEARD_LEVELS}
+            value={s.heardLevel}
+            onChange={(heardLevel) => set({ heardLevel })}
+            last
+          />
+          {blurb(HEARD_LEVELS, s.heardLevel)}
+        </>
+      )}
+      <Toggle
+        label="Separate visual and auditory feedback"
+        on={s.separateFeedback}
+        // Turned on, the heard choice starts as a copy of the one level.
+        onChange={(separateFeedback) => set(separateFeedback ? { separateFeedback, heardLevel: s.feedbackLevel } : { separateFeedback })}
+        last
+      />
+
+      <div className="flex items-center justify-between">
+        <label htmlFor="opt-next" className={group}>Feedback review time</label>
+        <span className="mt-3.5 text-[15px] text-ink">{waitLabel(s.nextWait)}</span>
+      </div>
+      <input
+        id="opt-next"
+        type="range"
+        min={0}
+        max={NEVER_STEP}
+        step={1}
+        value={nextWaitStep(s.nextWait)}
+        aria-valuetext={s.nextWait === 'never' ? 'Never, tap Next' : s.nextWait === '0' ? 'Don’t wait' : secondsLabel(s.nextWait)}
+        aria-describedby="opt-next-text"
+        onChange={(e) => set({ nextWait: nextWaitFromStep(Number(e.target.value)) })}
+        className="mt-2.5 w-full cursor-pointer accent-accent"
+      />
+      <p id="opt-next-text" className="mb-2.5 text-center text-sm italic text-muted">
+        {s.nextWait === 'never' ? (
+          <>Never: <Tap lower /> Next</>
+        ) : s.nextWait === '0' ? (
+          'Don’t wait'
+        ) : (
+          `Move next after ${secondsLabel(s.nextWait)}`
+        )}
+      </p>
 
       {brief ? (
         <button
@@ -280,63 +255,31 @@ export function LearningOptions({
         </button>
       ) : (
         <>
-          <section ref={answeringRef} tabIndex={-1} className={`${card} outline-none`} aria-labelledby="opt-answering">
-            <h3 id="opt-answering" className={cardTitle}>Answering</h3>
-            <Segmented
-              name="answer"
-              label="Answering"
-              options={ANSWER_STYLES}
-              value={s.answerStyle}
-              onChange={(answerStyle) => set({ answerStyle })}
-            />
-            {s.answerStyle === 'hands-free' && (
-              <Slider
-                id="opt-listen"
-                label="Say your answer, it is graded after a silence of"
-                text={s.listenWait === 'forever' ? <>Never: <Tap lower /> Submit</> : secondsLabel(s.listenWait)}
-                min={1}
-                max={FOREVER_STEP}
-                value={listenWaitStep(s.listenWait)}
-                onChange={(n) => set({ listenWait: listenWaitFromStep(n) })}
-              />
-            )}
-            {s.answerStyle === 'review' && <p className="py-2.5 text-[15px] text-ink">Say your answer then edit the text</p>}
-            {s.answerStyle === 'type' && (
-              <p className="py-2.5 text-[15px] text-ink">
-                Type your answer and <Tap lower /> to submit
-              </p>
-            )}
-          </section>
+          <div ref={answeringRef} tabIndex={-1} id="opt-answering" className={`${group} outline-none`}>Answering</div>
+          <Radios
+            name="answer"
+            labelledBy="opt-answering"
+            options={ANSWER_STYLES}
+            value={s.answerStyle}
+            onChange={(answerStyle) => set({ answerStyle })}
+            last
+          />
 
-          <div className="mt-3 px-3.5">
-            <Toggle label="Read question aloud" on={s.readQuestion} onChange={(readQuestion) => set({ readQuestion })} />
-            <Slider
-              id="opt-next"
-              label="Move on to the next question after feedback"
-              text={
-                s.nextWait === 'never' ? (
-                  <>Never: <Tap lower /> Next</>
-                ) : s.nextWait === '0' ? (
-                  'Don’t wait'
-                ) : (
-                  secondsLabel(s.nextWait)
-                )
-              }
-              min={0}
-              max={NEVER_STEP}
-              value={nextWaitStep(s.nextWait)}
-              onChange={(n) => set({ nextWait: nextWaitFromStep(n) })}
-            />
-            {/* Nothing to say when answers are typed, and they don't work on an iPhone (HandsFreeMode.tsx). */}
-            {speaking && !isAppleMobile() && (
-              <Toggle
-                label="Voice commands"
-                note="Say “Submit”, “Skip”, “Restart” or “End session”"
-                on={s.voiceCommands}
-                onChange={(voiceCommands) => set({ voiceCommands })}
-              />
-            )}
+          <div className="flex items-center justify-between">
+            <label htmlFor="opt-listen" className={group}>Listening time</label>
+            <span className="mt-3.5 text-[15px] text-ink">{waitLabel(s.listenWait)}</span>
           </div>
+          <input
+            id="opt-listen"
+            type="range"
+            min={1}
+            max={FOREVER_STEP}
+            step={1}
+            value={listenWaitStep(s.listenWait)}
+            aria-valuetext={s.listenWait === 'forever' ? 'No limit' : secondsLabel(s.listenWait)}
+            onChange={(e) => set({ listenWait: listenWaitFromStep(Number(e.target.value)) })}
+            className="my-2.5 w-full cursor-pointer accent-accent"
+          />
 
           <p className="mt-3 text-center text-[13px] text-muted">
             Settings will take effect from the next question.

@@ -17,6 +17,8 @@ For each session:
     - an answer and its grade, and whether it was typed or edited in the text box
     - a skip
     - a restart
+    - a retry (Retry on a result), whose next answer replaces the earlier one in the session
+    - a recording stopped at 2 minutes and thrown away
     - Next tapped on a result, before the countdown or reading aloud ended
 
 Each answer in a question's answer history also keeps the id of the session it was given in. Answers from before session history have none, and no session is guessed for them.
@@ -36,7 +38,7 @@ The page shows the list and links (stories 1–6 and 20–24). The others can be
 
 **Getting a whole area right in one go**
 
-7. Have I ever answered a whole category, section or division in one go at Bronze or above? At Silver or above? All Gold? "In one go" means one run that covers the whole area, where the first graded answer to each question is at or above the level. A restart doesn't spoil it, but is counted.
+7. Have I ever answered a whole category, section or division in one go at Bronze or above? At Silver or above? All Gold? "In one go" means one run that covers the whole area, where the answer that counts for each question (its latest, after any Retry on a result) is at or above the level. A restart doesn't spoil it, but is counted.
 8. When did I first do that, and how many sessions on that area came before it?
 9. Did I get there in one go, or by building up through Retry on the review page?
 10. For one question, how many sessions did it take to reach Gold?

@@ -42,17 +42,27 @@ html {
 
 /*
  * The window on its own page (components/WindowScreens.tsx), and the most the card of picked
- * questions may grow to under it. On a wide screen the window sits beside the list, with the card under it.
+ * questions may grow to under it. On a wide screen the window, the list and the card sit side by side.
  */
 :root {
+  --bar: 0px; /* the height of Home's bar in offline mode (components/OfflineBar.tsx) */
   --open-size: min(100vw - 1.5rem, 360px);
   --window-popup-max: clamp(120px, calc(100dvh - 180px - var(--open-size)), 38dvh);
 }
+/* On a wide screen: short enough to leave Start room under it and the list and the picked questions a good width, and no wider than the page less its padding (48px), the list, the picked questions, two gaps and the scrollbar (16px). */
 @media (min-width: 1024px) {
   :root {
-    /* No wider than its column (the page, up to 1280px, less its padding, the 520px list and the gap), and
-       short enough to leave room under it for the picked questions and Start. */
-    --open-size: min(680px, 100dvh - 350px, min(100vw, 1280px) - 664px);
+    --open-size: min(100dvh - 172px, 100vw - 628px); /* list 262px, questions 270px, gaps 16px */
+  }
+}
+@media (min-width: 1280px) {
+  :root {
+    --open-size: min(100dvh - 196px, 100vw - 752px); /* list 300px, questions 340px, gaps 24px */
+  }
+}
+@media (min-width: 1536px) {
+  :root {
+    --open-size: min(100dvh - 196px, 100vw - 890px); /* list 338px, questions 440px, gaps 24px */
   }
 }
 * {

@@ -14,7 +14,7 @@ import {
   type ProgressState,
 } from '@/lib/progressStore';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
-import { idsForQuestionSet, questionSetById, questionSets } from '@/lib/questionSets';
+import { areasTitle, idsForQuestionSet, questionSetById, questionSets, wholeAreas } from '@/lib/questionSets';
 import { loadSessions } from '@/lib/sessionStore';
 import { catechism } from '@/lib/catechism';
 import { startFromButton } from '@/lib/startFromButton';
@@ -26,7 +26,7 @@ import { ShareSheet } from './ShareSheet';
 import { WindowFullScreen } from './WindowFullScreen';
 import { StartBar } from './StartBar';
 import { useWide } from '@/lib/useWide';
-import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
+import { keepAbovePopup, POPUP_ROOM, QuestionPlaceholder, QuestionPopup } from './QuestionPopup';
 
 /**
  * Home (design/home/home-v2.html) and the window's page
@@ -42,7 +42,7 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPopup } from './QuestionPopup';
 
 // Home is never taller than the visible screen (less the page's padding), so its buttons never need a scroll.
 const HOME_ROOT =
-  'flex max-h-[calc(100dvh-5rem)] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem)] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
+  'flex max-h-[calc(100dvh-5rem-var(--bar))] flex-col items-center lg:grid lg:h-[calc(100dvh-5rem-var(--bar))] lg:max-h-none lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[1fr_auto_auto_auto_auto_1fr] lg:items-stretch lg:gap-x-20';
 // On a wide screen: the window on the left, the title and buttons beside it.
 const HOME_RIGHT = 'lg:col-start-2';
 // On Home the window's box is 300px tall (344px for the Larger's 196 panes, app/globals.css) but is the one thing that gives way on a short
@@ -51,7 +51,7 @@ const HOME_WINDOW_BOX =
   'flex h-[var(--home-size)] min-h-0 w-full justify-center [container-type:size] lg:col-start-1 lg:row-span-6 lg:row-start-1 lg:h-auto lg:max-h-[720px] lg:items-center lg:self-center lg:[aspect-ratio:1]';
 const HOME_SIZE = 'min(100cqw, 100cqh)';
 // The window on its own page: nearly the width of the screen, a little larger than on Home.
-// Larger on a wide screen (app/globals.css).
+// On a wide screen its size is worked out from the screen (app/globals.css).
 const OPEN_SIZE = 'var(--open-size)';
 // Keeps the card of picked questions clear of the window above it, on all but very short screens.
 const POPUP_MAX_HEIGHT = 'var(--window-popup-max)';
@@ -624,27 +624,24 @@ export function WindowScreens({
     setLastMark(m);
   };
   const picked = set ? questionSetById(set) : null;
-  const startLabel = picked
-    ? picked.id === 'all'
-      ? 'The whole catechism'
-      : picked.label
-    : ids.length === 1
-      ? `Question ${ids[0]}`
-      : `${ids.length} questions`;
-  const startSub = picked
-    ? `${ids.length} questions · ${range(picked.from, picked.to)}`
+  // Questions picked one by one that make up whole areas are named after them, as if the areas were picked.
+  const areas = picked ? [picked] : ids.length > 1 ? wholeAreas(ids) : null;
+  const named = areas && (areas[0].id === 'all' ? 'The whole catechism' : areasTitle(areas));
+  const startLabel = named ?? (ids.length === 1 ? `Question ${ids[0]}` : `${ids.length} questions`);
+  const startSub = areas?.length === 1
+    ? `${ids.length} questions · ${range(areas[0].from, areas[0].to)}`
     : ids.length === 1
       ? getAllQuestions().find((q) => q.id === ids[0])?.question
       : ids.map((q) => `Q${q}`).join(', ');
-  // The card of picked questions and Start: floating over the page on a phone, beside the list on a wide screen.
+  // The card of picked questions and Start: floating over the page on a phone; on a wide screen, beside the list and under the window.
   const popup = (inline: boolean) => (
     <QuestionPopup
       ids={ids}
       progress={progress}
       onOpen={onOpenQuestion}
       onClear={clear}
-      // Beside the list, short enough that the window, the card and Start all fit on the screen together.
-      maxHeight={inline ? 'calc(100dvh - var(--open-size) - 216px)' : POPUP_MAX_HEIGHT}
+      // In its own column it can be as tall as the screen.
+      maxHeight={inline ? 'calc(100dvh - 32px)' : POPUP_MAX_HEIGHT}
       hidden={selecting}
       inline={inline}
     />
@@ -654,7 +651,7 @@ export function WindowScreens({
       show={sel.size > 0 && !selecting}
       label={startLabel}
       detail={startSub}
-      onStart={(from) => onStartQuestions(picked ? picked.label : startLabel, ids, from)}
+      onStart={(from) => onStartQuestions(areas?.length === 1 ? areas[0].label : startLabel, ids, from)}
       inline={inline}
     />
   );
@@ -669,12 +666,12 @@ export function WindowScreens({
       onClick={home ? undefined : click}
       // A long press on a question picks several; no menu.
       onContextMenu={home ? undefined : (e) => (e.target as Element).closest('[data-q]') && e.preventDefault()}
-      className={home ? HOME_ROOT : `-mt-6 flex flex-col lg:mt-0 lg:grid lg:grid-cols-[minmax(0,1fr)_520px] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-16 ${wide ? '' : ids.length ? POPUP_ROOM : 'pb-32'}`}
+      className={home ? HOME_ROOT : `-mt-6 flex flex-col lg:mt-0 lg:grid lg:grid-cols-[var(--open-size)_262px_minmax(270px,640px)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:justify-center lg:gap-x-4 xl:grid-cols-[var(--open-size)_300px_minmax(340px,640px)] xl:gap-x-6 2xl:grid-cols-[var(--open-size)_338px_minmax(440px,640px)] ${wide ? '' : ids.length ? POPUP_ROOM : 'pb-32'}`}
     >
       {home ? (
         homeTitle
       ) : (
-        <div key="window-head" className={`flex h-11 items-center justify-between lg:sticky lg:top-0 lg:z-10 lg:col-start-1 lg:row-start-1 lg:h-[60px] lg:bg-page ${fade}`}>
+        <div key="window-head" className={`flex h-11 items-center justify-between lg:pointer-events-none lg:sticky lg:top-4 lg:z-20 lg:col-start-1 lg:row-start-1 lg:[&_button]:pointer-events-auto ${fade}`}>
           <div className="flex items-center gap-1">
             <button onClick={back} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
               <ChevronLeft size={26} />
@@ -709,7 +706,7 @@ export function WindowScreens({
 
       <div
         key="window"
-        className={home ? HOME_WINDOW_BOX : 'flex justify-center pt-2 lg:sticky lg:top-[60px] lg:col-start-1 lg:row-start-2'}
+        className={home ? HOME_WINDOW_BOX : 'flex justify-center pt-2 lg:sticky lg:top-[50px] lg:col-start-1 lg:row-start-2 lg:-mt-2.5 lg:pt-0 xl:top-11 xl:-mt-4'}
       >
         {/* Hidden while full screen, where its copy grows out of and back into this spot. */}
         <div ref={winRef} className={introSky} style={full && !home ? { visibility: 'hidden' } : undefined}>
@@ -724,15 +721,26 @@ export function WindowScreens({
         </div>
       </div>
 
-      {/* On a wide screen, under the window: what it shows, then the picked questions and Start, beside the list
-          instead of over it. Its clicks stay here: a click on the page's empty space clears what is picked. */}
+      {/* On a wide screen, under the window: Start, and while history plays the date and count, in the corner beside
+          the bottom of the window. */}
       {!home && wide && (
-        <div key="window-panel" onClick={(e) => e.stopPropagation()} className={`lg:sticky lg:top-[calc(84px+var(--open-size))] lg:col-start-1 lg:row-start-3 lg:pt-3 ${fade}`}>
-          <p className={`mx-auto mb-3 mt-3 max-w-[360px] text-center text-[13px] leading-snug text-muted ${ids.length && !hist ? 'hidden' : ''}`}>
-            {hist || <><Tap /> on the window or the list to choose a question or category; Ctrl-<Tap lower /> or Shift-<Tap lower /> to choose several.</>}
-          </p>
-          {ids.length > 0 && !full && popup(true)}
-          {start(true)}
+        <div key="window-start" className={`lg:sticky lg:top-[calc(50px+var(--open-size))] lg:col-start-1 lg:row-start-3 xl:top-[calc(44px+var(--open-size))] ${fade}`}>
+          {hist && <p className="absolute left-0 top-0 text-[13px] leading-[18px] text-muted xl:-top-[18px]">{hist}</p>}
+          {/* A click on the page's empty space clears what is picked; one on Start mustn't. */}
+          <div className="mx-auto max-w-[420px]" onClick={(e) => e.stopPropagation()}>{start(true)}</div>
+        </div>
+      )}
+
+      {/* On a wide screen the picked questions have their own column, as on Categories. Its clicks stay here: a click on the page's empty space clears what is picked. */}
+      {!home && wide && (
+        <div key="window-panel" onClick={(e) => e.stopPropagation()} className={`lg:sticky lg:top-4 lg:col-start-3 lg:row-span-3 lg:row-start-1 ${fade}`}>
+          {ids.length === 0 ? (
+            <QuestionPlaceholder>
+              <Tap /> on the window or the list to choose a question or category; Ctrl-<Tap lower /> or Shift-<Tap lower /> to choose several.
+            </QuestionPlaceholder>
+          ) : (
+            !full && popup(true)
+          )}
         </div>
       )}
 
@@ -747,9 +755,9 @@ export function WindowScreens({
           onOpenSettings={onOpenSettings}
         />
       ) : (
-        <div key="window-body" className={`lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:pt-2 ${fade}`}>
+        <div key="window-body" className={`lg:col-start-2 lg:row-span-3 lg:row-start-1 ${fade}`}>
           <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted lg:hidden">
-            {hist || <><Tap /> on the window to choose a question or category, or select <span className="lg:hidden">below</span><span className="hidden lg:inline">from the list</span>.</>}
+            {hist || <><Tap /> on the window to choose a question or category, or select below.</>}
           </p>
           {/* On a wide screen the medals stay at the top of the list as it scrolls. */}
           <div className="lg:sticky lg:top-0 lg:z-10 lg:bg-page lg:py-3">
@@ -764,13 +772,14 @@ export function WindowScreens({
                   disabled={!qs.length}
                   aria-pressed={on}
                   aria-label={`${MARK_LABELS[m]}: ${qs.length}`}
-                  className={`flex cursor-pointer items-center gap-1 rounded-full border-0 px-2 py-1.5 text-xs tabular-nums text-ink disabled:cursor-default disabled:opacity-35 ${
+                  title={MARK_LABELS[m]}
+                  className={`flex cursor-pointer items-center gap-1 rounded-full border-0 px-2 py-1.5 lg:gap-0.5 lg:px-1 xl:gap-1 xl:px-2 text-xs tabular-nums text-ink disabled:cursor-default disabled:opacity-35 ${
                     on ? 'bg-ink/10' : 'bg-transparent'
                   }`}
                 >
                   <span className={`h-4 w-4 rounded-full ${MARK_STYLE[m].fill}`} />
                   {qs.length}
-                  {on && m === lastMark && <span>{MARK_WORDS[m]}</span>}
+                  {on && m === lastMark && <span className="lg:hidden 2xl:inline">{MARK_WORDS[m]}</span>}
                 </button>
               );
             })}

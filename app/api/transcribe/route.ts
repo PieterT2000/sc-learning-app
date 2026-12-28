@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { DEFAULT_ANSWER_CHAIN, DEFAULT_TRIGGER_CHAIN, createCooldown, failureStatus, parseChain, runChain } from '@/lib/stt/chain';
+import { DEFAULT_ANSWER_CHAIN, createCooldown, failureStatus, parseChain, runChain } from '@/lib/stt/chain';
 import { PROVIDERS, isConfigured, runProvider } from '@/lib/stt/providers';
 import { guard, tooLarge } from '@/lib/apiGuard';
 
@@ -19,16 +19,22 @@ const cooldown = createCooldown();
  */
 const SERVICE_TIMEOUT_MS = 8_000;
 
-/** A recording can run to 10 minutes (maxRecordingForeverMs in lib/handsFreeConfig.ts), about 2.4 MB at 32 kbit/s; this is the host's upload limit. */
-const MAX_AUDIO_BYTES = 4_500_000;
+/**
+ * The app stops listening at 2 minutes (maxRecordingMs in lib/handsFreeConfig.ts), about 0.5 MB at the 32 kbit/s it
+ * asks for. Some browsers record at a higher rate than asked, so this leaves room for that while refusing long
+ * recordings sent some other way, which would each cost several cents to transcribe.
+ */
+const MAX_AUDIO_BYTES = 2_000_000;
 const tooBig = () => NextResponse.json({ error: 'Recording too large.' }, { status: 413 });
 
 export async function POST(req: NextRequest) {
   if (tooLarge(req, MAX_AUDIO_BYTES)) return tooBig();
   try {
     const incoming = await req.formData();
-    const trigger = incoming.get('purpose') === 'trigger';
-    const refused = guard(req, trigger ? 'commands' : 'answers');
+    // Pages still open on a build from before voice commands were removed keep sending short clips to check for one.
+    // They get an empty reply, at no cost. Remove once those builds are gone.
+    if (incoming.get('purpose') === 'trigger') return NextResponse.json({ transcript: '' });
+    const refused = guard(req, 'answers');
     if (refused) return refused;
     const audio = incoming.get('audio');
 
@@ -44,29 +50,24 @@ export async function POST(req: NextRequest) {
     // accept common containers (webm, mp4, m4a, ogg, wav, mp3).
     const filename = (audio as File).name || 'audio.webm';
 
-    // Listening for voice commands ("Submit", "Skip"...) uses the small, cheap models, which also
-    // have their own limits, so those checks can't use up what answers are graded with. They get
-    // no hints, so they aren't nudged into hearing things. Answers get the old words of that
-    // question (only those words, never the answer itself, or it would "hear" a right answer).
-    const kind = trigger ? 'trigger' : 'answer';
-    const ids = trigger
-      ? parseChain(process.env.STT_TRIGGER_PROVIDERS, KNOWN, DEFAULT_TRIGGER_CHAIN)
-      : parseChain(process.env.STT_PROVIDERS, KNOWN, DEFAULT_ANSWER_CHAIN);
+    // Answers get the old words of that question (only those words, never the answer itself, or it
+    // would "hear" a right answer).
+    const ids = parseChain(process.env.STT_PROVIDERS, KNOWN, DEFAULT_ANSWER_CHAIN);
     const questionId = Number(incoming.get('questionId')) || undefined;
 
     const { answered, failed } = await runChain(
       ids,
       isConfigured,
-      (id) => runProvider(id, audio, filename, { questionId, hints: !trigger, timeoutMs: SERVICE_TIMEOUT_MS }),
+      (id) => runProvider(id, audio, filename, { questionId, hints: true, timeoutMs: SERVICE_TIMEOUT_MS }),
       cooldown
     );
 
     // Which service answered, and how long it took, so a limit is seen coming in the logs.
     for (const f of failed) {
-      console.error(`stt ${kind} ${f.id} failed in ${f.ms}ms (${f.status ?? 'no status'}): ${f.error}`);
+      console.error(`stt ${f.id} failed in ${f.ms}ms (${f.status ?? 'no status'}): ${f.error}`);
     }
     if (answered) {
-      console.log(`stt ${kind} ${answered.id} ok in ${answered.ms}ms${failed.length ? ` after ${failed.length} failed` : ''}`);
+      console.log(`stt ${answered.id} ok in ${answered.ms}ms${failed.length ? ` after ${failed.length} failed` : ''}`);
       return NextResponse.json({ transcript: answered.text, provider: answered.id });
     }
 

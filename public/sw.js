@@ -3,8 +3,8 @@
  * open without a connection. Hand-written, with no build step or library.
  *
  * What it keeps (all same-origin GET requests; nothing else is touched):
- *   - pages (the one route, "/"): network first, so a new deploy shows at once;
- *     the saved copy is used when the network fails or takes over 4 seconds.
+ *   - pages: network first, so a new deploy shows at once; the saved copy is used
+ *     at once with no connection, and when the network fails or takes over 2 seconds.
  *   - /_next/static/*: cache first. Every file name carries a hash of its
  *     contents, so a saved copy never goes stale. The question text
  *     (lib/seed.json) and the grading dictionary are inside these scripts.
@@ -15,8 +15,11 @@
  * go to the network and are never stored), other sites, and anything that
  * isn't a GET.
  *
- * Only what has been loaded once is kept, so a screen never opened online is
- * not available offline. Speaking an answer still needs a connection.
+ * Once a page has loaded, it sends the list of files it runs on, with every
+ * screen and the proof texts (components/RegisterServiceWorker.tsx). They are all
+ * saved, and only then does that page replace the saved one: a connection lost
+ * just after a deploy leaves the older version whole. So one visit online is
+ * enough to use the app offline. Speaking an answer still needs a connection.
  *
  * To drop everything users have saved, change VERSION.
  */
@@ -24,7 +27,7 @@ const VERSION = 'v1';
 const PAGES = `catechesis-pages-${VERSION}`;
 const ASSETS = `catechesis-assets-${VERSION}`;
 const MAX_ASSETS = 250; // oldest are dropped past this, so old deploys' scripts don't pile up
-const PAGE_TIMEOUT_MS = 4000;
+const PAGE_TIMEOUT_MS = 2000;
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -59,6 +62,37 @@ self.addEventListener('fetch', (event) => {
   // Anything else (Next's image optimiser, data requests, the worker itself) goes straight through.
 });
 
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'save') event.waitUntil(save(event.data.page, event.data.files));
+});
+
+const latest = (path) => `/latest-page${path}`; // where a page waits until its files are saved
+
+async function save(path, files) {
+  const pages = await caches.open(PAGES);
+  const page = (await pages.match(latest(path))) ?? (await fetch(path));
+  if (!storable(page)) return;
+  // A newer page than the one that sent the list (it was slow, so the saved copy was shown): its files aren't known yet.
+  // Browsers that run modules never load the polyfills, so they aren't in the list.
+  const needs = (await page.clone().text()).match(/\/_next\/static\/[^"'\\\s>)]+/g) ?? [];
+  if (!needs.every((file) => files.includes(file) || file.includes('/polyfills-'))) return;
+
+  const assets = await caches.open(ASSETS);
+  const nearlyFull = (await assets.keys()).length > MAX_ASSETS - 50;
+  await Promise.all(
+    files.map(async (file) => {
+      const saved = await assets.match(file);
+      if (saved && !nearlyFull) return;
+      const response = saved ?? (await fetch(file));
+      if (!storable(response)) throw new Error(`Could not save ${file}`);
+      await assets.put(file, response); // saved again when nearly full, so trim() doesn't take it as old
+    })
+  );
+  await trim(assets);
+  await pages.put(path, page);
+  await pages.delete(latest(path));
+}
+
 function isPublicFile(request, url) {
   if (url.pathname === '/sw.js' || url.pathname === '/manifest.webmanifest') return false;
   if (url.pathname.startsWith('/_next/')) return false;
@@ -77,11 +111,12 @@ async function trim(cache) {
 async function pageFirstFromNetwork(request, url) {
   const cache = await caches.open(PAGES);
   const key = url.pathname; // "/?utm=x" and "/" are the same page
+  const saved = await cache.match(key);
+  if (saved && !navigator.onLine) return saved;
   const network = fetch(request).then((response) => {
-    if (storable(response)) cache.put(key, response.clone());
+    if (storable(response)) cache.put(latest(key), response.clone());
     return response;
   });
-  const saved = await cache.match(key);
   if (!saved) return network;
   network.catch(() => {}); // a late failure is fine: the saved copy was used
   const timeout = new Promise((resolve) => setTimeout(() => resolve(saved), PAGE_TIMEOUT_MS));

@@ -19,13 +19,11 @@ export interface Limit {
 }
 
 /**
- * Calls each IP may make. Answers and voice-command checks count apart, as they use separate services.
- * Generous, because a class or a church on one Wi-Fi shares an IP address: one learner answers about
- * twice a minute and has a phrase checked for a voice command every few seconds.
+ * Calls each IP may make. Generous, because a class or a church on one Wi-Fi shares an IP address:
+ * one learner answers about twice a minute.
  */
 export const LIMITS = {
   answers: { perMinute: 60, perDay: 2000 },
-  commands: { perMinute: 150, perDay: 5000 },
   tts: { perMinute: 120, perDay: 4000 },
   feedback: { perMinute: 30, perDay: 1000 },
   lab: { perMinute: 10, perDay: 200 },
