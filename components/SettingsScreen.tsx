@@ -9,6 +9,7 @@ import { clearReports } from '@/lib/gradeReport';
 import { exportProgress, importProgress, parseProgressFile } from '@/lib/progressFile';
 import { saveFile } from '@/lib/saveFile';
 import { gradeAnswer } from '@/lib/scoring';
+import { catechism, catechismName } from '@/lib/catechism';
 import { MARK_STYLE } from './markStyles';
 import { Tap } from './Tap';
 import { LearningOptions, Sheet } from './SettingsSheet';
@@ -48,7 +49,7 @@ const GRADING_EXAMPLES = [
     said: "Man's chief end is to glorify God and to enjoy him",
   },
 ].map((e) => {
-  const g = gradeAnswer({ id: 1 }, e.said);
+  const g = gradeAnswer({ id: 1 }, e.said, 'shorter');
   return { ...e, level: g.level, diffs: g.diffs, feedback: g.feedback };
 });
 
@@ -174,9 +175,9 @@ export function SettingsScreen({
       case 'backup':
         return (
           <>
-            <p className="mt-3 text-[15px] text-ink">Save your window and session history to a file, to keep or to move to another device.</p>
+            <p className="mt-3 text-[15px] text-ink">Save your {catechismName()} window and session history to a file, to keep or to move to another device. The {catechismName(true)} has a file of its own: switch to it on Home to save it.</p>
             <button
-              onClick={() => saveFile(new File([JSON.stringify(exportProgress())], `catechism-progress-${todayKey()}.json`, { type: 'application/json' })).catch(() => {})}
+              onClick={() => saveFile(new File([JSON.stringify(exportProgress())], `${catechism}-catechism-progress-${todayKey()}.json`, { type: 'application/json' })).catch(() => {})}
               className={`${backupButton} border-accent bg-accent text-white`}
             >
               Export progress
@@ -218,7 +219,7 @@ export function SettingsScreen({
       case 'reset':
         return (
           <>
-            <p className="mt-3 text-[15px] text-ink">Clears every pane of your window, and your session history.</p>
+            <p className="mt-3 text-[15px] text-ink">Clears every pane of your {catechismName()} window, and its session history. Your progress in the {catechismName(true)} is kept.</p>
             <button
               onClick={reset}
               className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-diff-bad text-base font-medium lg:max-w-[320px] ${

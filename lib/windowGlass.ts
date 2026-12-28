@@ -12,13 +12,10 @@ import { questionSets } from './questionSets';
 import { catechism } from './catechism';
 import { OCT, panesIn, SIDES } from './octagonWindow';
 
-/** The current catechism's questions, petals (its categories) and petal pieces (its sections, or the categories again where it has none). */
+/** The current catechism's questions, petals (its categories) and petal pieces (its sections; the Larger's octagon has whole petals, so its categories again). */
 export const total = () => questionSets()[0].to;
 export const categories = () => questionSets().filter((s) => s.level === 2);
-export const sections = () => {
-  const s = questionSets().filter((s) => s.level === 3);
-  return s.length ? s : categories();
-};
+export const sections = () => (isOctagon() ? categories() : questionSets().filter((s) => s.level === 3));
 // Where each piece's progress sits in the 256-wide texture: the panes from 0, then the petals, the centre and the petal pieces.
 // For the Shorter Catechism these are 110, 120 and 128.
 const slots = () => {

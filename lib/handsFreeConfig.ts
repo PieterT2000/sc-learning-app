@@ -8,20 +8,21 @@
  *   listening).
  * - minNoSpeechMs: however short the chosen wait, give at least this long to
  *   *start* answering before treating it as "no answer".
- * - maxRecordingMs: the longest the mic stays open for one answer, not counting
- *   time paused. Past it the recording is thrown away (nothing is sent to
- *   speech-to-text) and the question is asked again. The longest answers, about
- *   100 words, take well under a minute to say. /api/transcribe refuses
- *   anything much longer (MAX_AUDIO_BYTES).
+ * - maxRecordingMin: the longest the mic stays open for one answer, in minutes,
+ *   not counting time paused. Past it the recording is thrown away (nothing is
+ *   sent to speech-to-text) and the question is asked again. The Shorter's
+ *   longest answers, about 100 words, take well under a minute to say; the
+ *   Larger's, about 280 words, take three and a half at a slow 80 words a
+ *   minute. /api/transcribe refuses anything much longer (MAX_AUDIO_BYTES).
  * - hintAfterMs: after this long listening, a note says a tap pauses.
- * - endWarningMs: this long before maxRecordingMs, a note counts down to it.
+ * - endWarningMs: this long before that limit, a note counts down to it.
  * - audioBitsPerSecond: low bitrate is plenty for speech.
  */
 export const HANDS_FREE_CONFIG = {
   speechRmsThreshold: 0.02,
   stallMs: 5000,
   minNoSpeechMs: 10_000,
-  maxRecordingMs: 2 * 60_000,
+  maxRecordingMin: { shorter: 2, larger: 4 },
   hintAfterMs: 60_000,
   endWarningMs: 10_000,
   audioBitsPerSecond: 32_000,

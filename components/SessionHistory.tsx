@@ -5,6 +5,8 @@ import { ChevronLeft, ChevronRight, RotateCcw } from 'lucide-react';
 import { getAllQuestions, MARK_LABELS } from '@/lib/progressStore';
 import type { Level } from '@/lib/levels';
 import { setsCovering } from '@/lib/questionSets';
+import { catechism } from '@/lib/catechism';
+import { HANDS_FREE_CONFIG } from '@/lib/handsFreeConfig';
 import { loadSessions, unreached, type RunVia, type SessionOrigin, type SessionRecord, type SessionRun } from '@/lib/sessionStore';
 import { MARK_STYLE } from './markStyles';
 import { Sheet } from './SettingsSheet';
@@ -44,7 +46,7 @@ function questionLines(run: SessionRun): { q: number; notes: string[]; level?: L
       if (line.level) line.notes.push(MARK_LABELS[line.level]); // answered again after a retry
       line.level = e.level;
       if (e.box) line.notes.push('Typed');
-    } else line.notes.push({ skip: 'Skipped', restart: 'Restarted', retry: 'Retried', 'too-long': 'Over 2 minutes', 'cut-short': 'Tapped Next' }[e.kind]);
+    } else line.notes.push({ skip: 'Skipped', restart: 'Restarted', retry: 'Retried', 'too-long': `Over ${HANDS_FREE_CONFIG.maxRecordingMin[catechism]} minutes`, 'cut-short': 'Tapped Next' }[e.kind]);
   }
   return [...lines.values()];
 }

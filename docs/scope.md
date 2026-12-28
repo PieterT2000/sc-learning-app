@@ -2,11 +2,11 @@
 
 ## Aim
 
-Help anyone memorise the Westminster Shorter Catechism word for word by reciting it aloud.
+Help anyone memorise the Westminster Shorter or Larger Catechism word for word by reciting it aloud.
 
 ## Who it's for
 
-Anyone learning the Westminster Shorter Catechism, on a phone or a computer, with or without an account.
+Anyone learning the Westminster Shorter or Larger Catechism, on a phone or a computer, with or without an account.
 
 ## How it works
 
@@ -31,7 +31,7 @@ Each question keeps the best grade it has reached.
 - Spoken feedback after each answer, at a level you choose
 - Typing the answer instead, when the mic or speech-to-text isn't available
 - Installable on a phone home screen (PWA)
-- Offline mode: everything but voice recognition works without a connection, with the whole catechism on the device
+- Offline mode: everything but voice recognition works without a connection, with both catechisms on the device
 - A privacy policy
 - A first-run screen explaining how it works
 - Counting usage and errors, to stay within the free tiers

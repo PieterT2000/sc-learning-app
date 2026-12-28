@@ -2,7 +2,7 @@
 
 **Live:** <https://sc-learning-app.vercel.app/>
 
-A voice first experience for memorising the Westminster Shorter Catechism.
+A voice first experience for memorising the Westminster Shorter and Larger Catechisms.
 
 Learn completely hands-free by a tool specifically trained on the nuances and details of the catechism.
 
@@ -80,9 +80,9 @@ npm run build
 
 ### Speech
 
-- **Listening:** OpenAI `gpt-transcribe`, with Groq Whisper behind it, turns speech into text (`app/api/transcribe`, `lib/stt/`). The route tries each service in turn and moves on after a rate limit, an error or 8 seconds. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
+- **Listening:** OpenAI `gpt-transcribe`, with Groq Whisper behind it, turns speech into text (`app/api/transcribe`, `lib/stt/`). The route tries each service in turn and moves on after a rate limit, an error or 8 seconds (20 for the Larger Catechism, whose answers can run to minutes). The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
 - **Reading aloud:** Azure Speech (`app/api/tts`). If Azure fails for any reason, the app switches to the browser's voice and the session carries on.
-- **Long answers:** the mic stays open for at most 2 minutes for one answer, not counting time paused by tapping the middle (`maxRecordingMs` in `lib/handsFreeConfig.ts`). After 1 minute a note says a tap pauses, and for the last 10 seconds a note counts down. At 2 minutes the recording is thrown away without being sent and the question is asked again. `/api/transcribe` refuses recordings over 2 MB, so a long recording can't be sent another way to run up the speech-to-text bill.
+- **Long answers:** the mic stays open for at most 2 minutes for one answer, or 4 in the Larger Catechism, not counting time paused by tapping the middle (`maxRecordingMin` in `lib/handsFreeConfig.ts`). After 1 minute a note says a tap pauses, and for the last 10 seconds a note counts down. At the limit the recording is thrown away without being sent and the question is asked again. `/api/transcribe` refuses recordings over 2 MB (4 MB for the Larger), so a long recording can't be sent another way to run up the speech-to-text bill.
 - **No mic or no speech service:** if mic permission is denied, no speech service can be reached, or two attempts in a row catch nothing, the session switches to a box for typing the answer. The browser's own speech recognition is not used as a fallback, because it gets archaic words wrong.
 
 ### Grading
@@ -96,11 +96,11 @@ Grading is done by code in `lib/scoring.ts`, never by an AI model, so the same a
 | **Bronze** | every key idea but one (or the only one, if there is just one), in any order, with accepted substitutes ("the Bible" for "the Word of God") |
 | No grade | two key ideas are missing (or the only one), or a "not" or "never" was added |
 
-Gold ignores only punctuation, spelling (honour/honor), spacing (for ever/forever), digits, hesitations and a one-letter slip in a hard word; "has" for "hath" is Silver.
+Gold ignores only punctuation, spelling (honour/honor), spacing (for ever/forever), digits, hesitations and a one-letter slip in a hard word; "has" for "hath" is Silver. The numbers of the points in a numbered answer (Larger Q99 and Q151) can be said or left out.
 
 Feedback is in fixed sentences. Silver quotes the words that differed, with their neighbours ("counsel of the will" instead of "counsel of his will"). With no grade it names the key ideas that were missing, and once 80% of them are missing (`ANSWER_AS_FEEDBACK_SHARE`) it gives the answer instead. A Groq language model (`app/api/feedback`) can phrase the no-grade feedback instead; it is switched off (`AI_FEEDBACK_ENABLED` in `lib/scoringConfig.ts`).
 
-**The grading dictionary** (`lib/gradingDictionary.json`) holds the key ideas (each named so it reads after "the concept of"), required words and accepted substitutes for all 107 questions, plus shared lists of spellings, old word forms and hard-to-hear words. The hard-to-hear list (`misheard`) also gives the suggestions on the edit screen. Edit it directly, then run `npm run test:scoring`, which checks that the catechism wording is in each answer, every substitute is accepted and no idea can be skipped. Each question has a `reviewed` flag while the dictionary is checked.
+**The grading dictionary** (`lib/gradingDictionary.json`, and `lib/gradingDictionary-larger.json` for the Larger's 196 questions) holds the key ideas (each named so it reads after "the concept of"), required words and accepted substitutes for all 107 questions, plus lists of spellings, old word forms and hard-to-hear words that both catechisms share. The hard-to-hear list (`misheard`) also gives the suggestions on the edit screen. Edit it directly, then run `npm run test:scoring`, which checks that the catechism wording is in each answer, every substitute is accepted and no idea can be skipped. Each question has a `reviewed` flag while the dictionary is checked.
 
 ### Learning options
 
@@ -133,15 +133,16 @@ app/api/      transcribe (OpenAI, then Groq), feedback (Groq language model, swi
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets
 lib/stt/      the speech-to-text services the lab compares, and the hints sent to them
-lib/seed.json all 107 questions and answers
-lib/scripture.json  scripture references with KJV verses, for the Catechism page
+lib/seed.json, lib/seed-larger.json            the 107 and 196 questions and answers
+lib/scripture.json, lib/scripture-larger.json  scripture references with KJV verses, for the Catechism page
 public/sw.js  the service worker; public/icons/ holds the manifest's icons
 scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.png;
-              build-scripture.py rebuilds lib/scripture.json
+              build-larger.py rebuilds lib/seed-larger.json;
+              build-scripture.py rebuilds either scripture file
 design/       UI redesign mockups
 docs/         scope, roadmap, ideas, deployment, PR conventions
 ```
 
 ## Licence and content
 
-The Westminster Shorter Catechism (1647) is public domain. The 107 questions and answers in [`lib/seed.json`](lib/seed.json) were parsed from [thewestminsterstandard.org](https://thewestminsterstandard.org/westminster-shorter-catechism/) by script rather than typed by hand, to reduce the risk of a wrong word in the answer key. The site mixes American and British spelling; `seed.json` uses British throughout (neighbour, honour, labour, endeavour), as the 1647 text does. The scripture references in [`lib/scripture.json`](lib/scripture.json) come from the same site, with verses from the King James Version (public domain).
+The Westminster Shorter and Larger Catechisms (1647) are public domain. The 107 questions and answers in [`lib/seed.json`](lib/seed.json) were parsed from [thewestminsterstandard.org](https://thewestminsterstandard.org/westminster-shorter-catechism/) by script rather than typed by hand, to reduce the risk of a wrong word in the answer key. The site mixes American and British spelling; `seed.json` uses British throughout (neighbour, honour, labour, endeavour), as the 1647 text does. The Larger's 196, in [`lib/seed-larger.json`](lib/seed-larger.json), come from the [same site](https://thewestminsterstandard.org/westminster-larger-catechism/) in the same way, with its slips in wording and references corrected in `FIXES` in the two build scripts. The scripture references in [`lib/scripture.json`](lib/scripture.json) and [`lib/scripture-larger.json`](lib/scripture-larger.json) come from the same site, with verses from the King James Version (public domain).

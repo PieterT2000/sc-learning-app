@@ -7,7 +7,7 @@
  *     at once with no connection, and when the network fails or takes over 2 seconds.
  *   - /_next/static/*: cache first. Every file name carries a hash of its
  *     contents, so a saved copy never goes stale. The question text
- *     (lib/seed.json) and the grading dictionary are inside these scripts.
+ *     (lib/seed.json, lib/seed-larger.json) and the grading dictionaries are inside these scripts.
  *   - images, fonts and other files from /public: served from the saved copy
  *     while a fresh one is fetched for next time.
  *

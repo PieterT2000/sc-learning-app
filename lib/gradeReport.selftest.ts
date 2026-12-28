@@ -1,5 +1,6 @@
 import { MAX_REPORTS, MAX_TRANSCRIPT, pendingSend, sendReports, parseReports, reportEmail, reportKey, toggleReport, setExpected, removeReports, loadReports, isFlagged, type GradeReport } from './gradeReport';
 import seed from './seed.json';
+import larger from './seed-larger.json';
 
 let failures = 0;
 function check(name: string, ok: boolean, detail?: unknown) {
@@ -42,6 +43,17 @@ console.log('the email');
   check('grades it again', mail.text.includes('This version grades it: Gold'), mail.text);
   check('gives both grades', mail.text.includes('Grade given: Bronze') && mail.text.includes('Grade expected: Gold'), mail.text);
   check('counts several', reportEmail([one, { ...one, questionId: 2 }], 'v').subject === 'Grade report: 2 answers');
+}
+
+console.log('the Larger Catechism');
+{
+  const q = larger[98];
+  const report: GradeReport = { ...one, catechism: 'larger', questionId: 99, transcript: q.answer };
+  check('a report of a long answer is accepted whole', parseReports([report])?.[0].transcript === q.answer && parseReports([{ ...report, questionId: 196 }])?.[0].catechism === 'larger');
+  check('a made-up catechism is not', parseReports([{ ...report, catechism: 'other' }]) === null && parseReports([{ ...report, questionId: 197 }]) === null);
+  const mail = reportEmail([report], 'v');
+  check('the email names it and grades it as the Larger', mail.subject === 'Grade report: Larger Catechism question 99' && mail.text.includes(q.question) && mail.text.includes('This version grades it: Gold'), mail);
+  check('the same question in each catechism is flagged apart', reportKey({ ...one, catechism: 'larger' }) !== reportKey(one) && reportKey({ ...one, catechism: 'shorter' }) === reportKey(one));
 }
 
 console.log('waiting on the device');

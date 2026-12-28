@@ -18,7 +18,7 @@ For each session:
     - a skip
     - a restart
     - a retry (Retry on a result), whose next answer replaces the earlier one in the session
-    - a recording stopped at 2 minutes and thrown away
+    - a recording stopped at the time limit (2 minutes, or 4 in the Larger) and thrown away
     - Next tapped on a result, before the countdown or reading aloud ended
 
 Each answer in a question's answer history also keeps the id of the session it was given in. Answers from before session history have none, and no session is guessed for them.

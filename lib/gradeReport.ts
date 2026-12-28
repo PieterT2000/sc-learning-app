@@ -7,19 +7,26 @@
  */
 import { gradeAnswer } from './scoring';
 import type { Level } from './levels';
-import seed from './seed.json';
+import shorter from './seed.json';
+import larger from './seed-larger.json';
+import type { CatechismId } from './catechism';
 
 const STORAGE_KEY = 'catechism-voice-grade-reports-v1';
 
 /** Most reports kept waiting, and sent in one email. */
 export const MAX_REPORTS = 20;
-export const MAX_TRANSCRIPT = 1500;
+/** The Larger's longest answer is about 1,800 characters. */
+export const MAX_TRANSCRIPT = 3000;
+
+const seedFor = (which?: CatechismId) => (which === 'larger' ? larger : shorter);
 
 export const LEVEL_NAMES: Record<Level, string> = { gold: 'Gold', silver: 'Silver', bronze: 'Bronze', none: 'No grade' };
 
 export interface GradeReport {
   /** When it was flagged, as an ISO date. */
   at: string;
+  /** Which catechism the question is from; missing in reports kept from before the Larger, which are the Shorter's. */
+  catechism?: CatechismId;
   questionId: number;
   /** What was heard or typed. */
   transcript: string;
@@ -32,8 +39,8 @@ export interface GradeReport {
 }
 
 /** One report per question, answer and grade: flagging the same result again takes the flag off. */
-export const reportKey = (r: Pick<GradeReport, 'questionId' | 'transcript' | 'level'>) =>
-  `${r.questionId}|${r.level}|${r.transcript.slice(0, MAX_TRANSCRIPT)}`;
+export const reportKey = (r: Pick<GradeReport, 'catechism' | 'questionId' | 'transcript' | 'level'>) =>
+  `${r.catechism === 'larger' ? 'larger ' : ''}${r.questionId}|${r.level}|${r.transcript.slice(0, MAX_TRANSCRIPT)}`;
 
 const isLevel = (v: unknown): v is Level => typeof v === 'string' && Object.prototype.hasOwnProperty.call(LEVEL_NAMES, v);
 
@@ -42,12 +49,14 @@ export function parseReport(raw: unknown): GradeReport | null {
   if (!raw || typeof raw !== 'object') return null;
   const r = raw as Record<string, unknown>;
   if (typeof r.at !== 'string' || r.at.length > 40) return null;
-  if (!Number.isInteger(r.questionId) || !seed.some((q) => q.id === r.questionId)) return null;
+  if (r.catechism !== undefined && r.catechism !== 'shorter' && r.catechism !== 'larger') return null;
+  if (!Number.isInteger(r.questionId) || !seedFor(r.catechism).some((q) => q.id === r.questionId)) return null;
   if (typeof r.transcript !== 'string' || r.transcript.length > MAX_TRANSCRIPT) return null;
   if (!isLevel(r.level) || typeof r.typed !== 'boolean') return null;
   if (r.expected !== undefined && !isLevel(r.expected)) return null;
   return {
     at: r.at,
+    ...(r.catechism !== undefined && { catechism: r.catechism as CatechismId }),
     questionId: r.questionId as number,
     transcript: r.transcript,
     level: r.level,
@@ -66,8 +75,8 @@ export function parseReports(raw: unknown): GradeReport[] | null {
 /** The email support gets. It grades each answer again, to show whether this version agrees. */
 export function reportEmail(reports: GradeReport[], version: string): { subject: string; text: string } {
   const blocks = reports.map((r, i) => {
-    const q = seed.find((x) => x.id === r.questionId)!;
-    const again = gradeAnswer(q, r.transcript);
+    const q = seedFor(r.catechism).find((x) => x.id === r.questionId)!;
+    const again = gradeAnswer(q, r.transcript, r.catechism ?? 'shorter');
     const missing = [
       again.missingWords.length ? `missing words: ${again.missingWords.join(', ')}` : '',
       again.missingIdeas.length ? `missing ideas: ${again.missingIdeas.join('; ')}` : '',
@@ -75,7 +84,7 @@ export function reportEmail(reports: GradeReport[], version: string): { subject:
       .filter(Boolean)
       .join('; ');
     return [
-      `${i + 1}) Question ${q.id}: ${q.question}`,
+      `${i + 1}) ${r.catechism === 'larger' ? 'Larger Catechism question' : 'Question'} ${q.id}: ${q.question}`,
       `Catechism answer: ${q.answer}`,
       `${r.typed ? 'Typed or edited' : 'Heard'}: "${r.transcript}"`,
       `Grade given: ${LEVEL_NAMES[r.level]}`,
@@ -85,7 +94,7 @@ export function reportEmail(reports: GradeReport[], version: string): { subject:
     ].join('\n');
   });
   return {
-    subject: reports.length === 1 ? `Grade report: question ${reports[0].questionId}` : `Grade report: ${reports.length} answers`,
+    subject: reports.length === 1 ? `Grade report: ${reports[0].catechism === 'larger' ? 'Larger Catechism ' : ''}question ${reports[0].questionId}` : `Grade report: ${reports.length} answers`,
     text: `Grade reports from Catechesis (app version ${version})\n\n${blocks.join('\n\n')}\n`,
   };
 }
@@ -111,7 +120,7 @@ function save(reports: GradeReport[]): GradeReport[] {
   return reports;
 }
 
-export const isFlagged = (r: Pick<GradeReport, 'questionId' | 'transcript' | 'level'>) =>
+export const isFlagged = (r: Pick<GradeReport, 'catechism' | 'questionId' | 'transcript' | 'level'>) =>
   loadReports().some((x) => reportKey(x) === reportKey(r));
 
 /** Flags a result, or takes the flag off. Returns what is now waiting. */

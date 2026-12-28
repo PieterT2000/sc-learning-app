@@ -284,6 +284,18 @@ console.log('export and import');
   check('merging the same file again changes nothing', loadProgress().totalAttempts === 4 && loadSessions().length === 2);
 }
 
+console.log('the areas of each catechism');
+for (const which of ['shorter', 'larger'] as const) {
+  setCatechism(which);
+  const sets = questionSets(), last = sets[0].to;
+  for (const level of [1, 2, 3]) {
+    const row = sets.filter((s) => s.level === level);
+    check(`${which}: level ${level} covers every question once, in order`, row[0].from === 1 && row[row.length - 1].to === last && row.every((s, i) => i === 0 || s.from === row[i - 1].to + 1));
+    if (level > 1) check(`${which}: each area of level ${level} is inside one of the level above`, row.every((s) => sets.some((p) => p.level === level - 1 && p.from <= s.from && p.to >= s.to)));
+  }
+  setCatechism('shorter');
+}
+
 console.log('the Larger Catechism\'s octagon window');
 {
   setCatechism('larger');

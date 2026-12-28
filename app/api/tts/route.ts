@@ -9,13 +9,13 @@ export const runtime = 'nodejs';
 
 // Microsoft Azure AI Speech. The F0 (free) tier covers 500,000 characters per
 // month of neural TTS, with no expiry - far more than a single learner needs
-// (the whole catechism is ~45k characters). en-GB-SoniaNeural is Microsoft's
+// (the Shorter Catechism is ~45k characters, the Larger ~90k). en-GB-SoniaNeural is Microsoft's
 // flagship smooth British voice; en-GB-RyanNeural is the male equivalent.
 const DEFAULT_VOICE = 'en-GB-SoniaNeural';
 const OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
-// The longest thing the app reads is an answer (about 500 characters) with a few words around it.
+// The longest thing the app reads is an answer (up to about 1,800 characters in the Larger Catechism) with a few words around it.
 // Longer text is refused, so the monthly allowance can't be spent in big pieces; the app then uses the browser voice.
-const MAX_TEXT_LEN = 1200;
+const MAX_TEXT_LEN = 2000;
 // How long to stop before and after a quoted phrase, so it's clear where the quote is.
 const QUOTE_PAUSE = '<break time="250ms"/>';
 

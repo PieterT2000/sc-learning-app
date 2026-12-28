@@ -19,7 +19,7 @@ export default function RegisterServiceWorker() {
         await navigator.serviceWorker.register('/sw.js', { scope: '/' });
         const { active } = await navigator.serviceWorker.ready;
         // The files that otherwise load later: every other screen, and the proof texts.
-        await Promise.all([import('@/components/screens'), import('@/lib/scripture.json')]);
+        await Promise.all([import('@/components/screens'), import('@/lib/scripture.json'), import('@/lib/scripture-larger.json')]);
         // What this page has loaded, including before the worker was there to see it.
         const loaded = performance
           .getEntriesByType('resource')

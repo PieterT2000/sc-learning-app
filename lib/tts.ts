@@ -63,7 +63,7 @@ function speakWithWebSpeech(text: string, rate: number): Promise<void> {
     // Some engines (backgrounded tab, no audio device, a hung queue on Android/
     // iOS) accept the utterance but never fire onend/onerror. Estimate a
     // generous max duration and resolve anyway so the session keeps moving.
-    const watchdog = setTimeout(finish, Math.min(20000, 1800 + text.length * 90));
+    const watchdog = setTimeout(finish, 1800 + text.length * 90);
 
     window.speechSynthesis.speak(utterance);
   });

@@ -1,4 +1,5 @@
 import { cleanTranscript } from '../transcriptCleanup';
+import type { CatechismId } from '../catechism';
 import { phrasesFor, promptFor } from './hints';
 
 /**
@@ -61,6 +62,8 @@ class ProviderError extends Error {
 
 interface Options {
   questionId?: number;
+  /** Which catechism the question is from; the Shorter if not said. */
+  catechism?: CatechismId;
   /** Send the old-word hints (as the live app does). */
   hints: boolean;
   /** Give up on the service after this long (default 30 seconds). */
@@ -137,7 +140,7 @@ async function whisperStyle(
   verbose: boolean,
   audio: Blob,
   filename: string,
-  { questionId, hints, timeoutMs = DEFAULT_TIMEOUT_MS }: Options
+  { questionId, catechism = 'shorter', hints, timeoutMs = DEFAULT_TIMEOUT_MS }: Options
 ): Promise<string> {
   if (!key) throw new ProviderError('No API key is set for this service.');
   const form = new FormData();
@@ -145,7 +148,7 @@ async function whisperStyle(
   form.append('model', model);
   form.append('language', 'en');
   form.append('response_format', verbose ? 'verbose_json' : 'json');
-  if (hints) form.append('prompt', promptFor(questionId ?? 0));
+  if (hints) form.append('prompt', promptFor(questionId ?? 0, catechism));
 
   const res = await fetch(url, {
     method: 'POST',
@@ -179,7 +182,7 @@ async function azureFast(
   locale: string,
   audio: Blob,
   filename: string,
-  { questionId, hints, timeoutMs = DEFAULT_TIMEOUT_MS }: Options
+  { questionId, catechism = 'shorter', hints, timeoutMs = DEFAULT_TIMEOUT_MS }: Options
 ): Promise<string> {
   const base = azureBase();
   const key = process.env.AZURE_SPEECH_KEY;
@@ -190,7 +193,7 @@ async function azureFast(
     // The default masks words it thinks are rude, which could eat part of an answer.
     profanityFilterMode: 'None',
   };
-  if (hints) definition.phraseList = { phrases: phrasesFor(questionId ?? 0), biasingWeight: 5 };
+  if (hints) definition.phraseList = { phrases: phrasesFor(questionId ?? 0, catechism), biasingWeight: 5 };
 
   const form = new FormData();
   form.append('audio', audio, filename);

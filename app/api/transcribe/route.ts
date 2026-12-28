@@ -8,27 +8,30 @@ import { guard, tooLarge } from '@/lib/apiGuard';
 // if you want lower cold-start latency -
 // the logic below doesn't depend on the runtime.
 export const runtime = 'nodejs';
+/** Seconds the server may take: two services at the Larger's timeout below, and the upload. */
+export const maxDuration = 60;
 
 const KNOWN = PROVIDERS.map((p) => p.id);
 const cooldown = createCooldown();
 
 /**
  * Past this, a service counts as failed and the next one is tried. The app
- * itself gives up after 20 seconds (lib/transcribeAudio.ts), so two services
- * fit inside that.
+ * itself gives up after 20 seconds, or 50 for the Larger Catechism's longer
+ * answers (lib/transcribeAudio.ts), so two services fit inside that.
  */
-const SERVICE_TIMEOUT_MS = 8_000;
+const SERVICE_TIMEOUT_MS = { shorter: 8_000, larger: 20_000 };
 
 /**
- * The app stops listening at 2 minutes (maxRecordingMs in lib/handsFreeConfig.ts), about 0.5 MB at the 32 kbit/s it
- * asks for. Some browsers record at a higher rate than asked, so this leaves room for that while refusing long
- * recordings sent some other way, which would each cost several cents to transcribe.
+ * The app stops listening at 2 minutes, or 4 for the Larger Catechism (maxRecordingMin in lib/handsFreeConfig.ts),
+ * about 0.5 and 1 MB at the 32 kbit/s it asks for. Some browsers record at a higher rate than asked, so these leave
+ * room for up to 128 kbit/s while refusing long recordings sent some other way, which would each cost several cents
+ * to transcribe. Vercel itself refuses requests over 4.5 MB.
  */
-const MAX_AUDIO_BYTES = 2_000_000;
+const MAX_AUDIO_BYTES = { shorter: 2_000_000, larger: 4_000_000 };
 const tooBig = () => NextResponse.json({ error: 'Recording too large.' }, { status: 413 });
 
 export async function POST(req: NextRequest) {
-  if (tooLarge(req, MAX_AUDIO_BYTES)) return tooBig();
+  if (tooLarge(req, MAX_AUDIO_BYTES.larger)) return tooBig();
   try {
     const incoming = await req.formData();
     // Pages still open on a build from before voice commands were removed keep sending short clips to check for one.
@@ -37,11 +40,12 @@ export async function POST(req: NextRequest) {
     const refused = guard(req, 'answers');
     if (refused) return refused;
     const audio = incoming.get('audio');
+    const which = incoming.get('catechism') === 'larger' ? 'larger' : 'shorter';
 
     if (!audio || !(audio instanceof Blob)) {
       return NextResponse.json({ error: 'No audio file provided.' }, { status: 400 });
     }
-    if (audio.size > MAX_AUDIO_BYTES) return tooBig();
+    if (audio.size > MAX_AUDIO_BYTES[which]) return tooBig();
 
     // Important for cross-browser support: iOS Safari's MediaRecorder emits
     // audio/mp4 (sometimes audio/aac), not audio/webm;codecs=opus like
@@ -58,7 +62,7 @@ export async function POST(req: NextRequest) {
     const { answered, failed } = await runChain(
       ids,
       isConfigured,
-      (id) => runProvider(id, audio, filename, { questionId, hints: true, timeoutMs: SERVICE_TIMEOUT_MS }),
+      (id) => runProvider(id, audio, filename, { questionId, catechism: which, hints: true, timeoutMs: SERVICE_TIMEOUT_MS[which] }),
       cooldown
     );
 

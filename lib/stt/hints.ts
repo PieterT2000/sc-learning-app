@@ -1,3 +1,4 @@
+import type { CatechismId } from '../catechism';
 import { hardWordsFor } from '../scoring';
 
 /**
@@ -39,12 +40,13 @@ const ARCHAIC_PHRASES = [
 ];
 
 /** The prompt for one question: the general words, then that answer's unusual ones. */
-export function promptFor(questionId: number): string {
-  const hints = hardWordsFor(questionId);
-  return hints.length ? `${ARCHAIC_PROMPT} Vocabulary: ${hints.join(', ')}.` : ARCHAIC_PROMPT;
+export function promptFor(questionId: number, which: CatechismId = 'shorter'): string {
+  const hints = hardWordsFor(questionId, which);
+  const general = which === 'larger' ? ARCHAIC_PROMPT.replace('Shorter', 'Larger') : ARCHAIC_PROMPT;
+  return hints.length ? `${general} Vocabulary: ${hints.join(', ')}.` : general;
 }
 
 /** Phrases to bias towards for one question (the general words plus that answer's own). */
-export function phrasesFor(questionId: number): string[] {
-  return [...new Set([...ARCHAIC_PHRASES, ...hardWordsFor(questionId)])];
+export function phrasesFor(questionId: number, which: CatechismId = 'shorter'): string[] {
+  return [...new Set([...ARCHAIC_PHRASES, ...hardWordsFor(questionId, which)])];
 }

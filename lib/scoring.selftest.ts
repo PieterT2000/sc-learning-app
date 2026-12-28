@@ -15,7 +15,9 @@ import { pauseAroundQuotes, commasAroundQuotes } from './speechPauses';
 import dictionary from './gradingDictionary.json';
 import seed from './seed.json';
 import largerSeed from './seed-larger.json';
-import { setCatechism } from './catechism';
+import largerDictionary from './gradingDictionary-larger.json';
+import largerProofs from './scripture-larger.json';
+import { promptFor } from './stt/hints';
 
 let failures = 0;
 function check(name: string, cond: boolean, detail?: unknown) {
@@ -185,12 +187,19 @@ console.log('pauses around quotes');
   check('the browser voice gets commas around a quote', commasAroundQuotes(line) === 'You said, “of the word”, instead of, “by the word”. Plus more.', commasAroundQuotes(line));
 }
 
-console.log('grading dictionary');
-{
-  const entries = dictionary.questions;
-  check('one entry per question, matching seed.json', entries.length === seed.length && entries.every((e, i) => e.id === seed[i].id && e.question === seed[i].question && e.answer === seed[i].answer));
+for (const [which, entries, questions] of [
+  ['shorter', dictionary.questions, seed],
+  ['larger', largerDictionary.questions, largerSeed],
+] as const) {
+  console.log(`grading dictionary: the ${which === 'larger' ? 'Larger' : 'Shorter'} Catechism`);
+  const grade = (id: number, said: string) => gradeAnswer({ id }, said, which);
+  check('one entry per question, matching the questions file', entries.length === questions.length && entries.every((e, i) => e.id === questions[i].id && e.question === questions[i].question && e.answer === questions[i].answer));
+  const notGold = questions.filter((q) => grade(q.id, q.answer).level !== 'gold').map((q) => q.id);
+  check('every answer, recited exactly, is Gold', notGold.length === 0, notGold);
+  const names = entries.flatMap((q) => q.ideas.map((i) => i.idea)).filter((n) => /^(We|He|And|So|Or|His|Their|In|Do|To|By|With) /.test(n));
+  check('every idea name fits "the concept of"', names.length === 0, names);
 
-  const ownWords = (e: (typeof entries)[number]) => e.ideas.flatMap((i) => i.words.map((w) => w[0]));
+  const ownWords = (e: (typeof dictionary.questions)[number]) => e.ideas.flatMap((i) => i.words.map((w) => w[0]));
   const bad = entries.filter((e) => !inOrder(ownWords(e), e.answer));
   check('the catechism wording in each entry is in its answer, in order', bad.length === 0, bad.map((e) => e.id));
 
@@ -220,8 +229,9 @@ console.log('grading dictionary');
   }
   check('every substitute in the dictionary is accepted', unreachable.length === 0, unreachable);
   check('one idea left out is Bronze, two is no grade', free.length === 0, free);
-  check('hard words are picked out per question', hardWordsFor(33).includes('imputed') && !hardWordsFor(1).includes('imputed'));
 }
+
+check('hard words are picked out per question', hardWordsFor(33).includes('imputed') && !hardWordsFor(1).includes('imputed'));
 
 console.log('brief verdict');
 {
@@ -268,18 +278,35 @@ console.log('misheard words (grading and edit screen suggestions)');
   check('phrase entries ("a state") give no edit-screen suggestion', suggestionsFor('state', ans(19)).length === 0);
 }
 
-console.log('Larger Catechism: Gold or no grade');
+console.log('Larger Catechism');
 {
-  setCatechism('larger');
-  const q99 = largerSeed.find((q) => q.id === 99)!;
+  const larger = (id: number, said: string) => gradeAnswer({ id }, said, 'larger');
+  const answer = (id: number) => largerSeed[id - 1].answer;
   check('all 196 questions, numbered in order', largerSeed.length === 196 && largerSeed.every((q, i) => q.id === i + 1));
-  check('word for word is Gold', gradeAnswer(q99, q99.answer).level === 'gold');
-  const short = gradeAnswer(q99, q99.answer.replace('perfect', 'good'));
-  check('one word wrong is no grade, not Silver', short.level === 'none');
-  check('...and the feedback says which word', short.feedback.includes('perfect'), short.feedback);
-  check('Shorter Q1 is not used for Larger Q1', gradeAnswer({ id: 1 }, seed[0].answer).level === 'none');
-  setCatechism('shorter');
-  check('switching back grades the Shorter again', gradeAnswer({ id: 1 }, seed[0].answer).level === 'gold');
+  check('one small word wrong is Silver', larger(3, answer(3).replace('are the Word', 'is the Word')).level === 'silver');
+  check('own words are Bronze', larger(1, 'To praise God and completely delight in him always').level === 'bronze');
+  check('the Shorter and Larger are graded apart', gradeAnswer({ id: 4 }, seed[3].answer, 'larger').level === 'none' && grade(4, seed[3].answer).level === 'gold');
+
+  // The numbers of an answer's points (Q99, Q151) may be said in any way, or not at all.
+  const spoken = (id: number, names: string[]) => answer(id).replace(/(\d+)\. /g, (_, n) => (names[n - 1] ? `${names[n - 1]} ` : ''));
+  const words = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight'];
+  const ordinals = ['First,', 'secondly,', 'third', 'Fourthly', 'fifth,', 'sixth', 'seventh', 'Eighth,'];
+  for (const id of [99, 151]) {
+    const ways = { none: [], words, ordinals, digits: words.map((_, i) => `${i + 1},`), named: words.map((w) => `number ${w}`) };
+    const bad = Object.entries(ways).filter(([, names]) => larger(id, spoken(id, names)).level !== 'gold').map(([way]) => way);
+    check(`Q${id} is Gold however its points are numbered`, bad.length === 0, bad);
+  }
+  check('Q99 "one and the same thing" still has to be said', larger(99, answer(99).replace('That one and', 'That and')).level === 'silver');
+  check('"one" is not taken out of answers with no numbered points', larger(8, answer(8)).level === 'gold' && larger(8, answer(8).replace('one only', 'only')).level !== 'gold');
+  check('no number is told as a missing word', !larger(99, spoken(99, []).replace('perfect', 'good')).wordChanges.includes('“1'));
+
+  check('its old words are hinted to speech-to-text', hardWordsFor(99, 'larger').includes('bindeth') && promptFor(99, 'larger').includes('bindeth') && promptFor(99, 'larger').startsWith('Westminster Larger Catechism'));
+  // Whisper reads only the last 224 tokens of a prompt; a token is about four letters, fewer for old words.
+  const longest = Math.max(...largerSeed.map((q) => promptFor(q.id, 'larger').length));
+  check('no prompt is too long for speech-to-text', longest < 224 * 3.5, longest);
+  const lost = largerSeed.filter((q) => q.answer.split(/(?<=[.;:,])\s+/).some((part) => cleanTranscript({ segments: [{ text: ' The word of God.' }, { text: ` ${part}` }] }) === ' The word of God.'.trim() && part.length > 3)).map((q) => q.id);
+  check('no part of an answer is dropped as noise', lost.length === 0, lost);
+  check('the proofs cover the questions, with no empty reference', largerSeed.every((q) => q.id === 100 || q.id === 188 || largerProofs[String(q.id) as '1'].length > 0));
 }
 
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);

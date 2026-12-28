@@ -16,7 +16,7 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff, Search, X } from 'lucide-react'
 import { Tap } from './Tap';
 import { getAllQuestions } from '@/lib/progressStore';
 import { questionSets } from '@/lib/questionSets';
-import { catechism } from '@/lib/catechism';
+import { loadScripture } from '@/lib/scripture';
 import { startFromButton } from '@/lib/startFromButton';
 import { useBackLayer } from '@/lib/useBackLayer';
 import {
@@ -101,8 +101,7 @@ export function CatechismScreen({
   // The proof texts load with this page, not with the app, as they are a third of its download.
   const [scripture, setScripture] = useState<Record<string, string[][]>>({});
   useEffect(() => {
-    if (catechism === 'larger') return; // ponytail: no proofs for the Larger yet; add them with a scripture file of its own
-    import('@/lib/scripture.json').then((m) => setScripture(m.default as Record<string, string[][]>));
+    void loadScripture().then(setScripture);
   }, []);
 
   const cam = useRef<Cam>(FULL);
