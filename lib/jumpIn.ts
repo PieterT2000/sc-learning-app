@@ -173,3 +173,29 @@ export function recommendJumpIn(state: ProgressState, sessions: SessionRecord[],
   }
   return made('refresh', Array.from({ length: size }, (_, i) => from + i), 'All Gold: keep the oldest fresh');
 }
+
+/** What the Android app's Jump in widget says from `from` (a time in ms) until the next entry. */
+export interface JumpInEntry {
+  from: number;
+  range: string;
+  reason: string;
+}
+
+// ponytail: the recommendation is worked out every 3 hours for 45 days ahead, and the last one stays after that.
+const AHEAD_STEP = 3 * HOUR;
+const AHEAD_STEPS = (45 * DAY) / AHEAD_STEP;
+
+/**
+ * The recommendation changes with time alone (an unfinished session goes stale, a question is due again),
+ * and a widget can't run this code. So it is given each change in advance.
+ */
+export function jumpInAhead(state: ProgressState, sessions: SessionRecord[], date: Date = new Date()): JumpInEntry[] {
+  const entries: JumpInEntry[] = [];
+  for (let i = 0; i <= AHEAD_STEPS; i++) {
+    const from = date.getTime() + i * AHEAD_STEP;
+    const { range, reason } = recommendJumpIn(state, sessions, new Date(from));
+    const last = entries[entries.length - 1];
+    if (last?.range !== range || last.reason !== reason) entries.push({ from, range, reason });
+  }
+  return entries;
+}

@@ -23,9 +23,8 @@ import { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './levels';
 // Type only, so Home doesn't load the grading dictionary.
 import type { WordOp } from './scoring';
 
-const STORAGE_KEY = 'catechism-voice-progress-v4';
-const LEGACY_STORAGE_KEY = 'catechism-voice-progress-v1';
-const SETTINGS_KEY = 'catechism-voice-settings-v1';
+const STORAGE_KEY = 'catechesis-progress-v4';
+const SETTINGS_KEY = 'catechesis-settings-v1';
 
 /** How a question is marked: not tried, or the best level reached. */
 export type Mark = 'new' | Level;
@@ -40,7 +39,7 @@ export interface QuestionStats {
   best: Level;
   /** Level of the most recent attempt. */
   last: Level;
-  /** ISO timestamp of the most recent attempt (null for data carried over from v1). */
+  /** ISO timestamp of the most recent attempt (null if not known). */
   lastAt: string | null;
   /** ISO timestamp of the first attempt; missing for data from before it was kept. */
   firstAt?: string | null;
@@ -94,41 +93,11 @@ function daysBetween(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / msPerDay);
 }
 
-/**
- * v1 stored one 0-100 "best" score per question and not which grading mode it
- * came from. 90+ is credited as Bronze, the lowest grade, so nobody is
- * over-credited; anything less counts as no grade.
- */
-function migrateLegacy(raw: string): ProgressState {
-  const state = emptyState();
-  try {
-    const legacy = JSON.parse(raw) as {
-      streak?: number;
-      lastCompletedDate?: string | null;
-      bestScores?: Record<string, number>;
-    };
-    state.streak = legacy.streak ?? 0;
-    state.longestStreak = state.streak;
-    state.lastCompletedDate = legacy.lastCompletedDate ?? null;
-    for (const [id, score] of Object.entries(legacy.bestScores ?? {})) {
-      const level: Level = Number(score) >= 90 ? 'bronze' : 'none';
-      state.questions[Number(id)] = { attempts: 1, best: level, last: level, lastAt: null };
-      state.totalAttempts += 1;
-    }
-  } catch {
-    // unreadable old data - start fresh
-  }
-  return state;
-}
-
 export function loadProgress(): ProgressState {
   if (typeof window === 'undefined') return emptyState();
   try {
     const raw = window.localStorage.getItem(storageKey(STORAGE_KEY));
     if (raw) return { ...emptyState(), ...(JSON.parse(raw) as Partial<ProgressState>) };
-    // First run on v4: carry over v1 progress (the v1 key is left in place).
-    const legacy = window.localStorage.getItem(storageKey(LEGACY_STORAGE_KEY));
-    if (legacy) return migrateLegacy(legacy);
   } catch {
     // unreadable or blocked storage
   }
@@ -172,8 +141,6 @@ export function dropOldChips(state: ProgressState): boolean {
 export function resetProgress(): void {
   try {
     window.localStorage.removeItem(storageKey(STORAGE_KEY));
-    // Otherwise the old data would be carried over again on the next load.
-    window.localStorage.removeItem(storageKey(LEGACY_STORAGE_KEY));
   } catch {
     // blocked storage - nothing was kept anyway
   }
@@ -386,9 +353,9 @@ export interface CatechismQuestion {
   answer: string;
 }
 
-/** The current catechism's questions (lib/catechism.ts). */
-export function getAllQuestions(): CatechismQuestion[] {
-  return catechism === 'larger' ? largerQuestions : shorterQuestions;
+/** The questions of the current catechism (lib/catechism.ts), or of the one given. */
+export function getAllQuestions(which = catechism): CatechismQuestion[] {
+  return which === 'larger' ? largerQuestions : shorterQuestions;
 }
 
 /**

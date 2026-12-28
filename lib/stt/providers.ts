@@ -4,11 +4,9 @@ import { phrasesFor, promptFor } from './hints';
 
 /**
  * The speech-to-text services the lab (/dev/stt) can compare. The live app uses
- * only the two Groq ones, through /api/transcribe.
+ * only OpenAI gpt-transcribe, through /api/transcribe.
  */
 export type ProviderId =
-  | 'groq-large-v3'
-  | 'groq-turbo'
   | 'azure-gb'
   | 'azure-us'
   | 'openai-whisper-1'
@@ -18,7 +16,7 @@ export type ProviderId =
 
 export interface ProviderInfo {
   id: ProviderId;
-  vendor: 'Groq' | 'Azure' | 'OpenAI';
+  vendor: 'Azure' | 'OpenAI';
   label: string;
   /** How the old words are hinted: a prompt (Whisper-style) or a phrase list. */
   hints: 'prompt' | 'phrases';
@@ -27,12 +25,10 @@ export interface ProviderInfo {
 }
 
 export const PROVIDERS: ProviderInfo[] = [
-  { id: 'groq-large-v3', vendor: 'Groq', label: 'Groq whisper-large-v3 (live app, answers)', hints: 'prompt', price: '$0.111/hr, 100 requests a day on the free plan' },
-  { id: 'groq-turbo', vendor: 'Groq', label: 'Groq whisper-large-v3-turbo', hints: 'prompt', price: '$0.04/hr, 100 requests a day on the free plan' },
   { id: 'azure-gb', vendor: 'Azure', label: 'Azure Speech, British English', hints: 'phrases', price: 'free for a few hours a month, then about $1/hr' },
   { id: 'azure-us', vendor: 'Azure', label: 'Azure Speech, American English', hints: 'phrases', price: 'free for a few hours a month, then about $1/hr' },
   { id: 'openai-whisper-1', vendor: 'OpenAI', label: 'OpenAI whisper-1', hints: 'prompt', price: 'about $0.006/min' },
-  { id: 'openai-gpt-transcribe', vendor: 'OpenAI', label: 'OpenAI gpt-transcribe', hints: 'prompt', price: 'about $0.0045/min' },
+  { id: 'openai-gpt-transcribe', vendor: 'OpenAI', label: 'OpenAI gpt-transcribe (live app)', hints: 'prompt', price: 'about $0.0045/min' },
   { id: 'openai-gpt-4o-transcribe', vendor: 'OpenAI', label: 'OpenAI gpt-4o-transcribe', hints: 'prompt', price: 'about $0.006/min' },
   { id: 'openai-gpt-4o-mini-transcribe', vendor: 'OpenAI', label: 'OpenAI gpt-4o-mini-transcribe', hints: 'prompt', price: 'about $0.003/min' },
 ];
@@ -49,7 +45,6 @@ export interface ProviderResult {
 
 export function isConfigured(id: ProviderId): boolean {
   const vendor = PROVIDERS.find((p) => p.id === id)?.vendor;
-  if (vendor === 'Groq') return !!process.env.GROQ_API_KEY;
   if (vendor === 'OpenAI') return !!process.env.OPENAI_API_KEY;
   return !!process.env.AZURE_SPEECH_KEY && azureBase() !== null;
 }
@@ -101,24 +96,11 @@ async function transcribe(
   options: Options
 ): Promise<string> {
   switch (id) {
-    case 'groq-large-v3':
-    case 'groq-turbo':
-      return whisperStyle(
-        'https://api.groq.com/openai/v1/audio/transcriptions',
-        process.env.GROQ_API_KEY,
-        id === 'groq-turbo' ? 'whisper-large-v3-turbo' : 'whisper-large-v3',
-        true,
-        audio,
-        filename,
-        options
-      );
     case 'openai-whisper-1':
     case 'openai-gpt-transcribe':
     case 'openai-gpt-4o-transcribe':
     case 'openai-gpt-4o-mini-transcribe':
-      return whisperStyle(
-        'https://api.openai.com/v1/audio/transcriptions',
-        process.env.OPENAI_API_KEY,
+      return openAi(
         id.replace('openai-', ''),
         id === 'openai-whisper-1', // the newer models only answer in plain json
         audio,
@@ -132,16 +114,14 @@ async function transcribe(
   }
 }
 
-/** Groq and OpenAI take the same request. */
-async function whisperStyle(
-  url: string,
-  key: string | undefined,
+async function openAi(
   model: string,
   verbose: boolean,
   audio: Blob,
   filename: string,
   { questionId, catechism = 'shorter', hints, timeoutMs = DEFAULT_TIMEOUT_MS }: Options
 ): Promise<string> {
+  const key = process.env.OPENAI_API_KEY;
   if (!key) throw new ProviderError('No API key is set for this service.');
   const form = new FormData();
   form.append('file', audio, filename);
@@ -150,7 +130,7 @@ async function whisperStyle(
   form.append('response_format', verbose ? 'verbose_json' : 'json');
   if (hints) form.append('prompt', promptFor(questionId ?? 0, catechism));
 
-  const res = await fetch(url, {
+  const res = await fetch('https://api.openai.com/v1/audio/transcriptions', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}` },
     body: form,

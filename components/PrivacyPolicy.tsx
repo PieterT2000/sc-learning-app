@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { SUPPORT_EMAIL } from '@/lib/support';
 
-const REPO = 'https://github.com/PieterT2000/sc-learning-app';
+const REPO = 'https://github.com/MunnsCode/Catechesis';
 
 const link = 'text-accent underline underline-offset-2';
 
@@ -21,25 +21,24 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function PrivacyPolicy() {
   return (
     <>
-      <p className="mt-1 text-[13px] text-muted">Last updated 22 December 2026</p>
+      <p className="mt-1 text-[13px] text-muted">Last updated 28 December 2026</p>
 
       <Section title="Sent externally">
         <ul className="list-disc space-y-2 pl-5">
           <li>
             The <strong className="font-semibold text-ink">audio</strong> of your spoken answer is sent to{' '}
-            <a className={link} href="https://openai.com/policies/privacy-policy">OpenAI</a>, or to{' '}
-            <a className={link} href="https://groq.com/privacy-policy">Groq</a> if OpenAI is unavailable, to be turned into text.
+            <a className={link} href="https://openai.com/policies/privacy-policy">OpenAI</a> to be turned into text.
           </li>
           <li>
             Anything you <strong className="font-semibold text-ink">hear</strong> is sent as text to{' '}
-            <a className={link} href="https://privacy.microsoft.com/en-us/privacystatement">Microsoft Azure Speech</a> to be 
-            turned into speech. If Azure is not available, the browser's voice will be used. 
+            <a className={link} href="https://policies.google.com/privacy">Google Cloud Text-to-Speech</a> to be 
+            turned into speech. If Google is not available, the browser's voice will be used. 
             This includes catechism questions and spoken feedback regarding your answer.
           </li>
           <li>
             If you <strong className="font-semibold text-ink">report a grade</strong> and tap Send, the question number, what you said or typed
             for it, the grade given and the grade you expected are emailed to {SUPPORT_EMAIL} through{' '}
-            <a className={link} href="https://resend.com/legal/privacy-policy">Resend</a>. No audio or progress is included, and nothing is sent
+            <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. No audio or progress is included, and nothing is sent
             until you tap Send.
           </li>
         </ul>
@@ -60,7 +59,7 @@ export function PrivacyPolicy() {
 
       <Section title="Hosting">
         <p>
-          The site is hosted by <a className={link} href="https://vercel.com/legal/privacy-policy">Vercel</a>, which logs standard request details
+          The site is hosted by <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which logs standard request details
           such as your IP address.
         </p>
       </Section>
@@ -68,7 +67,7 @@ export function PrivacyPolicy() {
       <Section title="Questions">
         <p>
           Write to <a className={link} href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>, or open an issue at{' '}
-          <a className={link} href={`${REPO}/issues`}>github.com/PieterT2000/sc-learning-app</a>.
+          <a className={link} href={`${REPO}/issues`}>github.com/MunnsCode/Catechesis</a>.
         </p>
         <p>
           The microphone test in Settings can prepare an email to that address with a report of what your device did: your browser and device

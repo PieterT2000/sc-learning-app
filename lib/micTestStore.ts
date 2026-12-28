@@ -3,7 +3,7 @@
  * localStorage so Settings can say when it was run and whether it passed.
  */
 
-const STORAGE_KEY = 'catechism-voice-mic-test-v1';
+const STORAGE_KEY = 'catechesis-mic-test-v1';
 
 export interface MicTestResult {
   /** When the test finished, as an ISO date. */

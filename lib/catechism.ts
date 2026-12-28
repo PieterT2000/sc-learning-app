@@ -7,7 +7,7 @@ export type CatechismId = 'shorter' | 'larger';
 
 export let catechism: CatechismId = 'shorter';
 
-const CHOICE_KEY = 'catechism-choice-v1';
+const CHOICE_KEY = 'catechesis-choice-v1';
 
 export function setCatechism(id: CatechismId): void {
   catechism = id;

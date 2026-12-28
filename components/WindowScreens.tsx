@@ -184,7 +184,7 @@ export function WindowScreens({
   const [replay, setReplay] = useState<ProgressState | null>(null);
   const [hist, setHist] = useState('');
   // The pause before a replay, then its steps (clearInterval clears either).
-  const playTimer = useRef<ReturnType<typeof setInterval>>();
+  const playTimer = useRef<ReturnType<typeof setInterval>>(undefined);
   const drag = useRef<Drag | null>(null);
   // A press on a question already picked it; the click that follows must not clear it.
   const pressed = useRef(false);

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The window is as large as fits the widget's shorter side. -->
+<ImageView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/window"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:contentDescription="@string/window"
+    android:padding="2dp"
+    android:scaleType="fitCenter"
+    android:src="@drawable/window_empty" />
