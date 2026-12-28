@@ -49,6 +49,9 @@ const tapZoom = (g: { cw: number }) => Math.min(TAP_ZOOM, TAP_BOX / g.cw);
 const OPEN_TOP = 70; // the open question's box starts under the title
 const OPEN_FOOT = 175; // and ends above "Tap to zoom out" and Start
 const OPEN_FOOT_WIDE = 110; // on a wide screen there is no "Click to zoom out" under an open question, just Start
+const FIT_MIN = 0.7;
+// On a wide screen an open box also grows sideways into the gaps beside it, to this far from the page's edges.
+const WIDE_MARGIN = 48;
 const FULL: Cam = { x: 0, y: 0, s: 1, p: 0 };
 
 /** Marks every match of `term` in `text`. */
@@ -121,6 +124,16 @@ export function CatechismScreen({
   // small and scaled up gets uneven line spacing (the browser rounds each line's position at the small size).
   const F = g ? g.gw / g.cw : 1;
 
+  /** How much wider than its column an open box is: on a wide screen, nearly the page's width, but never into the boxes beside it. */
+  const wideExtra = () =>
+    g && size && size.w >= 1024 ? Math.max(0, Math.min(size.w - 2 * WIDE_MARGIN - g.cw * F, 2 * (GAP * F - 16))) : 0;
+  /** Grows a box sideways as it opens (p from 0 to 1), about its own middle. */
+  const widen = (box: HTMLElement, p: number) => {
+    const ex = wideExtra() * p;
+    box.style.width = ex && g ? `${g.cw * F + ex}px` : '';
+    box.style.marginLeft = ex ? `${-ex / 2}px` : '';
+  };
+
   /** Writes the camera to the page. */
   const paint = () => {
     const grid = gridRef.current;
@@ -139,12 +152,14 @@ export function CatechismScreen({
     const box = d && (grid.children[d.id - 1] as HTMLElement | undefined);
     if (d && box) {
       box.style.height = `${mix(g.ch, d.h, p) * F}px`;
+      widen(box, p);
       box.style.setProperty('--p', String(p));
     }
     const lbox = l && (grid.children[l.id - 1] as HTMLElement | undefined);
     if (l && lbox) {
       const lp = l.keep ? 1 : 1 - p;
       lbox.style.height = `${mix(g.ch, l.h, lp) * F}px`;
+      widen(lbox, lp);
       lbox.style.setProperty('--p', String(lp));
     }
     const z = s > 1.02;
@@ -200,6 +215,7 @@ export function CatechismScreen({
     for (const box of gridRef.current?.querySelectorAll('.sq') ?? []) {
       (box as HTMLElement).style.removeProperty('--p');
       (box as HTMLElement).style.height = `${g.ch * F}px`;
+      widen(box as HTMLElement, 0);
     }
     paint();
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -225,6 +241,7 @@ export function CatechismScreen({
     box?.style.removeProperty('--p');
     box?.style.removeProperty('--q');
     if (box && g) box.style.height = `${g.ch * F}px`;
+    if (box) widen(box, 0);
   };
 
   /** Closes at once the box a move left behind, if the move was cut short. */
@@ -235,6 +252,22 @@ export function CatechismScreen({
     leavingNow.current = null;
     setLeaving(null);
   };
+
+  // On a wide screen a long answer (the Larger Catechism's Q99 runs to 279 words) gets smaller text, down to
+  // FIT_MIN of its size, until the question and answer fit the open box; past that it scrolls. A phone's box
+  // keeps its text size and scrolls.
+  useLayoutEffect(() => {
+    const box = detail && boxEl(detail.id);
+    const d = box?.querySelector<HTMLElement>('.d');
+    const answer = d?.querySelector<HTMLElement>('.ans');
+    if (!detail || !box || !d || !answer || !size || !g || size.w < 1024) return;
+    box.style.width = `${g.cw * F + wideExtra()}px`; // measured at its open width, which it grows to as it opens
+    const room = detail.h * F - parseFloat(getComputedStyle(d).paddingBottom);
+    const bottom = () => answer.parentElement!.offsetTop + answer.offsetTop + answer.offsetHeight;
+    d.style.removeProperty('--fit');
+    for (let f = 1; bottom() > room && f > FIT_MIN + 0.001; ) d.style.setProperty('--fit', String((f -= 0.05)));
+    paint();
+  }, [detail, size, F]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Grows box `id` until it fills the page, the rows around it pushed outwards. From another open question, that one closes as this one opens. */
   const openQ = (id: number) => {
@@ -565,7 +598,7 @@ export function CatechismScreen({
                         if (!swiped.current && !(e.target as HTMLElement).closest('button')) setHide((h) => !h);
                       }}
                     >
-                      <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3] lg:mb-[0.6em] lg:text-[clamp(38px,3.8vw,62px)] lg:leading-[1.12] lg:tracking-[-0.02em]">
+                      <div className="mb-[0.9em] text-[1.3em] font-semibold leading-[1.3] lg:mb-[0.6em] lg:text-[calc(clamp(38px,3.8vw,62px)*var(--fit,1))] lg:leading-[1.12] lg:tracking-[-0.02em]">
                         <span className="text-accent">{q.id}.</span> {q.question}
                       </div>
                       <div className={`relative ${hide ? 'hid' : ''}`}>
@@ -574,7 +607,14 @@ export function CatechismScreen({
                             <Tap /> to reveal
                           </span>
                         </div>
-                        <div className="leading-[1.55] lg:text-[clamp(26px,2.5vw,40px)] lg:leading-[1.4]">{q.answer}</div>
+                        <div className="ans leading-[1.55] lg:text-[calc(clamp(26px,2.5vw,40px)*var(--fit,1))] lg:leading-[1.4]">
+                          {/* An answer made of numbered points ("1. That the law is perfect…") shows each point on its own line. */}
+                          {q.answer.split(/\s(?=\d+\.\s)/).map((part, i) => (
+                            <p key={i} className={i ? 'mt-[0.6em]' : ''}>
+                              {part}
+                            </p>
+                          ))}
+                        </div>
                         {refs.length > 0 && (
                           <div className="mt-[1.5em] lg:mt-[1.6em] lg:grid lg:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-x-10 lg:gap-y-3 lg:border-t lg:border-black/10 lg:pt-6 lg:[&_.text-muted]:text-[#555]">
                             {refs.map(([ref, verse]) => (
