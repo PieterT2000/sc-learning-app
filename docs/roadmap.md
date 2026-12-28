@@ -11,6 +11,7 @@ Still to design:
 - [ ] **The window.** Its own design session for the real window (wooden frame, lead, glass, rain on the glass) and its weather. Home has a flat window with drifting clouds until then.
 - [ ] **First-run screen.** Asking for the microphone and introducing the window.
 - [ ] **When things go wrong.** Microphone permission denied, no speech heard, no connection to the speech service, and typing when there's no microphone.
+- [ ] **Answer and session history.** Clean up how past answers and sessions are viewed, on mobile and desktop.
 
 Still to build:
 

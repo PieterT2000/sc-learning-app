@@ -22,6 +22,7 @@ import {
 } from './progressStore';
 import { resultUtterances, spokenParts } from './resultSpeech';
 import { gradeAnswer } from './scoring';
+import { pageInUrl } from './pageUrl';
 import { nextSession, setsCovering } from './questionSets';
 import { exportProgress, importProgress, parseProgressFile } from './progressFile';
 import { activeSessionId, beginRun, beginSession, endRun, endSession, lastAnswers, loadSessions, logEvent, unreached } from './sessionStore';
@@ -299,6 +300,13 @@ void (async () => {
   check('heard Full says the answer once when it is the feedback', (await said(sep('full'), true)) === 'answer');
   check('heard Limited says the tip', (await said(sep('limited'), false)) === 'tip');
   check('heard None says only the grade', (await said(sep('none'), true)) === '');
+
+  // Page addresses (pageUrl.ts).
+  const page = (hash: string) => JSON.stringify(pageInUrl(hash));
+  check('#q107 opens question 107', page('#q107') === '{"kind":"question","id":107}');
+  check('#q5-history opens its answer history', page('#q5-history') === '{"kind":"details","id":5}');
+  check('#window opens the window', page('#window') === '{"kind":"view","view":"progress"}');
+  check('no page for a session, an unknown question or nothing', ['#session', '#review', '#q0', '#q108', '#q5x', '#', ''].every((h) => pageInUrl(h) === null));
 
   console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
   process.exit(failures === 0 ? 0 : 1);
