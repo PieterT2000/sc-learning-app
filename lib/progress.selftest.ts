@@ -282,10 +282,10 @@ console.log('export and import');
 
 void (async () => {
   console.log('\nthe lines said after a result (resultSpeech.ts)');
-  // A Bronze answer, so no AI feedback is asked for; answerAsFeedback set either way.
+  // A Bronze answer, with answerAsFeedback set either way.
   const bronze = { ...gradeAnswer({ id: 1 }, 'to glorify God'), level: 'bronze' as const, feedback: 'Tip.' };
   const said = async (p: Partial<Settings>, answerAsFeedback: boolean) =>
-    (await resultUtterances({ ...bronze, answerAsFeedback }, 'The answer.', 'to glorify God', spokenParts({ ...loadSettings(), ...p }), () => {}))
+    resultUtterances({ ...bronze, answerAsFeedback }, 'The answer.', spokenParts({ ...loadSettings(), ...p }))
       .slice(1) // the grade, always said first
       .map((u) => (u.text === 'Tip.' ? 'tip' : 'answer'))
       .join();

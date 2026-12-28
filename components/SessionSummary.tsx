@@ -159,7 +159,7 @@ export function SessionSummary({
 
   // After a moment (once the opening animation is done) the medals move up on
   // their own to make room for the answers to review, unless the page has been touched.
-  const autoMove = useRef<ReturnType<typeof setTimeout>>();
+  const autoMove = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     autoMove.current = setTimeout(() => moveTo(true), 2200);
     return () => clearTimeout(autoMove.current);

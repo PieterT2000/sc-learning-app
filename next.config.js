@@ -15,6 +15,12 @@ const nextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // Only the main address belongs in search results, not previews or the host's own address for the site.
+      {
+        source: '/:path*',
+        missing: [{ type: 'host', value: 'catechesis.co.uk' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
+      },
       // The service worker file must never be served from a stale copy, or a bad one could not be replaced.
       {
         source: '/sw.js',

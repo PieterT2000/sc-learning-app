@@ -17,6 +17,7 @@ Learn completely hands-free by a tool specifically trained on the nuances and de
 - [design/README.md](design/README.md): the approved screens of the UI redesign
 - [docs/pr-conventions.md](docs/pr-conventions.md): branch names, PR titles and commit messages
 - [docs/deployment.md](docs/deployment.md): how the live site is deployed
+- [docs/production-plan.md](docs/production-plan.md): the steps to a public launch
 
 ## Setup
 
@@ -28,32 +29,25 @@ npm run dev                  # http://localhost:3000
 
 ### Keys
 
-**OpenAI (recommended)** for speech-to-text. Make a key at <https://platform.openai.com/api-keys>. It is paid, about $0.0045 a minute of speech for `gpt-transcribe` (check the current price), so a ten-second answer costs well under a tenth of a cent.
+**OpenAI** for speech-to-text. Make a key at <https://platform.openai.com/api-keys>. It is paid, about $0.0045 a minute of speech for `gpt-transcribe` (check the current price), so a ten-second answer costs well under a tenth of a cent.
 
 ```
 OPENAI_API_KEY=sk-...
 ```
 
-**Groq (optional)** is the backup for answers. Get a free key at <https://console.groq.com/keys>. The free plan allows only a small number of requests a day for each speech model (100 when last checked), so see your limits at <https://console.groq.com/settings/limits>.
+If OpenAI fails, the app switches to typing. To try other models, set `STT_PROVIDERS` to a comma-separated list of the names in `lib/stt/providers.ts`; each is tried in turn.
+
+**Google Cloud Text-to-Speech (optional)** for a British reading voice (WaveNet B); without it the app uses the browser's voice. In the [Google Cloud console](https://console.cloud.google.com), create a project, turn on billing, enable the **Cloud Text-to-Speech API**, then create an API key restricted to that API.
 
 ```
-GROQ_API_KEY=gsk_...
+GOOGLE_TTS_KEY=<your key>
 ```
 
-Set at least one of the two. A service with no key is skipped. Answers go to OpenAI `gpt-transcribe` and then, if it fails, to Groq `whisper-large-v3`. To change the order, set `STT_PROVIDERS` to a comma-separated list of the names in `lib/stt/providers.ts`.
-
-**Azure AI Speech (optional)** for an `en-GB` neural reading voice; without it the app uses the browser's voice. Create a **Speech** resource on the **F0 / free** tier in the [Azure portal](https://portal.azure.com) (500,000 characters a month) and copy a key and region from **Keys and Endpoint**.
-
-```
-AZURE_SPEECH_KEY=<your key>
-AZURE_SPEECH_REGION=uksouth          # or AZURE_SPEECH_ENDPOINT=<the endpoint URL>
-AZURE_SPEECH_VOICE=en-GB-SoniaNeural # optional
-AZURE_SPEECH_RATE_BOOST=18           # optional; percentage points added to the speaking rate
-```
+Google gives 4 million characters a month free and charges past that. On the live site, `lib/voiceAllowance.ts` counts them in a Cloudflare database and switches to the browser's voice before they run out. `npm run dev` doesn't count, so use a separate project's key there.
 
 ### Speech-to-text lab
 
-`/dev/stt` records (or takes an audio file of) one answer, sends it to Groq, Azure and OpenAI speech-to-text at once, and shows what each heard and how the app would grade it, with a scoreboard that adds up every recording. Use it to compare services with your own voice and the words that have caused trouble (whereinto, estate, baptized...).
+`/dev/stt` records (or takes an audio file of) one answer, sends it to the Azure and OpenAI speech-to-text services at once, and shows what each heard and how the app would grade it, with a scoreboard that adds up every recording. Use it to compare services with your own voice and the words that have caused trouble (whereinto, estate, baptized...).
 
 It runs on your own machine. On a deployed site it is off, because anyone could use it to spend your speech-to-text allowance; set `STT_LAB=1` on a preview deployment (with the keys) to use it from a phone.
 
@@ -80,8 +74,8 @@ npm run build
 
 ### Speech
 
-- **Listening:** OpenAI `gpt-transcribe`, with Groq Whisper behind it, turns speech into text (`app/api/transcribe`, `lib/stt/`). The route tries each service in turn and moves on after a rate limit, an error or 8 seconds. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
-- **Reading aloud:** Azure Speech (`app/api/tts`). If Azure fails for any reason, the app switches to the browser's voice and the session carries on.
+- **Listening:** OpenAI `gpt-transcribe` turns speech into text (`app/api/transcribe`, `lib/stt/`). After a rate limit, an error or 8 seconds the route gives up, and the app switches to typing. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
+- **Reading aloud:** Google Cloud Text-to-Speech (`app/api/tts`). If Google fails or the month's free characters are used up, the app switches to the browser's voice and the session carries on.
 - **Long answers:** the mic stays open for at most 2 minutes for one answer, not counting time paused by tapping the middle (`maxRecordingMs` in `lib/handsFreeConfig.ts`). After 1 minute a note says a tap pauses, and for the last 10 seconds a note counts down. At 2 minutes the recording is thrown away without being sent and the question is asked again. `/api/transcribe` refuses recordings over 2 MB, so a long recording can't be sent another way to run up the speech-to-text bill.
 - **No mic or no speech service:** if mic permission is denied, no speech service can be reached, or two attempts in a row catch nothing, the session switches to a box for typing the answer. The browser's own speech recognition is not used as a fallback, because it gets archaic words wrong.
 
@@ -98,7 +92,7 @@ Grading is done by code in `lib/scoring.ts`, never by an AI model, so the same a
 
 Gold ignores only punctuation, spelling (honour/honor), spacing (for ever/forever), digits, hesitations and a one-letter slip in a hard word; "has" for "hath" is Silver.
 
-Feedback is in fixed sentences. Silver quotes the words that differed, with their neighbours ("counsel of the will" instead of "counsel of his will"). With no grade it names the key ideas that were missing, and once 80% of them are missing (`ANSWER_AS_FEEDBACK_SHARE`) it gives the answer instead. A Groq language model (`app/api/feedback`) can phrase the no-grade feedback instead; it is switched off (`AI_FEEDBACK_ENABLED` in `lib/scoringConfig.ts`).
+Feedback is in fixed sentences. Silver quotes the words that differed, with their neighbours ("counsel of the will" instead of "counsel of his will"). With no grade it names the key ideas that were missing, and once 80% of them are missing (`ANSWER_AS_FEEDBACK_SHARE`) it gives the answer instead.
 
 **The grading dictionary** (`lib/gradingDictionary.json`) holds the key ideas (each named so it reads after "the concept of"), required words and accepted substitutes for all 107 questions, plus shared lists of spellings, old word forms and hard-to-hear words. The hard-to-hear list (`misheard`) also gives the suggestions on the edit screen. Edit it directly, then run `npm run test:scoring`, which checks that the catechism wording is in each answer, every substitute is accepted and no idea can be skipped. Each question has a `reviewed` flag while the dictionary is checked.
 
@@ -112,7 +106,7 @@ Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each 
 
 **Retry** on a result asks the question again at once. The new answer replaces the earlier one in the session (the bar at the top, the review page and session history), and both are saved to the question's progress.
 
-**Reporting a grade.** The flag beside the ⓘ under a graded answer, on a result or on the review page, marks it without interrupting practice. The review page lists what is flagged, takes the grade it should have been, and Send emails them to support (`app/api/report`, `lib/gradeReport.ts`). Flags not sent are discarded on leaving the review page. The email holds the question, what was said or typed and both grades, which is enough to reproduce it, since grading is done by code. It needs `RESEND_API_KEY` from a [Resend](https://resend.com) account registered with the support address: its shared sender can only write to that address, so no domain is needed.
+**Reporting a grade.** The flag beside the ⓘ under a graded answer, on a result or on the review page, marks it without interrupting practice. The review page lists what is flagged, takes the grade it should have been, and Send emails them to support (`app/api/report`, `lib/gradeReport.ts`). Flags not sent are discarded on leaving the review page. The email holds the question, what was said or typed and both grades, which is enough to reproduce it, since grading is done by code. Cloudflare sends it (`send_email` in `wrangler.jsonc`), with no key, once the support address is a verified destination in Email Routing. It is not sent from `npm run dev` or any other host.
 
 **Jump in** (`lib/jumpIn.ts`) says on its button what it will start and why, for example "Jump in · Q14–19, 6 to strengthen". For someone with no answers it starts at Q1–6. Otherwise it picks up a session left unfinished in the last three days, or runs the 6 questions that most need work: those with no grade or only Bronze, ones that slipped, ones not practised for two weeks, then new questions up to a session ahead of the furthest answered. The numbers to tune are at the top of that file, and `npm run test:jumpin` checks the rules.
 
@@ -120,7 +114,7 @@ Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each 
 
 The app is a PWA: `app/manifest.ts` makes it installable (Add to Home Screen on a phone, Install in a desktop browser), and `public/sw.js` is a small hand-written service worker, registered only in production builds (`components/RegisterServiceWorker.tsx`). One visit online saves the whole app: the page, every screen's scripts (which hold the questions, the grading dictionary and the proof texts) and the images. With no connection it opens from that copy at once, and the catechism, the window, progress and typed practice all work. Pages are fetched from the network first, so a new deploy shows at once; if the network takes over 2 seconds, the saved copy opens instead.
 
-**Offline mode** (`lib/connection.ts`). The app checks for a connection as it opens and as each practice session starts, and not in between. Without one, a bar across the top of Home says so (`components/OfflineBar.tsx`), answers are typed and the browser's voice reads aloud, because speech-to-text and the Azure voice go through `/api/*`, which the worker never stores. The Answering setting is not changed, so the next session that starts with a connection goes back to it. To clear what users have saved, change `VERSION` at the top of `public/sw.js`.
+**Offline mode** (`lib/connection.ts`). The app checks for a connection as it opens and as each practice session starts, and not in between. Without one, a bar across the top of Home says so (`components/OfflineBar.tsx`), answers are typed and the browser's voice reads aloud, because speech-to-text and the Google voice go through `/api/*`, which the worker never stores. The Answering setting is not changed, so the next session that starts with a connection goes back to it. To clear what users have saved, change `VERSION` at the top of `public/sw.js`.
 
 To try it, run `npm run build && npm start` and open the site; `npm run dev` has no service worker. In Chrome's DevTools, Application → Manifest shows installability, and Network → Offline tests it.
 
@@ -128,7 +122,7 @@ To try it, run `npm run build && npm start` and open the site; `npm run dev` has
 
 ```
 app/          pages, layout, icons, manifest.ts (the web app manifest), privacy/ (the privacy policy)
-app/api/      transcribe (OpenAI, then Groq), feedback (Groq language model, switched off), tts (Azure Speech),
+app/api/      transcribe (OpenAI), report (grade reports), tts (Google voice),
               dev/stt (the speech-to-text lab, see above)
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets

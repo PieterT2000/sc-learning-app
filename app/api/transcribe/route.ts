@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     // Pages still open on a build from before voice commands were removed keep sending short clips to check for one.
     // They get an empty reply, at no cost. Remove once those builds are gone.
     if (incoming.get('purpose') === 'trigger') return NextResponse.json({ transcript: '' });
-    const refused = guard(req, 'answers');
+    const refused = await guard(req, 'answers');
     if (refused) return refused;
     const audio = incoming.get('audio');
 
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
 
     if (failed.length === 0) {
       return NextResponse.json(
-        { error: 'No speech-to-text service is set up on the server (set OPENAI_API_KEY or GROQ_API_KEY).' },
+        { error: 'No speech-to-text service is set up on the server (set OPENAI_API_KEY).' },
         { status: 500 }
       );
     }

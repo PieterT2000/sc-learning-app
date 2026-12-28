@@ -3,9 +3,6 @@
  * dictionary. No test framework in the prototype - run it directly:
  *
  *   npm run test:scoring
- *
- * The hybrid LLM feedback layer (app/api/feedback) is deliberately not
- * exercised here; only the local, authoritative judgment is.
  */
 import { gradeAnswer, briefVerdict, hardWordsFor, inOrder, LEVEL_RANK } from './scoring';
 import { cleanTranscript } from './transcriptCleanup';

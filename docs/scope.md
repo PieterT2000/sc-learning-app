@@ -6,7 +6,7 @@ Help anyone memorise the Westminster Shorter Catechism word for word by reciting
 
 ## Who it's for
 
-Anyone learning the Westminster Shorter Catechism, on a phone or a computer, with or without an account.
+Anyone learning the Westminster Shorter Catechism, on a phone or a computer. No account is needed.
 
 ## How it works
 
@@ -40,14 +40,14 @@ Progress is stored on the device only.
 
 ## After v1
 
-1. Accounts and syncing across devices. You can still use the app without signing in, and signing in moves your progress to your account.
-2. Streaks, badges, groups and leaderboards, built on top of accounts.
+1. Syncing across devices with a sync code, set up in Settings. There is no account.
+2. Streaks and badges, then groups and leaderboards, which would need accounts.
 
 ## Key choices
 
-- **OpenAI `gpt-transcribe` for speech-to-text, with Groq Whisper large-v3 behind it.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper with a list of archaic words in the request gets them right. If one service is rate limited or down, the next is tried; if none answers, the app falls back to typing, not to the browser's speech recognition.
-- **Grading is done by code, not by an AI model.** The same answer always gets the same grade. Feedback is in fixed sentences. A Groq language model can phrase the feedback for an answer with no grade, but is switched off while testers try the fixed wording.
+- **OpenAI `gpt-transcribe` for speech-to-text.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and OpenAI's model with a list of archaic words in the request gets them right. If it is rate limited or down, the app falls back to typing, not to the browser's speech recognition.
+- **Grading is done by code, not by an AI model.** The same answer always gets the same grade. Feedback is in fixed sentences.
 - **No setting turns sound off.** The question is always read aloud and the grade always said; anyone who doesn't want sound turns their volume down.
-- **Azure neural voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
+- **Google WaveNet voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
 - **A web app, not an app-store app.** Shared by link, installed from the browser.
-- **Free tiers where they last, a small paid service where they don't.** Azure Speech F0 (500,000 characters a month) and Vercel are free. Groq's free plan is too small to rely on (about 100 requests a day for each speech model), so OpenAI speech-to-text, at about $0.0045 a minute of speech, takes the answers.
+- **Free tiers where they last, a small paid service where they don't.** Google's WaveNet voice (4 million characters a month) and Vercel are free. OpenAI speech-to-text costs about $0.0045 a minute of speech.
