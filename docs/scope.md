@@ -36,12 +36,11 @@ Each question keeps the best grade it has reached.
 - A first-run screen explaining how it works
 - Counting usage and errors, to stay within the free tiers
 
-Progress is stored on the device only.
+Progress is stored on the device. Settings can sync it to other devices with a sync code; there is no account.
 
 ## After v1
 
-1. Syncing across devices with a sync code, set up in Settings. There is no account.
-2. Streaks and badges, then groups and leaderboards, which would need accounts.
+1. Streaks and badges, then groups and leaderboards, which would need accounts.
 
 ## Key choices
 
