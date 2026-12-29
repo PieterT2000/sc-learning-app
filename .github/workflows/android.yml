@@ -1,6 +1,6 @@
 name: Android
 
-# Builds the Android app (android/README.md). The APK is on the run's page, under Artifacts.
+# Builds the Android app (android/README.md). The APK, and the .aab that Google Play takes, are on the run's page, under Artifacts.
 on:
   pull_request:
     paths: ['android/**', '.github/workflows/android.yml']
@@ -45,7 +45,7 @@ jobs:
           if [ -n "$KEYSTORE" ]; then
             export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
             echo "$KEYSTORE" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
-            gradle assembleRelease "${args[@]}"
+            gradle assembleRelease bundleRelease "${args[@]}"
           else
             gradle assembleDebug "${args[@]}"
           fi
@@ -54,3 +54,9 @@ jobs:
         with:
           name: catechesis-apk
           path: android/app/build/outputs/apk/**/*.apk
+
+      - uses: actions/upload-artifact@v4
+        if: env.KEYSTORE != ''
+        with:
+          name: catechesis-play
+          path: android/app/build/outputs/bundle/release/*.aab

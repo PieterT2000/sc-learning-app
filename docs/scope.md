@@ -44,9 +44,9 @@ Progress is stored on the device. Settings can sync it to other devices with a s
 
 ## Key choices
 
-- **OpenAI `gpt-transcribe` for speech-to-text.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and OpenAI's model with a list of archaic words in the request gets them right. If it is rate limited or down, the app falls back to typing, not to the browser's speech recognition.
+- **Cloudflare's Whisper for speech-to-text, for everyone.** Browser speech recognition gets archaic words wrong ("doth", "maketh", "continueth"), and Whisper, sent the question's answer with the recording, gets them right. OpenAI's terms need a parent's consent for under-18s; Cloudflare's set no age limit. If it is rate limited or down, the app falls back to typing, not to the browser's speech recognition.
 - **Grading is done by code, not by an AI model.** The same answer always gets the same grade. Feedback is in fixed sentences.
 - **No setting turns sound off.** The question is always read aloud and the grade always said; anyone who doesn't want sound turns their volume down.
 - **Google WaveNet voice for reading aloud, with the browser's voice as a fallback.** Lines that never change are recorded and shipped with the app; only feedback is read live. A wrong key or exhausted quota never stops a session.
-- **A web app, not an app-store app.** Shared by link, installed from the browser. On Android a small app, shared as a file, opens the same site and adds home-screen widgets, which a web app can't have.
-- **Free tiers where they last, a small paid service where they don't.** Google's WaveNet voice (4 million characters a month) and Cloudflare hosting are free. OpenAI speech-to-text costs about $0.0045 a minute of speech.
+- **A web app first.** Shared by link, installed from the browser. On Android a small app, going on Google Play ([plan](play-store-plan.md)), opens the same site and adds home-screen widgets, which a web app can't have.
+- **Free tiers where they last, a small paid service where they don't.** Google's WaveNet voice (4 million characters a month) and Cloudflare hosting are free. Cloudflare speech-to-text is free for about 3 hours of speech a day, then costs about $0.0005 a minute.

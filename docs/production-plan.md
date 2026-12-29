@@ -4,7 +4,7 @@ Takes the app from a test site to a public launch. Prices checked 28 December 20
 
 ## Summary
 
-**Put the domain, hosting, sync database, support email and analytics on one Cloudflare account, and the code in a free GitHub organisation.** The only fixed cost is the domain, about $6 a year. The cost that grows with users is speech-to-text, about $16 a month for 100 regular learners.
+**Put the domain, hosting, sync database, support email and analytics on one Cloudflare account, and the code in a free GitHub organisation.** The only fixed cost is the domain, about $6 a year. Speech-to-text is free up to about 180 regular learners.
 
 | Order | Step | Why it is here | Cost |
 | --- | --- | --- | --- |
@@ -61,11 +61,11 @@ Cloudflare's free plan serves the app's files without limit and allows 100,000 s
 
 - [x] Upgrade Next.js from 14 to 16 and React from 18 to 19. Next.js 14 has reached end of life, and Cloudflare's adapter no longer supports it
 - [x] Add the adapter (`@opennextjs/cloudflare`) and its config, `wrangler.jsonc` and `open-next.config.ts`
-- [x] On Cloudflare, read the caller's address from `CF-Connecting-IP` and count the minute limits with its rate limiter. The day limits are counted in memory, so there they barely hold; the OpenAI spend limit is the real stop
+- [x] On Cloudflare, read the caller's address from `CF-Connecting-IP` and count the minute limits with its rate limiter. The day limits are counted in memory, so there they barely hold; on a free Workers plan, Cloudflare's daily speech-to-text allowance is the real stop
 - [x] A deploy step in CI, run on every merge to `main`
 - [x] Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the repo's Actions secrets
 - [x] Add the HSTS header, which makes browsers always use HTTPS
-- [x] Add the keys as Worker secrets, one at a time with `npx wrangler secret put NAME`: `OPENAI_API_KEY` and `GOOGLE_TTS_KEY`
+- [x] Add the keys as Worker secrets, with `npx wrangler secret put GOOGLE_TTS_KEY`
 - [x] For grade reports: turn on Email Routing for catechesis.co.uk, add the support Gmail as a destination address and click the link Cloudflare emails to it. No key is needed
 - [ ] Test voice, typing, reading aloud, install and offline on a real iPhone and Android phone
 - [x] Connect catechesis.co.uk, with `www` redirecting to it
@@ -85,27 +85,15 @@ The Cloudflare token lives in GitHub's secrets, limited to this Cloudflare accou
 
 ## 4. Launch checks and spending limits
 
-**What use costs.** The average answer is 31 words, about 16 seconds with the pause at the end, so about $0.0012 at OpenAI's $0.0045 a minute. A learner doing six questions five times a week gives about 130 answers a month.
-
-| Regular learners | Answers a month | OpenAI a month |
-| --- | --- | --- |
-| 20 | 2,600 | $3 |
-| 100 | 13,000 | $16 |
-| 500 | 65,000 | $78 |
+**What use costs.** The average answer is 31 words, about 16 seconds with the pause at the end, and Cloudflare turns about 3½ hours of speech a day into text for free, which is about 790 answers. A learner doing six questions five times a week gives about 130 answers a month, so that covers about 180 regular learners if they are spread evenly over the week. Past it, a free Workers plan refuses requests and people type their answers until the next day; a paid plan ($5 a month) charges about $0.0005 a minute.
 
 **The Google voice is free up to about 550 regular learners.** Its 4 million free WaveNet characters a month go only on feedback, at about 55 characters an answer: the questions, answers, grades and prompts are recorded once and shipped as files, which also start faster and work offline. Google would then charge $4 per million, so the app counts the characters and switches to the browser's voice at 3.9 million.
 
-- [ ] David invites John to the OpenAI organisation as a second **Owner** (Settings → People → Members). Each signs in as themselves, and both can see usage and billing and change limits. Don't share a password
-- [ ] Create a project for the live app with its own key, so its spending is separate from testing
-- [ ] David sets a monthly spend limit on that project with **Enforce a hard limit** turned on; without it the limit only sends alerts. Past it, OpenAI refuses requests and people type their answers until the next month. Spending can go slightly over, because enforcement lags
-- [ ] Add an alert at half the limit, so there is time to raise it
 - [ ] Create a Google Cloud project owned by John and David, with billing on, the Cloud Text-to-Speech API enabled, an API key restricted to that API, and a budget alert at $1. David is added as an Owner of the project and an administrator of its billing account
 - [x] Stop the Google voice before its free characters run out
 - [x] Record the questions, answers, grades and prompts as audio files
 - [ ] Turn on Cloudflare Web Analytics (free, no cookies) and mention it in the privacy policy
 - [ ] Finish the roadmap's v1 list: first-run screen, real phones, grading dictionary review
-
-**Who pays:** David pays OpenAI and sets the limit; John pays him back directly.
 
 ## 5. Small launch
 
@@ -215,7 +203,7 @@ Allowing AI training is a choice. The catechism is public domain and the aim is 
 3. **Adults learning alone**, in the car or on a walk.
 4. **Theological students and ordination candidates**, who may be examined on it.
 
-Address parents, not children. A child's recorded voice goes to OpenAI, so the wording should say an adult sets it up. Read the ICO's Children's Code before advertising to children.
+Address parents, not children. A child's recorded voice goes to Cloudflare, so the wording should say an adult sets it up. Read the ICO's Children's Code before advertising to children.
 
 ### Wording
 
@@ -276,8 +264,7 @@ Skip paid adverts until people who arrive for free are coming back.
 
 ## Decisions
 
-- **Ownership:** John and David own the GitHub organisation, Cloudflare and OpenAI accounts.
-- **Speech-to-text:** David pays and sets the limit; John pays him back.
+- **Ownership:** John and David own the GitHub organisation and Cloudflare account.
 - **Sync:** a sync code, with no accounts.
 - **Name and domain:** Catechesis, at catechesis.co.uk.
 
@@ -287,7 +274,7 @@ Skip paid adverts until people who arrive for free are coming back.
 - GitHub: [plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets), [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions), [transferring a repo](https://docs.github.com/en/repositories/creating-and-managing-repositories/transferring-a-repository)
 - Domains: [Porkbun prices](https://porkbun.com/products/domains), [Cloudflare Registrar](https://developers.cloudflare.com/registrar/faq/)
 - Email: [Cloudflare Email Service](https://developers.cloudflare.com/email-service/platform/pricing/)
-- Speech: [gpt-transcribe](https://developers.openai.com/api/docs/models/gpt-transcribe), [OpenAI members and roles](https://help.openai.com/en/articles/4936812-managing-members-in-an-api-organization), [OpenAI spend limits](https://developers.openai.com/api/docs/guides/spend-limits)
+- Speech: [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/)
 - Search and AI: [Google on AI features](https://developers.google.com/search/docs/appearance/ai-features), [OpenAI's crawlers](https://developers.openai.com/api/docs/bots), [Cloudflare's AI crawler settings](https://developers.cloudflare.com/bots/additional-configurations/block-ai-bots/)
 - Data protection: [ICO on special category data](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/lawful-basis/special-category-data/what-is-special-category-data/)
 - Other apps: [Westminster Shorter](https://apps.apple.com/app/id1443680325), [Catechism for Life](https://apps.apple.com/us/app/catechism-for-life/id6739330892), [WSCinME](https://apps.apple.com/us/app/id6443509353), [catechism.app](https://apps.apple.com/us/app/catechism-app/id359009311)

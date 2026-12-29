@@ -23,7 +23,7 @@ Still to build:
 - [ ] **First-run screen.** One screen explaining the voice loop, which also asks for mic permission.
 - [ ] **Review the grading dictionary.** Check each question in `lib/gradingDictionary.json` and set its `reviewed` flag.
 - [ ] **Ask testers to reset progress at launch.** Answers given before session history have no session, so a fresh start gives the fullest session history.
-- [ ] **Usage tracking.** OpenAI spend, Google voice characters per month (already counted in the `voice_usage` table), and the client error rate, so we know before a limit or a budget runs out. `/api/transcribe` logs which service answered each request.
+- [ ] **Usage tracking.** Cloudflare speech-to-text use, Google voice characters per month (already counted in the `voice_usage` table), and the client error rate, so we know before a limit or a budget runs out. `/api/transcribe` logs which service answered each request.
 
 ## After v1
 
@@ -40,4 +40,4 @@ Still to build:
 - Tune the silence thresholds in `lib/handsFreeConfig.ts` against real recordings
 - Grow the spelling and hard-word lists in `lib/gradingDictionary.json` from real transcripts
 - Tests beyond the grading and progress self-tests: the Hands-Free flow, and one end-to-end run in a browser
-- A second speech-to-text service for when OpenAI is down. Azure Speech is already coded (`azure-gb` in `STT_PROVIDERS`) but needs an Azure account and is untested as a backup
+- A second speech-to-text service for when Cloudflare is down. Azure Speech is already coded (`azure-gb` in `STT_PROVIDERS`) but needs an Azure account and is untested as a backup

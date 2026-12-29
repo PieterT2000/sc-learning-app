@@ -1,4 +1,5 @@
 import { hardWordsFor } from '../scoring';
+import seed from '../seed.json';
 
 /**
  * Nudges speech-to-text towards the catechism's old words. Used as Whisper's
@@ -48,3 +49,17 @@ export function promptFor(questionId: number): string {
 export function phrasesFor(questionId: number): string[] {
   return [...new Set([...ARCHAIC_PHRASES, ...hardWordsFor(questionId)])];
 }
+
+/**
+ * What a service is told beforehand: nothing, the old words, or the whole answer (what the app sends). In the lab, the
+ * whole answer fixed misheard words without making Cloudflare turn deliberate mistakes into the right answer.
+ */
+export type HintMode = 'none' | 'words' | 'answer';
+
+const answerTo = (questionId: number) => seed.find((q) => q.id === questionId)?.answer ?? '';
+
+export const promptIn = (mode: HintMode, questionId: number): string | undefined =>
+  mode === 'none' ? undefined : mode === 'answer' ? answerTo(questionId) || ARCHAIC_PROMPT : promptFor(questionId);
+
+export const phrasesIn = (mode: HintMode, questionId: number): string[] | undefined =>
+  mode === 'none' ? undefined : mode === 'answer' ? answerTo(questionId).split(/[,;.]\s*/).filter(Boolean) : phrasesFor(questionId);

@@ -21,13 +21,13 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function PrivacyPolicy() {
   return (
     <>
-      <p className="mt-1 text-[13px] text-muted">Last updated 28 December 2026</p>
+      <p className="mt-1 text-[13px] text-muted">Last updated 29 December 2026</p>
 
       <Section title="Sent externally">
         <ul className="list-disc space-y-2 pl-5">
           <li>
             The <strong className="font-semibold text-ink">audio</strong> of your spoken answer is sent to{' '}
-            <a className={link} href="https://openai.com/policies/privacy-policy">OpenAI</a> to be turned into text.
+            <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> to be turned into text.
           </li>
           <li>
             Spoken <strong className="font-semibold text-ink">feedback</strong> on your answer is sent as text to{' '}

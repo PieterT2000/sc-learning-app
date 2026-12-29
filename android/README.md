@@ -21,4 +21,4 @@ Android only installs an update signed with the same key as the last version, so
 
 ## Building
 
-The Android workflow (`.github/workflows/android.yml`) builds the APK. The site it opens is `site` in `gradle.properties`; to try another one, run the workflow by hand and type its address. That site needs the `assetlinks.json` too. To build on your own machine, install Android Studio and open this folder.
+The Android workflow (`.github/workflows/android.yml`) builds the APK, and the `.aab` to upload to Google Play. The site it opens is `site` in `gradle.properties`; to try another one, run the workflow by hand and type its address. That site needs the `assetlinks.json` too. To build on your own machine, install Android Studio and open this folder.
