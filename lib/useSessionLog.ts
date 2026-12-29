@@ -6,6 +6,7 @@
  * stable and safe to call from long-running async loops.
  */
 import { useCallback, useRef } from 'react';
+import { updateAndroidWidgets } from './androidWidgets';
 import type { Grade } from './scoring';
 import {
   recordAnswer,
@@ -32,6 +33,7 @@ export function useSessionLog() {
   const record = useCallback((question: CatechismQuestion, result: Grade, transcript: string, box = false) => {
     const { before, after } = recordAnswer(question.id, result.level, result.diffs, activeSessionId());
     logEvent({ kind: 'answer', q: question.id, level: result.level, ...(box && { box }) });
+    void updateAndroidWidgets();
     const earlier = answersRef.current.find((a) => a.question.id === question.id);
     // A repeated question keeps its latest answer and its starting mark.
     answersRef.current = [

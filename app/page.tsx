@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { OfflineBar } from '@/components/OfflineBar';
 import { WindowScreens } from '@/components/WindowScreens';
-import { openedByJumpIn, updateAndroidWidgets } from '@/lib/androidWidgets';
+import { openedByJumpIn, releaseMic, updateAndroidWidgets } from '@/lib/androidWidgets';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
@@ -135,6 +135,7 @@ export default function Home() {
   useEffect(() => {
     if (view === 'home') closeSessionRecord();
     if (view === 'home' || view === 'summary') void updateAndroidWidgets();
+    if (view !== 'session') releaseMic();
   }, [view]);
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
@@ -168,7 +169,11 @@ export default function Home() {
   const atHome = useRef(true);
   atHome.current = view === 'home' && !layers.length;
   useEffect(() => {
-    void openedByJumpIn().then((yes) => yes && atHome.current && jumpIn(null));
+    void openedByJumpIn().then((yes) => {
+      if (!yes) return;
+      if (atHome.current) jumpIn(null);
+      else releaseMic();
+    });
     // Only as the app opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

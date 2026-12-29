@@ -2,9 +2,8 @@
  * Keeps the Android app's home-screen widgets (android/) up to date. That app is this site opened in Chrome, and it
  * opens a message channel to the page. Anywhere else no channel arrives and nothing here runs.
  */
-import { checkOffline } from './connection';
 import { jumpInAhead } from './jumpIn';
-import { getMarkCounts, getTotalQuestions, loadProgress } from './progressStore';
+import { getMarkCounts, getTotalQuestions, loadProgress, loadSettings } from './progressStore';
 import { loadSessions } from './sessionStore';
 import { windowImage } from './windowGlass';
 
@@ -49,23 +48,31 @@ if (typeof window !== 'undefined') {
   });
 }
 
-/** Whether sound may play without a tap first. While it may not, resume() never settles. */
-async function soundAllowed(): Promise<boolean> {
-  const ctx = new AudioContext();
-  await Promise.race([ctx.resume(), new Promise((r) => setTimeout(r, 500))]).catch(() => {});
-  const allowed = ctx.state === 'running';
-  void ctx.close();
-  return allowed;
+let mic: MediaStream | null = null;
+
+/** Lets go of the microphone openedByJumpIn() holds. */
+export function releaseMic(): void {
+  mic?.getTracks().forEach((t) => t.stop());
+  mic = null;
 }
 
 /**
- * True, once, if the page was opened by the Jump in widget (/?start=jump-in) and a session can start by itself.
- * Without sound the questions would pass in silence, so Home stays, with its Jump in button a tap away.
+ * True, once, if the page was opened by the Jump in widget (/?start=jump-in), and a session should start by itself.
+ *
+ * Chrome plays no sound before the page's first tap, except while the page is using the microphone. So for a spoken
+ * session the microphone is held open until that tap, or until the session ends (app/page.tsx). Without it (typed
+ * answers, or permission refused) the session still starts, with the question on screen, and is silent until a tap.
  */
 export async function openedByJumpIn(): Promise<boolean> {
   const url = new URL(location.href);
   if (url.searchParams.get('start') !== 'jump-in') return false;
   url.searchParams.delete('start'); // so a reload doesn't start another session
   history.replaceState(history.state, '', url);
-  return !(await checkOffline()) && (await soundAllowed());
+  if (loadSettings().answerStyle !== 'type') {
+    // As it is, with nothing done to it: Android would otherwise treat this as a call and play the voice as one.
+    const audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+    mic = (await navigator.mediaDevices?.getUserMedia({ audio }).catch(() => null)) ?? null;
+    window.addEventListener('pointerup', releaseMic, { once: true });
+  }
+  return true;
 }

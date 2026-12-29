@@ -1,8 +1,10 @@
 package uk.co.catechesis;
 
 import android.app.Activity;
+import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -21,8 +23,9 @@ import java.util.List;
  * (lib/androidWidgets.ts), and closes when the site is left.
  */
 public class LaunchActivity extends Activity {
-    /** The intent action that starts a session at once; any other opens Home. */
+    /** The intent actions that start a session at once and open the window's page; any other opens Home. */
     static final String JUMP_IN = "uk.co.catechesis.JUMP_IN";
+    static final String WINDOW = "uk.co.catechesis.WINDOW";
 
     private Uri site;
     private CustomTabsSession session;
@@ -56,8 +59,20 @@ public class LaunchActivity extends Activity {
         super.onDestroy();
     }
 
+    /**
+     * For a widget: opens the app at one of the actions above. CLEAR_TOP closes the site if it is already open, so it
+     * opens again at the new page, not on top of the old one.
+     */
+    static PendingIntent open(Context context, String action) {
+        Intent intent = new Intent(context, LaunchActivity.class)
+            .setAction(action)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE);
+    }
+
     private Uri page() {
-        return Uri.parse(site + (JUMP_IN.equals(getIntent().getAction()) ? "/?start=jump-in" : "/"));
+        String action = getIntent().getAction();
+        return Uri.parse(site + (JUMP_IN.equals(action) ? "/?start=jump-in" : WINDOW.equals(action) ? "/#window" : "/"));
     }
 
     /** With no browser that can show the site full screen, it opens as an ordinary page and the widgets don't update. */
