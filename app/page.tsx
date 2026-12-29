@@ -28,16 +28,17 @@ function BackLayer({ close, page }: { close: () => void; page: string }) {
   return null;
 }
 
+/** Left to right, as their Home pages sit. */
 const CATECHISMS: { id: CatechismId; name: string }[] = [
-  { id: 'shorter', name: 'Shorter Catechism' },
   { id: 'larger', name: 'Larger Catechism' },
+  { id: 'shorter', name: 'Shorter Catechism' },
 ];
 /** How far a finger must move sideways on Home to switch catechism, in pixels. */
 const SWIPE_PX = 60;
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
-  // The catechism shown (lib/catechism.ts). Home swipes left to the Larger and right back to the Shorter.
+  // The catechism shown (lib/catechism.ts). The Larger's Home is on the left and the Shorter's on the right.
   const [which, setWhich] = useState<CatechismId>('shorter');
   useEffect(() => {
     // A link says which catechism its page is in.
@@ -50,7 +51,7 @@ export default function Home() {
     goTo(() => {
       setCatechism(id);
       setWhich(id);
-    }, id === 'larger' ? 'forward' : 'back');
+    }, id === 'shorter' ? 'forward' : 'back');
   };
   const swipe = useRef<{ x: number; y: number; done: boolean } | null>(null);
   const [sessionTitle, setSessionTitle] = useState('');
@@ -264,7 +265,7 @@ export default function Home() {
         const dx = e.clientX - s.x, dy = e.clientY - s.y;
         if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
         s.done = true;
-        switchTo(dx < 0 ? 'larger' : 'shorter');
+        switchTo(dx < 0 ? 'shorter' : 'larger');
       }}
       // The click that ends a swipe mustn't also open the window or a link under the finger.
       onClickCapture={(e) => {

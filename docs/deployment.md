@@ -16,6 +16,18 @@ To run a failed deploy again, open its run there and choose Re-run jobs.
 
 `npm run preview:cloudflare` runs it on your own computer.
 
+## The dev site
+
+A second Worker, `catechesis-dev` (`env.dev` in `wrangler.jsonc`), is for trying a branch before it is merged. It has its own database, and search engines are told to leave it out. Grade reports are not sent from it. Deploy the branch you have checked out with:
+
+```bash
+npx wrangler d1 migrations apply catechesis-dev --remote --env dev
+npx opennextjs-cloudflare build
+npx opennextjs-cloudflare deploy --env dev
+```
+
+Move `.env.local` out of the folder first, as the build packs it in. The dev site needs its own keys (`npx wrangler secret put NAME --env dev`); without them, answers are typed and questions are read in the browser's voice. Its voice characters are counted apart from the live site's, though Google's free allowance is shared.
+
 ## Setting up (once)
 
 CI signs in to Cloudflare with two secrets, in the repo's Settings → Secrets and variables → Actions:

@@ -24,5 +24,23 @@
     { "name": "LIMIT_LAB", "namespace_id": "1004", "simple": { "limit": 10, "period": 60 } },
     { "name": "LIMIT_REPORT", "namespace_id": "1005", "simple": { "limit": 5, "period": 60 } },
     { "name": "LIMIT_SYNC", "namespace_id": "1006", "simple": { "limit": 90, "period": 60 } }
-  ]
+  ],
+  // The dev site, deployed by hand (docs/deployment.md). It has its own database and none of the live site's addresses.
+  // A setting left out here that isn't a binding is taken from above, so "routes" must stay empty.
+  "env": {
+    "dev": {
+      "name": "catechesis-dev",
+      "routes": [],
+      "workers_dev": true,
+      "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "catechesis-dev" }],
+      "d1_databases": [{ "binding": "DB", "database_name": "catechesis-dev", "database_id": "c43f92d8-d3c0-4396-a345-1a49ab59d0d8", "migrations_dir": "migrations" }],
+      "ratelimits": [
+        { "name": "LIMIT_ANSWERS", "namespace_id": "2001", "simple": { "limit": 60, "period": 60 } },
+        { "name": "LIMIT_TTS", "namespace_id": "2002", "simple": { "limit": 120, "period": 60 } },
+        { "name": "LIMIT_LAB", "namespace_id": "2004", "simple": { "limit": 10, "period": 60 } },
+        { "name": "LIMIT_REPORT", "namespace_id": "2005", "simple": { "limit": 5, "period": 60 } },
+        { "name": "LIMIT_SYNC", "namespace_id": "2006", "simple": { "limit": 90, "period": 60 } }
+      ]
+    }
+  }
 }
