@@ -87,11 +87,11 @@ The Cloudflare token lives in GitHub's secrets, limited to this Cloudflare accou
 
 **What use costs.** The average answer is 31 words, about 16 seconds with the pause at the end, and Cloudflare turns about 3½ hours of speech a day into text for free, which is about 790 answers. A learner doing six questions five times a week gives about 130 answers a month, so that covers about 180 regular learners if they are spread evenly over the week. Past it, a free Workers plan refuses requests and people type their answers until the next day; a paid plan ($5 a month) charges about $0.0005 a minute.
 
-**The Google voice is free up to about 300 regular learners.** Its 4 million free WaveNet characters a month cover roughly 40,000 answers, at about 100 characters each for the question and feedback. Google would then charge $4 per million, so the app counts the characters and switches to the browser's voice at 3.9 million. All 107 questions together are only 4,875 characters, so record them once and ship them as files: this roughly halves the use, starts faster and works offline.
+**The Google voice is free up to about 550 regular learners.** Its 4 million free WaveNet characters a month go only on feedback, at about 55 characters an answer: the questions, answers, grades and prompts are recorded once and shipped as files, which also start faster and work offline. Google would then charge $4 per million, so the app counts the characters and switches to the browser's voice at 3.9 million.
 
 - [ ] Create a Google Cloud project owned by John and David, with billing on, the Cloud Text-to-Speech API enabled, an API key restricted to that API, and a budget alert at $1. David is added as an Owner of the project and an administrator of its billing account
 - [x] Stop the Google voice before its free characters run out
-- [ ] Record the 107 questions as audio files
+- [x] Record the questions, answers, grades and prompts as audio files
 - [ ] Turn on Cloudflare Web Analytics (free, no cookies) and mention it in the privacy policy
 - [ ] Finish the roadmap's v1 list: first-run screen, real phones, grading dictionary review
 

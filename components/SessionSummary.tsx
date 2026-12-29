@@ -6,6 +6,7 @@ import { LEVEL_RANK, type Level } from '@/lib/scoring';
 import { MARK_RANK, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { nextSession } from '@/lib/questionSets';
+import { LINES } from '@/lib/recordedSpeech';
 import { abortSpeech, speak } from '@/lib/tts';
 import { loadReports, pendingSend, reportKey, sendReports, toggleReport } from '@/lib/gradeReport';
 import { useMedia } from '@/lib/useWide';
@@ -13,7 +14,7 @@ import { GradeReports, type SendState } from './GradeReports';
 import { WordChips } from './WordChips';
 import { Tap } from './Tap';
 import { Medal } from './Medal';
-import { DockButton, GradeBar, SESSION_DONE_LINE, SessionRail } from './HandsFreeMode';
+import { DockButton, GradeBar, SessionRail } from './HandsFreeMode';
 
 const LEVELS: readonly Level[] = ['gold', 'silver', 'bronze', 'none'];
 type Filter = Level | 'up' | null;
@@ -89,7 +90,8 @@ export function SessionSummary({
   // Stops if they leave the page before it finishes.
   useEffect(() => {
     if (!completed) return;
-    speak(SESSION_DONE_LINE);
+    // Read out when every question in the session was answered.
+    speak(LINES.sessionDone);
     return abortSpeech;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

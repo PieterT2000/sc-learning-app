@@ -30,10 +30,10 @@ export function PrivacyPolicy() {
             <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> to be turned into text.
           </li>
           <li>
-            Anything you <strong className="font-semibold text-ink">hear</strong> is sent as text to{' '}
+            Spoken <strong className="font-semibold text-ink">feedback</strong> on your answer is sent as text to{' '}
             <a className={link} href="https://policies.google.com/privacy">Google Cloud Text-to-Speech</a> to be 
-            turned into speech. If Google is not available, the browser's voice will be used. 
-            This includes catechism questions and spoken feedback regarding your answer.
+            turned into speech. It can quote words from your answer. If Google is not available, the browser's voice will be used.
+            Catechism questions and answers are recordings kept in the app, so they are not sent.
           </li>
           <li>
             If you <strong className="font-semibold text-ink">report a grade</strong> and tap Send, the question number, what you said or typed

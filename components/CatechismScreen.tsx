@@ -110,8 +110,7 @@ export function CatechismScreen({
   const detailNow = useRef(detail);
   detailNow.current = detail;
   // The question being left for the next or previous one, kept drawn until the move ends.
-  // `keep`: in the same row it stays open and slides away; in another row it closes as the new one opens.
-  const [leaving, setLeaving] = useState<{ id: number; h: number; keep: boolean } | null>(null);
+  const [leaving, setLeaving] = useState<number | null>(null);
   const leavingNow = useRef(leaving);
   leavingNow.current = leaving;
 
@@ -134,19 +133,12 @@ export function CatechismScreen({
     grid.style.setProperty('--z', String(smooth(1 + 0.3 * k, 1 + 1.6 * k, s)));
     grid.style.setProperty('--line', String(F / s)); // the outlines stay 1px wide at any zoom
     const d = detailNow.current;
-    const l = leavingNow.current;
     // The outlines fade while a question is open, as the rows round it move apart.
-    grid.style.setProperty('--open', String(Math.max(d ? p : 0, l ? (l.keep ? 1 : 1 - p) : 0)));
+    grid.style.setProperty('--open', String(d ? p : 0));
     const box = d && (grid.children[d.id - 1] as HTMLElement | undefined);
     if (d && box) {
       box.style.height = `${mix(g.ch, d.h, p) * F}px`;
       box.style.setProperty('--p', String(p));
-    }
-    const lbox = l && (grid.children[l.id - 1] as HTMLElement | undefined);
-    if (l && lbox) {
-      const lp = l.keep ? 1 : 1 - p;
-      lbox.style.height = `${mix(g.ch, l.h, lp) * F}px`;
-      lbox.style.setProperty('--p', String(lp));
     }
     const z = s > 1.02;
     if (z !== zoomedNow.current) setZoomed((zoomedNow.current = z));
@@ -198,10 +190,7 @@ export function CatechismScreen({
     if (!g || !size) return;
     // A grid narrower than the page (square boxes on a wide screen) sits in the middle.
     if (!openNow.current) cam.current = settle(g, size.w, size.h, FULL);
-    for (const box of gridRef.current?.querySelectorAll('.sq') ?? []) {
-      (box as HTMLElement).style.removeProperty('--p');
-      (box as HTMLElement).style.height = `${g.ch * F}px`;
-    }
+    for (const q of questions) resetBox(q.id);
     paint();
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
@@ -220,56 +209,62 @@ export function CatechismScreen({
   };
 
   const boxEl = (id: number) => gridRef.current?.children[id - 1] as HTMLElement | undefined;
-  const quiet = (id: number) => boxEl(id)?.style.setProperty('--q', '0');
 
   const resetBox = (id: number) => {
     const box = boxEl(id);
-    box?.style.removeProperty('--p');
-    box?.style.removeProperty('--q');
-    if (box && g) box.style.height = `${g.ch * F}px`;
+    if (!box || !g) return;
+    box.style.removeProperty('--p');
+    Object.assign(box.style, { height: `${g.ch * F}px`, marginBottom: '', transform: '', zIndex: '' });
   };
 
   /** Closes at once the box a move left behind, if the move was cut short. */
   const dropLeaving = () => {
     const l = leavingNow.current;
-    if (!l) return;
-    resetBox(l.id);
+    if (l === null) return;
+    resetBox(l);
     leavingNow.current = null;
     setLeaving(null);
   };
 
-  /** Grows box `id` until it fills the page, the rows around it pushed outwards. From another open question, that one closes as this one opens. */
+  /** Grows box `id` until it fills the page, the rows around it pushed outwards. From another open question, both stay full size and slide past, like cards. */
   const openQ = (id: number) => {
     if (!size || !g) return;
     dropLeaving();
+    if (openNow.current === null && detailNow.current?.id !== id) stop(); // a box still closing closes at once
     const old = detailNow.current;
     const s = F; // the box fills the page's width, less the usual margin
     const { left, top } = boxAt(g, id);
-    const to = { s, x: size.w / 2 - PAD_X - (left + g.cw / 2) * s, y: OPEN_TOP - PAD_TOP - top * s, p: 1 };
+    const at = (b: { left: number; top: number }) => ({ x: size.w / 2 - PAD_X - (b.left + g.cw / 2) * s, y: OPEN_TOP - PAD_TOP - b.top * s });
+    const to = { s, ...at({ left, top }), p: 1 };
     const d = { id, h: (size.h - OPEN_TOP - (size.w >= 1024 ? OPEN_FOOT_WIDE : OPEN_FOOT)) / s };
-    let ms = 650;
-    if (old && old.id !== id) {
-      // From one open question to another, neither box shows its number or short wording as it opens or closes.
-      quiet(id);
-      quiet(old.id);
-      const row = (n: number) => Math.floor((n - 1) / g.cols);
-      if (row(old.id) !== row(id) && (old.id - id) % g.cols !== 0) {
-        // To another row and column (Next from the end of a row): sliding there would cross the whole grid,
-        // so the old box closes at once and the new one rises a little into place as it opens.
-        resetBox(old.id);
-        cam.current = { ...to, y: to.y + Math.sign(id - old.id) * 40, p: 0.5 };
-        ms = 350;
-      } else {
-        const l = { ...old, keep: row(old.id) === row(id) };
-        leavingNow.current = l;
-        setLeaving(l);
-        cam.current = { ...cam.current, p: 0 };
-      }
+    const oldBox = old && boxEl(old.id);
+    if (old && oldBox && old.id !== id) {
+      // The old box is put beside the new one (above or below it for a move of whole rows), wherever it is in the grid,
+      // and the camera starts on it, so nothing jumps and neither box changes size.
+      const o = boxAt(g, old.id);
+      const dir = Math.sign(id - old.id);
+      const rows = (id - old.id) % g.cols === 0;
+      const dx = rows ? 0 : dir * (g.cw + GAP);
+      const dy = rows ? dir * (d.h + GAP) : 0;
+      const pushed = o.top > top ? Math.max(0, d.h - g.ch) : 0; // the new box, open, moves the rows below it down if it is taller than they are
+      oldBox.style.setProperty('--p', '1');
+      Object.assign(oldBox.style, {
+        height: `${d.h * F}px`,
+        marginBottom: `${(g.ch - d.h) * F}px`, // takes no more of its row than a closed box
+        transform: `translate(${(left - dx - o.left) * F}px,${(top - dy - o.top - pushed) * F}px)`,
+        zIndex: '2',
+      });
+      leavingNow.current = old.id;
+      setLeaving(old.id);
+      // Pressed again mid-slide, it carries on from where the old box had got to.
+      const c = cam.current;
+      const was = Math.abs(c.s / s - 1) < 0.01 ? at(o) : c;
+      cam.current = { s, x: to.x + dx * s + c.x - was.x, y: to.y + dy * s + c.y - was.y, p: 1 };
     }
     detailNow.current = d;
     setDetail(d);
     setOpen(id);
-    animate(to, ms, easeOut, dropLeaving);
+    animate(to, 650, easeOut, dropLeaving);
   };
 
   // One step back: open question → zoomed grid → whole grid → Home.
@@ -279,7 +274,6 @@ export function CatechismScreen({
     const d = detailNow.current;
     if (open !== null && d) {
       setOpen(null);
-      boxEl(d.id)?.style.removeProperty('--q'); // closing back to the grid, its number and wording come back
       const { left, top } = boxAt(g, d.id);
       const s = tapZoom(g);
       const to = settle(g, size.w, size.h, {
@@ -523,7 +517,7 @@ export function CatechismScreen({
           >
             {questions.map((q) => {
               const refs = scripture[q.id] ?? [];
-              const shown = detail?.id === q.id || leaving?.id === q.id;
+              const shown = detail?.id === q.id || leaving === q.id;
               return (
                 <div key={q.id} data-id={q.id} className="sq" style={{ height: g.ch * F, '--bg': shade(q.id) } as CSSProperties}>
                   <span className="n">
@@ -572,9 +566,9 @@ export function CatechismScreen({
                       </div>
                       <div className={`relative ${hide ? 'hid' : ''}`}>
                         <div className="shut" aria-hidden={!hide}>
-                          <span className="lg:text-[17px]">
+                          <div>
                             <Tap /> to reveal
-                          </span>
+                          </div>
                         </div>
                         <div className="leading-[1.55] lg:text-[clamp(26px,2.5vw,40px)] lg:leading-[1.4]">{q.answer}</div>
                         {refs.length > 0 && (
@@ -589,7 +583,6 @@ export function CatechismScreen({
                         )}
                         <button
                           onClick={() => onOpenDetails(q.id)}
-                          tabIndex={hide ? -1 : undefined}
                           className="mt-[1.2em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px] lg:mt-[1.6em] lg:text-[17px]"
                         >
                           See my answer history

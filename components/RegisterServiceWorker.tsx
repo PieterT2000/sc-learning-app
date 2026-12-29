@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect } from 'react';
+import { OFFLINE_LINES, recordedPath } from '@/lib/recordedSpeech';
 
 /** Fetched only when needed, so a page may not have loaded them by the time it is saved. */
 const ART = ['/window/coin-bronze.svg', '/window/coin-silver.png', '/window/coin-gold.svg'];
@@ -27,6 +28,8 @@ export default function RegisterServiceWorker() {
           .filter((u) => u.origin === location.origin && u.pathname.startsWith('/_next/static/'))
           .map((u) => u.pathname + u.search);
         active?.postMessage({ type: 'save', page: location.pathname, files: [...new Set([...loaded, ...ART])] });
+        // The recorded questions and short lines, about 2.8 MB.
+        active?.postMessage({ type: 'save-voice', files: OFFLINE_LINES.map((l) => recordedPath(l.text, l.rate)) });
       } catch {
         // Not installable, or no connection to save from; the app works the same online.
       }

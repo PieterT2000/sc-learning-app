@@ -5,7 +5,7 @@
  */
 import { bindings, onCloudflare } from './cloudflare';
 
-/** Google gives 4 million WaveNet characters a month. The gap covers small differences in how it counts. */
+/** Google gives 4 million WaveNet characters a month, then charges $4 a million. The gap covers small differences in how it counts. */
 export const MONTHLY_CHARS = 3_900_000;
 
 /** Adds to the month's total and returns a row, or returns none and adds nothing if that would pass the limit. */
