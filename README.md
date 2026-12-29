@@ -26,6 +26,7 @@ For questions and bugs, open an [issue](https://github.com/MunnsCode/Catechesis/
 - [docs/deployment.md](docs/deployment.md): how the live site is deployed
 - [android/README.md](android/README.md): the Android app and its home-screen widgets
 - [docs/production-plan.md](docs/production-plan.md): the steps to a public launch
+- [docs/play-store-plan.md](docs/play-store-plan.md): the steps to put the Android app on Google Play
 
 ## Setup
 

@@ -48,5 +48,5 @@ Progress is stored on the device. Settings can sync it to other devices with a s
 - **Grading is done by code, not by an AI model.** The same answer always gets the same grade. Feedback is in fixed sentences.
 - **No setting turns sound off.** The question is always read aloud and the grade always said; anyone who doesn't want sound turns their volume down.
 - **Google WaveNet voice for reading aloud, with the browser's voice as a fallback.** A wrong key or exhausted quota never stops a session.
-- **A web app, not an app-store app.** Shared by link, installed from the browser. On Android a small app, shared as a file, opens the same site and adds home-screen widgets, which a web app can't have.
+- **A web app first.** Shared by link, installed from the browser. On Android a small app, going on Google Play ([plan](play-store-plan.md)), opens the same site and adds home-screen widgets, which a web app can't have.
 - **Free tiers where they last, a small paid service where they don't.** Google's WaveNet voice (4 million characters a month) and Cloudflare hosting are free. OpenAI speech-to-text costs about $0.0045 a minute of speech.

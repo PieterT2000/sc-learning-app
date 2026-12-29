@@ -21,7 +21,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function PrivacyPolicy() {
   return (
     <>
-      <p className="mt-1 text-[13px] text-muted">Last updated 28 December 2026</p>
+      <p className="mt-1 text-[13px] text-muted">Last updated 29 December 2026</p>
 
       <Section title="Sent externally">
         <ul className="list-disc space-y-2 pl-5">
@@ -47,6 +47,13 @@ export function PrivacyPolicy() {
         </p>
         <p>
           <strong className="font-semibold text-ink">If you type your answers, no audio is recorded or sent anywhere.</strong>
+        </p>
+      </Section>
+
+      <Section title="Under 18s">
+        <p>
+          Spoken answers are turned into text by OpenAI, whose terms don&rsquo;t allow anyone under 18 to use its service without a parent or
+          guardian&rsquo;s consent. If you are under 18, ask a parent or guardian before you speak your answers, or choose Type in Settings.
         </p>
       </Section>
 

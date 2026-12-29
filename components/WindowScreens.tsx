@@ -932,6 +932,8 @@ function HomeLinks({
         <button onClick={onOpenSettings} className={link}>
           Settings
         </button>
+        {/* OpenAI, which turns speech into text, requires a parent's consent for under-18s. */}
+        <p className="text-balance text-center text-xs text-muted">Under 18? Ask a parent before speaking your answers, or type them.</p>
       </nav>
     </>
   );
