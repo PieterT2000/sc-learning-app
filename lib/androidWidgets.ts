@@ -46,7 +46,8 @@ if (typeof window !== 'undefined') {
   // Set up as the script loads, not in an effect: the app opens the channel once the page has loaded.
   window.addEventListener('message', (e) => {
     // Only the app: another site that opened this one could send a port too, and would be given the progress.
-    const fromApp = e.origin === location.origin || e.origin.startsWith(`android-app://${location.hostname}/`);
+    // Chrome gives its address as android-app://catechesis.co.uk, with no slash at the end.
+    const fromApp = e.origin === location.origin || `${e.origin}/`.startsWith(`android-app://${location.hostname}/`);
     if (!fromApp || !e.ports[0]) return;
     port = e.ports[0];
     sent = '';
