@@ -263,5 +263,60 @@ console.log('misheard words (grading and edit screen suggestions)');
   check('phrase entries ("a state") give no edit-screen suggestion', suggestionsFor('state', ans(19)).length === 0);
 }
 
+console.log('old words written as others that sound the same');
+{
+  const answers = seed as Array<{ id: number; answer: string }>;
+  const swap = (id: number, word: string, heard: string) => {
+    const { answer } = answers.find((q) => q.id === id)!;
+    if (!answer.includes(word)) throw new Error(`Question ${id} has no "${word}"`);
+    return grade(id, answer.replace(word, heard)).level;
+  };
+  for (const [id, word, heard] of [
+    [18, 'whereinto', 'wear in to'], [18, 'whereinto', 'where in too'], [33, 'wherein', 'were in'],
+    [69, 'thereunto', 'their unto'], [18, 'righteousness', 'righteous ness'], [94, 'ingrafting', 'engrafting'],
+  ] as const) check(`"${heard}" is "${word}"`, swap(id, word, heard) === 'gold');
+  for (const [id, word, heard] of [
+    [18, 'whereinto', 'were not'], [18, 'whereinto', 'in which'], [18, 'whereinto', 'wherein'], [33, 'wherein', 'whereby'],
+  ] as const) check(`"${heard}" is not "${word}"`, swap(id, word, heard) !== 'gold');
+
+  const q18 = answers.find((q) => q.id === 18)!.answer.replace('whereinto', 'wear in to');
+  check('switched off, it is not forgiven', gradeAnswer({ id: 18 }, q18, false).level !== 'gold');
+
+  for (const [id, word, heard] of [
+    [18, 'all actual', 'the lateral'], [18, 'all actual', 'a factual'], [33, 'imputed', 'in pewter'],
+    [33, 'pardoneth', 'pardon if'], [94, 'ingrafting', 'in drafting'], [35, 'Sanctification', 'Sank to vacation'],
+  ] as const) check(`"${heard}", out of place, is "${word}"`, swap(id, word, heard) === 'gold');
+  const slips = `corruption destruction, corruption pollution, original initial, original ordinary, commonly usually,
+    transgressions offences, transgressions trespasses, transgressions violations, righteousness goodliness, proceed derive,
+    imputed credited, imputed imparted, conformity compliance, unchangeable immutable, infinite limitless, eternal timeless,
+    preserving protecting, governing guiding, creatures animals, persuade convince, renewing restoring, assurance certainty,
+    increase growth, perseverance persistence, perseverance endurance, apprehension comprehension, endeavour effort,
+    obedience submission, signify symbolise, signify represent, benefits blessings, engagement commitment,
+    acknowledgment recognition, agreeable acceptable, humiliation humbling, exaltation elevation, salvation deliverance,
+    distinct different, particular specific, everlasting endless, misery suffering, communion community,
+    communion connection, posterity prosperity`.split(',').map((pair) => pair.trim().split(' '));
+  const passed = answers.flatMap(({ id, answer }) =>
+    slips
+      .filter(([word, said]) => new RegExp(`\\b${word}\\b`).test(answer) && grade(id, answer.replace(word, said)).level === 'gold')
+      .map(([word, said]) => `${id}: ${said} for ${word}`)
+  );
+  check('another real word with a like meaning or sound is still a mistake', passed.length === 0, passed);
+
+  const wrong: string[] = [];
+  for (const { id, answer } of answers) {
+    for (const [modern, ...old] of dictionary.oldForms) {
+      for (const word of old) {
+        const said = answer.replace(new RegExp(`\\b${word}\\b`, 'i'), modern);
+        if (said !== answer && grade(id, said).level === 'gold') wrong.push(`${id}: ${modern} for ${word}`);
+      }
+    }
+    const words = answer.split(' ');
+    words.forEach((word, i) => {
+      if (grade(id, words.filter((_, j) => j !== i).join(' ')).level === 'gold') wrong.push(`${id}: without ${word}`);
+    });
+  }
+  check('a modern form or a word left out never gets Gold, in any answer', wrong.length === 0, wrong);
+}
+
 console.log(failures === 0 ? '\nall scoring checks passed' : `\n${failures} scoring check(s) FAILED`);
 process.exit(failures === 0 ? 0 : 1);

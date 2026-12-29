@@ -37,4 +37,4 @@ npx wrangler deploy
 
 ## Keys
 
-The keys are Worker secrets, added with `npx wrangler secret put NAME`: `OPENAI_API_KEY` for speech-to-text and `GOOGLE_TTS_KEY` for the reading voice. They are never in the repo.
+`GOOGLE_TTS_KEY`, for the reading voice, is a Worker secret, added with `npx wrangler secret put GOOGLE_TTS_KEY`. It is never in the repo. Speech-to-text needs no key: it uses the `AI` binding in `wrangler.jsonc`.

@@ -3,10 +3,11 @@
 import type { ProviderId, ProviderResult } from './providers';
 
 /**
- * Spoken answers: OpenAI only (it caught the old words best in testing). If it fails, the app
- * switches to typing. STT_PROVIDERS can name others to try after it.
+ * Spoken answers: Cloudflare only, for everyone, because its terms set no age limit. If it fails, the app switches to
+ * typing. STT_PROVIDERS can name others to try after it, but not OpenAI (its terms need a parent's consent for
+ * under-18s) or Groq (its terms restrict apps minors are likely to use).
  */
-export const DEFAULT_ANSWER_CHAIN: ProviderId[] = ['openai-gpt-transcribe'];
+export const DEFAULT_ANSWER_CHAIN: ProviderId[] = ['cloudflare-whisper'];
 
 /** A comma-separated list from an environment variable. Unknown names are dropped; nothing usable gives the default. */
 export function parseChain(

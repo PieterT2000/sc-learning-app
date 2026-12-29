@@ -27,7 +27,7 @@ export function PrivacyPolicy() {
         <ul className="list-disc space-y-2 pl-5">
           <li>
             The <strong className="font-semibold text-ink">audio</strong> of your spoken answer is sent to{' '}
-            <a className={link} href="https://openai.com/policies/privacy-policy">OpenAI</a> to be turned into text.
+            <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> to be turned into text.
           </li>
           <li>
             Anything you <strong className="font-semibold text-ink">hear</strong> is sent as text to{' '}
@@ -47,13 +47,6 @@ export function PrivacyPolicy() {
         </p>
         <p>
           <strong className="font-semibold text-ink">If you type your answers, no audio is recorded or sent anywhere.</strong>
-        </p>
-      </Section>
-
-      <Section title="Under 18s">
-        <p>
-          Spoken answers are turned into text by OpenAI, whose terms don&rsquo;t allow anyone under 18 to use its service without a parent or
-          guardian&rsquo;s consent. If you are under 18, ask a parent or guardian before you speak your answers, or choose Type in Settings.
         </p>
       </Section>
 

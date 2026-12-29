@@ -8,7 +8,7 @@ Puts the Android app ([android/README.md](../android/README.md)) on Google Play.
 
 | Order | Step | Who | Cost |
 | --- | --- | --- | --- |
-| 1 | Make the three decisions below (done) | John and David | Free |
+| 1 | Make the three decisions below | John and David | Free |
 | 2 | Open the developer account | The account's owner | $25 once |
 | 3 | Build the file Play needs | Code change | Free |
 | 4 | Create the app and give Google the signing key | The account's owner | Free |
@@ -30,16 +30,17 @@ Steps 2 and 3 can run at the same time. Start finding testers during step 2, bec
 
 A personal account also shows its owner's full address if the app ever earns money. Use a personal Google account, not a work one, and add the other person as a user with admin rights.
 
-**What ages is it for?** Recommended: 18 and over, with a store page that speaks to adults and to parents who learn with their children.
+**What ages is it for?** Recommended: 13 and over (tick 13–15, 16–17 and 18 and over).
 
-- OpenAI's terms don't allow minors to use its service without a parent's consent, and that covers the website as well. Home and the privacy policy tell under-18s to ask a parent first, or to type. The app doesn't check that they did.
-- Choosing any age under 13 brings in Google's Families policy, which treats a child's voice as sensitive.
-- The answer has to be true. Google can reject an app that says it is for adults but whose page appears aimed at children. If young people are to be a main audience, add a parent's consent step first, or let under-18s only type their answers, and then choose the younger ages.
+- Nothing in the app sets an age limit: Cloudflare turns speech into text, and its terms have none.
+- Ticking any age under 13 brings in Google's Families policy and the US children's privacy law (COPPA). Both treat a child's voice as sensitive, and COPPA generally needs a parent's checked consent. Younger children can still use the website, or the app on a parent's phone.
+- The answer has to be true. Google can treat an app as aimed at children if its page uses pictures or words that appeal to them, so write the page for teenagers, adults and parents.
+- The UK's rules on children's data apply to all under-18s. Read the ICO's Children's Code before release.
 
 **When?** Recommended: use the closed test as the Android half of the small launch in the [production plan](production-plan.md#5-small-launch), which needs about 20 people for the same two weeks.
 
 - [x] Account: John's, personal
-- [x] Ages: 18 and over, with a notice in the app for under-18s
+- [ ] Ages: not only 18 and over; choose 13 and over, or all ages
 - [x] Start: now
 
 ## 2. Developer account
@@ -97,11 +98,11 @@ The app already targets Android 16 (API 36), which Play requires. It will have t
 
 | Data | Suggested answer |
 | --- | --- |
-| Voice | Collected, for the app to work, and optional because answers can be typed. Processed only in memory: we don't save it, and OpenAI lists no retention for transcription. Google then leaves it off the public page |
+| Voice | Collected, for the app to work, and optional because answers can be typed. Processed only in memory: we don't save it, and Cloudflare keeps no inputs or outputs from Workers AI. Google then leaves it off the public page |
 | Grade reports | Collected only when someone taps Send: the question, their answer and the grades |
 | Synced progress | Encrypted on the device with a code we never receive, so it should fall under Google's exemption for data nobody else can read |
 | IP address | Used to limit misuse, and in Cloudflare's logs. Check how the form treats it |
-| Shared with others | No. OpenAI, Google and Cloudflare process data for us, which Google doesn't count as sharing |
+| Shared with others | No. Google and Cloudflare process data for us, which Google doesn't count as sharing |
 | Encrypted on the way | Yes |
 | Can be deleted | Yes for synced progress, in Settings. Reports are emails, so on request |
 
@@ -134,7 +135,7 @@ At least 12 people must be opted in for 14 days in a row when you apply. Someone
 
 Google is starting to require that apps installed by hand also come from a registered developer. This began in Brazil, Indonesia, Singapore and Thailand on 30 September 2026 and goes worldwide in 2027. Sharing the APK as a file will then get harder unless we register anyway. Publishing on Play registers the app automatically.
 
-## Google's and OpenAI's pages
+## Google's and Cloudflare's pages
 
 - [Testing rule for new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465)
 - [Account types](https://support.google.com/googleplay/android-developer/answer/13634885), [what an account needs and shows](https://support.google.com/googleplay/android-developer/answer/13628312) and [registering](https://support.google.com/googleplay/android-developer/answer/6112435)
@@ -144,4 +145,4 @@ Google is starting to require that apps installed by hand also come from a regis
 - [Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) and [privacy policy](https://support.google.com/googleplay/android-developer/answer/10144311)
 - [Target audience](https://support.google.com/googleplay/android-developer/answer/9867159) and [Families policy](https://support.google.com/googleplay/android-developer/answer/9893335)
 - [Developer verification](https://developer.android.com/developer-verification/guides)
-- OpenAI: [services agreement, section 3.3](https://openai.com/policies/services-agreement/) and [how long data is kept](https://developers.openai.com/api/docs/guides/your-data)
+- Cloudflare: [how Workers AI handles data](https://developers.cloudflare.com/workers-ai/platform/data-usage/)

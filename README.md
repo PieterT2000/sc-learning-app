@@ -38,13 +38,9 @@ npm run dev                  # http://localhost:3000
 
 ### Keys
 
-**OpenAI** for speech-to-text. Make a key at <https://platform.openai.com/api-keys>. It is paid, about $0.0045 a minute of speech for `gpt-transcribe` (check the current price), so a ten-second answer costs well under a tenth of a cent.
+**Cloudflare** for speech-to-text, with Whisper on Workers AI. It needs no key: sign in once with `npx wrangler login`, and the live site uses its own Cloudflare account. About 3 hours of speech a day are free, then about $0.0005 a minute on a paid Workers plan (check the current price). In development the first recording takes about 30 seconds, while it connects. If your network inspects HTTPS traffic, start the app with `NODE_OPTIONS=--use-system-ca`.
 
-```
-OPENAI_API_KEY=sk-...
-```
-
-If OpenAI fails, the app switches to typing. To try other models, set `STT_PROVIDERS` to a comma-separated list of the names in `lib/stt/providers.ts`; each is tried in turn.
+If Cloudflare fails, the app switches to typing. To try other models, set `STT_PROVIDERS` to a comma-separated list of the names in `lib/stt/providers.ts`; each is tried in turn. Don't use OpenAI or Groq on the live site: their terms restrict use by under-18s.
 
 **Google Cloud Text-to-Speech (optional)** for a British reading voice (WaveNet B); without it the app uses the browser's voice. In the [Google Cloud console](https://console.cloud.google.com), create a project, turn on billing, enable the **Cloud Text-to-Speech API**, then create an API key restricted to that API.
 
@@ -56,7 +52,9 @@ Google gives 4 million characters a month free and charges past that. On the liv
 
 ### Speech-to-text lab
 
-`/dev/stt` records (or takes an audio file of) one answer, sends it to the Azure and OpenAI speech-to-text services at once, and shows what each heard and how the app would grade it, with a scoreboard that adds up every recording. Use it to compare services with your own voice and the words that have caused trouble (whereinto, estate, baptized...).
+`/dev/stt` records (or takes an audio file of) one answer, sends it to the Cloudflare, OpenAI, Azure and Groq speech-to-text services at once, and shows what each heard and how the app would grade it, with a scoreboard that adds up every recording. Use it to compare services with your own voice and the words that have caused trouble (whereinto, estate, baptized...).
+
+Cloudflare needs no key. The others need theirs in `.env.local` (names in `.env.example`).
 
 It runs on your own machine. On a deployed site it is off, because anyone could use it to spend your speech-to-text allowance; to use it from a phone, run it on your machine and connect as in [Testing on a phone](#testing-on-a-phone).
 
@@ -84,7 +82,7 @@ npm run build
 
 ### Speech
 
-- **Listening:** OpenAI `gpt-transcribe` turns speech into text (`app/api/transcribe`, `lib/stt/`). After a rate limit, an error or 8 seconds the route gives up, and the app switches to typing. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
+- **Listening:** Cloudflare's Whisper (`whisper-large-v3-turbo`) turns speech into text (`app/api/transcribe`, `lib/stt/`). After a rate limit, an error or 15 seconds the route gives up, and the app switches to typing. The question's answer is sent with the recording, so that old words are heard correctly. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
 - **Reading aloud:** Google Cloud Text-to-Speech (`app/api/tts`). If Google fails or the month's free characters are used up, the app switches to the browser's voice and the session carries on.
 - **Long answers:** the mic stays open for at most 2 minutes for one answer, not counting time paused by tapping the middle (`maxRecordingMs` in `lib/handsFreeConfig.ts`). After 1 minute a note says a tap pauses, and for the last 10 seconds a note counts down. At 2 minutes the recording is thrown away without being sent and the question is asked again. `/api/transcribe` refuses recordings over 2 MB, so a long recording can't be sent another way to run up the speech-to-text bill.
 - **No mic or no speech service:** if mic permission is denied, no speech service can be reached, or two attempts in a row catch nothing, the session switches to a box for typing the answer. The browser's own speech recognition is not used as a fallback, because it gets archaic words wrong.
@@ -100,7 +98,7 @@ Grading is done by code in `lib/scoring.ts`, never by an AI model, so the same a
 | **Bronze** | every key idea but one (or the only one, if there is just one), in any order, with accepted substitutes ("the Bible" for "the Word of God") |
 | No grade | two key ideas are missing (or the only one), or a "not" or "never" was added |
 
-Gold ignores only punctuation, spelling (honour/honor), spacing (for ever/forever), digits, hesitations and a one-letter slip in a hard word; "has" for "hath" is Silver.
+Gold ignores only punctuation, spelling (honour/honor), spacing (for ever/forever), digits, hesitations, a one-letter slip in a hard word, and an old or hard word written as others that sound the same ("wear in to" for "whereinto"), and words roughly like the answer's that have no place in the catechism ("the lateral" for "all actual"); "has" for "hath" is Silver.
 
 Feedback is in fixed sentences. Silver quotes the words that differed, with their neighbours ("counsel of the will" instead of "counsel of his will"). With no grade it names the key ideas that were missing, and once 80% of them are missing (`ANSWER_AS_FEEDBACK_SHARE`) it gives the answer instead.
 
@@ -134,7 +132,7 @@ To try it, run `npm run build && npm start` and open the site; `npm run dev` has
 
 ```
 app/          pages, layout, icons, manifest.ts (the web app manifest), privacy/ (the privacy policy)
-app/api/      transcribe (OpenAI), report (grade reports), tts (Google voice), sync (copies for other devices),
+app/api/      transcribe (Cloudflare), report (grade reports), tts (Google voice), sync (copies for other devices),
               dev/stt (the speech-to-text lab, see above)
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets

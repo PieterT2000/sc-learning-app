@@ -16,6 +16,8 @@
   "send_email": [{ "name": "EMAIL", "destination_address": "catechesis.support@gmail.com" }],
   // The reading voice's monthly count (lib/voiceAllowance.ts) and synced progress (lib/syncStore.ts). Its tables are in migrations/.
   "d1_databases": [{ "binding": "DB", "database_name": "catechesis", "database_id": "69fee3cd-b9ec-41bd-9397-f6d54136ee5a" }],
+  // Speech-to-text by Whisper (lib/stt/providers.ts), so far only for the /dev/stt page.
+  "ai": { "binding": "AI", "remote": true },
   "observability": { "enabled": true },
   // Calls a minute from one IP address, per route: the perMinute numbers in lib/apiGuard.ts (npm run test:guard checks they match).
   "ratelimits": [

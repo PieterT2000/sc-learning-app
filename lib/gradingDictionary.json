@@ -1,7 +1,7 @@
 {
   "about": "Grading dictionary for Catechesis. DRAFT written by Claude for review: please check the theology of every key idea and substitution. Edit this file directly, then run `npm run test:scoring`.",
   "howGradingUsesThis": [
-    "Gold (word perfect): every word of the answer, in order. Only sameSpelling, sameSpacing, hesitations and a one-letter slip in a hardToHear word are forgiven.",
+    "Gold (word perfect): every word of the answer, in order. Only sameSpelling, sameSpacing, hesitations, a one-letter slip in a hardToHear word, and an old or hardToHear word written as others that sound the same are forgiven. So are words roughly like the answer's that have no place in the catechism, if the rest is nearly all right (lib/soundsLike.ts).",
     "oldForms and modernNames are forgiven for Silver and Bronze, never for Gold.",
     "bookWording lists where printed editions differ from seed.json (first entry is seed.json's wording). Either counts, even for Gold.",
     "misheard lists what speech-to-text writes for a word it struggles with (first entry is the right word). Only applied to a question whose answer has that word, and never to a variant the answer itself uses. The edit screen (\"Edit text before submitting\") also puts a dotted underline under a single heard word and offers the right word. Only add mishearings seen in real use: each one changes grading for every user.",

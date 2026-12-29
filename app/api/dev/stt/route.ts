@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { PROVIDERS, isConfigured, runProvider, type ProviderId } from '@/lib/stt/providers';
+import type { HintMode } from '@/lib/stt/hints';
 import { guard } from '@/lib/apiGuard';
 
 export const runtime = 'nodejs';
@@ -39,7 +40,8 @@ export async function POST(req: NextRequest) {
     .split(',')
     .filter((id): id is ProviderId => known.has(id));
   const questionId = Number(form.get('questionId')) || undefined;
-  const hints = form.get('hints') !== '0';
+  const asked = form.get('hints');
+  const hints: HintMode = asked === 'none' || asked === 'answer' ? asked : 'words';
   const filename = (audio as File).name || 'audio.webm';
 
   const results = await Promise.all(

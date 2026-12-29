@@ -12,12 +12,8 @@ export const runtime = 'nodejs';
 const KNOWN = PROVIDERS.map((p) => p.id);
 const cooldown = createCooldown();
 
-/**
- * Past this, a service counts as failed and the next one is tried. The app
- * itself gives up after 20 seconds (lib/transcribeAudio.ts), so two services
- * fit inside that.
- */
-const SERVICE_TIMEOUT_MS = 8_000;
+/** Past this, a service counts as failed. The app itself gives up after 20 seconds (lib/transcribeAudio.ts). */
+const SERVICE_TIMEOUT_MS = 15_000;
 
 /**
  * The app stops listening at 2 minutes (maxRecordingMs in lib/handsFreeConfig.ts), about 0.5 MB at the 32 kbit/s it
@@ -46,19 +42,17 @@ export async function POST(req: NextRequest) {
     // Important for cross-browser support: iOS Safari's MediaRecorder emits
     // audio/mp4 (sometimes audio/aac), not audio/webm;codecs=opus like
     // Chrome/Firefox. We don't assume a container here - we forward whatever
-    // Blob the client captured, using its own type/filename. Both services
+    // Blob the client captured, using its own type/filename. The services
     // accept common containers (webm, mp4, m4a, ogg, wav, mp3).
     const filename = (audio as File).name || 'audio.webm';
 
-    // Answers get the old words of that question (only those words, never the answer itself, or it
-    // would "hear" a right answer).
     const ids = parseChain(process.env.STT_PROVIDERS, KNOWN, DEFAULT_ANSWER_CHAIN);
     const questionId = Number(incoming.get('questionId')) || undefined;
 
     const { answered, failed } = await runChain(
       ids,
       isConfigured,
-      (id) => runProvider(id, audio, filename, { questionId, hints: true, timeoutMs: SERVICE_TIMEOUT_MS }),
+      (id) => runProvider(id, audio, filename, { questionId, hints: 'answer', timeoutMs: SERVICE_TIMEOUT_MS }),
       cooldown
     );
 
@@ -73,7 +67,7 @@ export async function POST(req: NextRequest) {
 
     if (failed.length === 0) {
       return NextResponse.json(
-        { error: 'No speech-to-text service is set up on the server (set OPENAI_API_KEY).' },
+        { error: 'No speech-to-text service is set up on the server.' },
         { status: 500 }
       );
     }

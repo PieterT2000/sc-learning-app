@@ -35,6 +35,8 @@ const config: Config = {
         sans: ['var(--font-noto-serif)', 'Georgia', 'Times New Roman', 'serif'],
       },
       keyframes: {
+        // The speech lab's note that an answer was graded again.
+        regraded: { from: { backgroundColor: '#f5d98a' }, to: { backgroundColor: '#f5d98a55' } },
         micpulse: {
           '0%, 100%': { transform: 'scale(1)', opacity: '1' },
           '50%': { transform: 'scale(1.08)', opacity: '0.7' },
@@ -59,6 +61,7 @@ const config: Config = {
         fade: { from: { opacity: '0' } },
       },
       animation: {
+        regraded: 'regraded 1.2s ease-out both',
         micpulse: 'micpulse 2s infinite',
         rise: 'rise .35s .45s both',
         drop: 'drop .35s .45s both',

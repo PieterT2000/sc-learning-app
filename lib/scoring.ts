@@ -19,6 +19,7 @@ import {
   ANSWER_AS_FEEDBACK_SHARE,
 } from './scoringConfig';
 
+import { fixOutOfPlace, fixSoundAlikes } from './soundsLike';
 import { LEVEL_RANK, type Level } from './levels';
 export { LEVEL_BLURBS, LEVEL_LABELS, LEVEL_RANK, type Level } from './levels';
 
@@ -83,6 +84,19 @@ const SPACING = phraseRules([...dictionary.sameSpacing, ...dictionary.bookWordin
 const MODERN_NAMES = phraseRules(dictionary.modernNames);
 
 const HARD_TO_HEAR = new Set(dictionary.hardToHear.map(strip));
+const OLD_WORDS = new Set(dictionary.oldForms.flatMap((group) => group.slice(1)).map(strip));
+/** Every word the catechism uses, and every substitute and other form listed in the dictionary. */
+const KNOWN_WORDS = new Set(
+  JSON.stringify([
+    dictionary.questions.map((q) => [q.question, q.answer, q.ideas]),
+    dictionary.sameSpelling, dictionary.oldForms, dictionary.modernNames, dictionary.hardToHear, dictionary.bronzeSynonyms,
+  ])
+    .split(/[^A-Za-z']+/)
+    .map(strip)
+);
+const isKnown = (word: string) => KNOWN_WORDS.has(strip(word)) || SKIPPED_IN_BRONZE.has(strip(word));
+/** Old words, unusual ones, and the "whereby" and "thereof" kind. */
+const isOldOrHard = (word: string) => HARD_TO_HEAR.has(word) || OLD_WORDS.has(word) || /^(where|there)./.test(word);
 
 /** The key two words are compared by for Gold: case, punctuation and spelling ignored. */
 function exactKey(raw: string): string {
@@ -226,10 +240,15 @@ export function hardWordsFor(questionId: number): string[] {
 
 const countNegations = (words: Word[]) => words.filter((w) => NEGATIONS.has(w.key)).length;
 
-export function gradeAnswer(question: { id: number }, heard: string): Grade {
+/** `soundAlikes` off grades without lib/soundsLike.ts, for comparing in the speech lab (/dev/stt). */
+export function gradeAnswer(question: { id: number }, heard: string, soundAlikes = true): Grade {
   const entry = ENTRIES.get(question.id);
   if (!entry) throw new Error(`No grading entry for question ${question.id}`);
-  const spoken = fixMisheard(heard, entry.answer);
+  const fixed = fixMisheard(heard, entry.answer);
+  const isNegation = (word: string) => NEGATIONS.has(strip(word));
+  const spoken = soundAlikes
+    ? fixOutOfPlace(fixSoundAlikes(fixed, entry.answer, isOldOrHard, isNegation), entry.answer, exactKey, isKnown, isNegation)
+    : fixed;
   const ideas: Idea[] = entry.ideas;
 
   const answer = toWords(entry.answer);
