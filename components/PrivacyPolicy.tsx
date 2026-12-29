@@ -55,12 +55,17 @@ export function PrivacyPolicy() {
           Your progress, session history and settings are stored in your browser and never leave your device. Reset progress in Settings, or clear
           this site&rsquo;s data in your browser to delete everything.
         </p>
+        <p>
+          The Android app also keeps a picture of your window, how many questions you have answered and your next recommended questions on
+          your phone, for its home-screen widgets.
+          Uninstalling the app deletes them.
+        </p>
       </Section>
 
       <Section title="Hosting">
         <p>
           The site is hosted by <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, which logs standard request details
-          such as your IP address.
+          such as your IP address. The site also uses your IP address to limit how many requests can be made, to prevent misuse.
         </p>
       </Section>
 

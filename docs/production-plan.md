@@ -62,8 +62,8 @@ Cloudflare's free plan serves the app's files without limit and allows 100,000 s
 - [x] Upgrade Next.js from 14 to 16 and React from 18 to 19. Next.js 14 has reached end of life, and Cloudflare's adapter no longer supports it
 - [x] Add the adapter (`@opennextjs/cloudflare`) and its config, `wrangler.jsonc` and `open-next.config.ts`
 - [x] On Cloudflare, read the caller's address from `CF-Connecting-IP` and count the minute limits with its rate limiter. The day limits are counted in memory, so there they barely hold; the OpenAI spend limit is the real stop
-- [x] A deploy step in CI, off until the repository variable `CLOUDFLARE_DEPLOY` is `on`
-- [ ] Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the repo's Actions secrets
+- [x] A deploy step in CI, run on every merge to `main`
+- [x] Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the repo's Actions secrets
 - [x] Add the HSTS header, which makes browsers always use HTTPS
 - [x] Add the keys as Worker secrets, one at a time with `npx wrangler secret put NAME`: `OPENAI_API_KEY` and `GOOGLE_TTS_KEY`
 - [x] For grade reports: turn on Email Routing for catechesis.co.uk, add the support Gmail as a destination address and click the link Cloudflare emails to it. No key is needed
@@ -80,7 +80,7 @@ Cloudflare's free plan serves the app's files without limit and allows 100,000 s
 2. Merge to `main`: the same checks, then deploy to the live site.
 3. Undo: `wrangler rollback` puts the previous version back.
 
-The Cloudflare token lives in GitHub's secrets, limited to this one Worker. The steps to turn it on are in [deployment.md](deployment.md).
+The Cloudflare token lives in GitHub's secrets, limited to this Cloudflare account and domain. The steps to set it up are in [deployment.md](deployment.md).
 
 ## 4. Launch checks and spending limits
 
