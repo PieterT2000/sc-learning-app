@@ -14,7 +14,8 @@
     "test:stt": "ts-node --project lib/tsconfig.selftest.json lib/stt/chain.selftest.ts",
     "test:jumpin": "ts-node --project lib/tsconfig.selftest.json lib/jumpIn.selftest.ts",
     "test:guard": "ts-node --project lib/tsconfig.selftest.json lib/apiGuard.selftest.ts",
-    "test:report": "ts-node --project lib/tsconfig.selftest.json lib/gradeReport.selftest.ts"
+    "test:report": "ts-node --project lib/tsconfig.selftest.json lib/gradeReport.selftest.ts",
+    "test:sync": "ts-node --project lib/tsconfig.selftest.json lib/sync.selftest.ts"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.21.2",

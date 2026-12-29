@@ -15,7 +15,7 @@ Still to design:
 
 Still to build:
 
-- [ ] **Settings rows.** Reading voice, Test microphone, Text size, Sky, Share your window, Back up progress and About. Only Learning options and Reset progress are built.
+- [ ] **Settings rows.** Reading voice, Text size, Sky, Share your window and About.
 
 ## v1: public launch
 
@@ -30,7 +30,7 @@ Still to build:
 
 ### 1. Sync across devices
 
-- [ ] A sync code in Settings, with no accounts. The design and tasks are in [production-plan.md](production-plan.md#6-sync-across-devices)
+- [x] A sync code in Settings, with no accounts. The design and tasks are in [production-plan.md](production-plan.md#6-sync-across-devices)
 
 ### 2. Streaks, badges, groups and leaderboards
 

@@ -8,6 +8,7 @@
     <string name="no_browser">Catechesis needs a web browser, such as Chrome</string>
     <string name="window">Your window</string>
     <string name="window_about">Your window, with a pane for every question. Drag its edges to resize it.</string>
+    <string name="live_icon">Icon with your window</string>
     <string name="window_tally">Your window: %s</string>
 
     <!-- The same colours as tailwind.config.ts. -->

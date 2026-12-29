@@ -2,12 +2,13 @@
 
 import { useRef, useState, type ReactNode } from 'react';
 import { useWide } from '@/lib/useWide';
-import { ArrowDownUp, ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, ChevronRight, History, Medal, Mic, MoreHorizontal, RefreshCw, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { MARK_LABELS, MARK_BLURBS, resetProgress, todayKey } from '@/lib/progressStore';
 import { clearSessions } from '@/lib/sessionStore';
 import { clearReports } from '@/lib/gradeReport';
 import { exportProgress, importProgress, parseProgressFile } from '@/lib/progressFile';
 import { saveFile } from '@/lib/saveFile';
+import { deleteSyncedCopy, syncState, turnOffSync } from '@/lib/sync';
 import { gradeAnswer } from '@/lib/scoring';
 import { catechism, catechismName } from '@/lib/catechism';
 import { MARK_STYLE } from './markStyles';
@@ -16,13 +17,15 @@ import { LearningOptions, Sheet } from './SettingsSheet';
 import { WordChips } from './WordChips';
 import { MicTest } from './MicTest';
 import { PrivacyPolicy } from './PrivacyPolicy';
+import { SyncPanel } from './SyncPanel';
 
-type Open = 'options' | 'grading' | 'backup' | 'mic' | 'privacy' | 'reset' | null;
+type Open = 'options' | 'grading' | 'sync' | 'backup' | 'mic' | 'privacy' | 'reset' | null;
 type Panel = Exclude<Open, null>;
 
 const TITLES: Record<Panel, string> = {
   options: 'Learning options',
   grading: 'How grading works',
+  sync: 'Sync across devices',
   backup: 'Export or import progress',
   mic: 'Microphone test',
   privacy: 'Privacy policy',
@@ -65,6 +68,7 @@ const GROUPS: [string, Row[]][] = [
       { id: 'options', label: 'Learning options', icon: MoreHorizontal },
       { id: 'grading', label: 'How grading works', icon: Medal },
       { page: 'history', label: 'Session history', icon: History },
+      { id: 'sync', label: 'Sync across devices', icon: RefreshCw },
       { id: 'backup', label: 'Export or import progress', icon: ArrowDownUp },
     ],
   ],
@@ -116,6 +120,7 @@ export function SettingsScreen({
 
   const reset = () => {
     if (!armed) return setArmed(true);
+    void deleteSyncedCopy(); // first, so a sync under way can't bring the progress back
     resetProgress();
     clearSessions();
     clearReports(); // they hold what was said
@@ -133,8 +138,14 @@ export function SettingsScreen({
     if (!file) return;
     try {
       const data = parseProgressFile(await file.text());
+      const replace = importMode.current === 'replace';
+      const synced = replace && !!syncState();
+      if (synced) turnOffSync(); // or the next sync would merge the replaced progress back in
       importProgress(data, importMode.current);
-      setImportMsg({ ok: true, text: importMode.current === 'replace' ? 'Your progress was replaced with the file.' : 'The file was merged into your progress.' });
+      setImportMsg({
+        ok: true,
+        text: !replace ? 'The file was merged into your progress.' : `Your progress was replaced with the file.${synced ? ' Sync was turned off on this device, to keep it that way.' : ''}`,
+      });
     } catch (e) {
       setImportMsg({ ok: false, text: (e as Error).message });
     }
@@ -172,6 +183,8 @@ export function SettingsScreen({
             </p>
           </>
         );
+      case 'sync':
+        return <SyncPanel shown={shown} />;
       case 'backup':
         return (
           <>
@@ -219,7 +232,7 @@ export function SettingsScreen({
       case 'reset':
         return (
           <>
-            <p className="mt-3 text-[15px] text-ink">Clears every pane of your {catechismName()} window, and its session history. Your progress in the {catechismName(true)} is kept.</p>
+            <p className="mt-3 text-[15px] text-ink">Clears every pane of your {catechismName()} window, and its session history. Your progress in the {catechismName(true)} is kept.{syncState() && ' The synced copy, which holds both catechisms, is deleted too; your other devices keep their own progress.'}</p>
             <button
               onClick={reset}
               className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-diff-bad text-base font-medium lg:max-w-[320px] ${

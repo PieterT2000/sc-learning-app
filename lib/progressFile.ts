@@ -53,7 +53,11 @@ const earlier = (a: string | null | undefined, b: string | null | undefined) => 
 function mergeQuestion(a: QuestionStats, b: QuestionStats): QuestionStats {
   // The same attempt in both files (the two came from one device) is kept once.
   const byKey = new Map<string, Attempt>();
-  for (const h of [...(a.history ?? []), ...(b.history ?? [])]) byKey.set(`${h.at}|${h.level}`, h);
+  for (const h of [...(a.history ?? []), ...(b.history ?? [])]) {
+    const key = `${h.at}|${h.level}`;
+    // One copy may have had its word chips dropped to save room.
+    if (h.chips || !byKey.has(key)) byKey.set(key, h);
+  }
   const history = [...byKey.values()].sort((x, y) => x.at.localeCompare(y.at));
   // Attempts from before history was kept can't be matched up, so the larger count of them is taken.
   const unkept = Math.max(a.attempts - (a.history?.length ?? 0), b.attempts - (b.history?.length ?? 0), 0);
@@ -89,7 +93,8 @@ export function mergeProgress(a: ProgressState, b: ProgressState): ProgressState
 
 /** Sessions are matched by id (their start time); where both have one, the one with more in it is kept. */
 export function mergeSessions(a: SessionRecord[], b: SessionRecord[]): SessionRecord[] {
-  const size = (s: SessionRecord) => s.runs.reduce((n, r) => n + r.events.length + 1, 0);
+  // A finished one counts for more than the same one unfinished.
+  const size = (s: SessionRecord) => s.runs.reduce((n, r) => n + r.events.length + 1 + (r.endedAt ? 0.1 : 0), s.endedAt ? 0.1 : 0);
   const byId = new Map(a.map((s) => [s.id, s]));
   for (const s of b) {
     const mine = byId.get(s.id);

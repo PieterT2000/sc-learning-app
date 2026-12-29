@@ -9,6 +9,9 @@ on:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # One run at a time on main, so an older merge can't finish last and replace a newer one on the live site.
+    concurrency:
+      group: ${{ github.event_name == 'push' && 'deploy' || github.run_id }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,13 +46,16 @@ jobs:
       - name: Grade report self-tests
         run: npm run test:report
 
+      - name: Sync self-tests
+        run: npm run test:sync
+
       # Runs `npm run build`, then packs the result for Cloudflare.
       - name: Build
         run: npx opennextjs-cloudflare build
 
-      # Off until the repository variable CLOUDFLARE_DEPLOY is set to "on" (docs/deployment.md).
+      # Every merge to main goes live once the checks above pass (docs/deployment.md).
       - name: Deploy to Cloudflare
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_DEPLOY == 'on'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: npx wrangler d1 migrations apply catechesis --remote && npx opennextjs-cloudflare deploy -- --keep-vars --var COMMIT_SHA:${{ github.sha }}
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

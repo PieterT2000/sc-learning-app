@@ -67,4 +67,4 @@ The page shows the list and links (stories 1–6 and 20–24). The others can be
 ## Later
 
 - The stats in stories 7–19 on a page of their own.
-- Sending session history to an account, with accounts and sync (see the roadmap). Until then it stays on the device.
+- Syncing session history across devices with a sync code (see the [production plan](production-plan.md#6-sync-across-devices)). Until then it stays on the device, unless exported to a file.

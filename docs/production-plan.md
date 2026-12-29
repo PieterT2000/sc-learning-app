@@ -62,8 +62,8 @@ Cloudflare's free plan serves the app's files without limit and allows 100,000 s
 - [x] Upgrade Next.js from 14 to 16 and React from 18 to 19. Next.js 14 has reached end of life, and Cloudflare's adapter no longer supports it
 - [x] Add the adapter (`@opennextjs/cloudflare`) and its config, `wrangler.jsonc` and `open-next.config.ts`
 - [x] On Cloudflare, read the caller's address from `CF-Connecting-IP` and count the minute limits with its rate limiter. The day limits are counted in memory, so there they barely hold; the OpenAI spend limit is the real stop
-- [x] A deploy step in CI, off until the repository variable `CLOUDFLARE_DEPLOY` is `on`
-- [ ] Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the repo's Actions secrets
+- [x] A deploy step in CI, run on every merge to `main`
+- [x] Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the repo's Actions secrets
 - [x] Add the HSTS header, which makes browsers always use HTTPS
 - [x] Add the keys as Worker secrets, one at a time with `npx wrangler secret put NAME`: `OPENAI_API_KEY` and `GOOGLE_TTS_KEY`
 - [x] For grade reports: turn on Email Routing for catechesis.co.uk, add the support Gmail as a destination address and click the link Cloudflare emails to it. No key is needed
@@ -80,7 +80,7 @@ Cloudflare's free plan serves the app's files without limit and allows 100,000 s
 2. Merge to `main`: the same checks, then deploy to the live site.
 3. Undo: `wrangler rollback` puts the previous version back.
 
-The Cloudflare token lives in GitHub's secrets, limited to this one Worker. The steps to turn it on are in [deployment.md](deployment.md).
+The Cloudflare token lives in GitHub's secrets, limited to this Cloudflare account and domain. The steps to set it up are in [deployment.md](deployment.md).
 
 ## 4. Launch checks and spending limits
 
@@ -146,27 +146,27 @@ UK data protection law gives extra protection to data that reveals religious bel
 
 - **Code:** 80 random bits from `crypto.getRandomValues`, written in 32 letters and digits that leave out I, L, O and U. Case, spaces and dashes are ignored when it is typed.
 - **Two values from the code**, both made on the device with the browser's Web Crypto (HKDF): the id the copy is stored under, and an AES-GCM key. The code and the key are never sent.
-- **What is sent:** the output of `exportProgress()`, compressed and then encrypted. The server can't read it. Learning options stay separate on each device.
+- **What is sent:** the output of `exportProgress()` for both catechisms, compressed and then encrypted. The server can't read it. Learning options stay separate on each device.
 - **Table (Cloudflare D1):** `id`, `data`, `version`, `updated_at`.
-- **Route (`/api/sync`):** GET, PUT and DELETE, with the id in a header so it stays out of logged addresses. It uses the same-site check and rate limit of the other routes.
+- **Route (`/api/sync`):** POST to read, PUT to save and DELETE, with the id in the `Authorization` header so it stays out of logs. Reading is a POST because browsers leave the `Origin` header, which the same-site check needs, off a GET. It uses the same-site check and rate limit of the other routes.
 - **A sync:** fetch the copy, merge it with `importProgress(file, 'merge')`, then send the result back with the version it started from. If another device wrote in between, the server answers 409, and the device fetches, merges and tries again.
 - **A deleted copy stays deleted:** a device that has synced before and finds no copy turns sync off. It must not upload its own, or a reset would be undone.
 - **Older app versions:** if the copy is in a format this version doesn't know, stop without writing and ask the person to reload the app.
 - **Size:** 50 attempts at every question compress to about 0.2 MB. The route refuses anything over 1 MB, below D1's 2 MB row limit; over that, the device leaves out the oldest word chips from what it sends (`dropOldChips`).
 - **Failure never interrupts practice.** Progress is saved on the device first, as now, and the sync row shows the error.
 
-D1's free database holds 500 MB, about 2,500 people at that heavy use. Decide what to do with long-unused copies when it reaches 400 MB.
+D1's free database holds 500 MB, about 2,500 people at that heavy use. At 400 MB the route refuses new copies and goes on updating existing ones; decide then what to do with long-unused copies.
 
 ### To build
 
 Needs step 3, since it uses D1.
 
-- [ ] The table, the route and its limits
-- [ ] `lib/sync.ts`: the code, encryption, and fetch, merge and send
-- [ ] The Settings row, and what Reset progress does when sync is on
-- [ ] `npm run test:sync`, added to CI: the code survives odd typing, encrypted data opens only with the right code, two devices writing at once lose nothing, and a deleted copy is not uploaded again
+- [x] The table, the route and its limits
+- [x] `lib/sync.ts`: the code, encryption, and fetch, merge and send
+- [x] The Settings row, and what Reset progress does when sync is on
+- [x] `npm run test:sync`, added to CI: the code survives odd typing, encrypted data opens only with the right code, two devices writing at once lose nothing, and a deleted copy is not uploaded again
 - [ ] Try it between an iPhone's home screen app and a computer, including offline
-- [ ] Update the privacy policy in the same release: it says progress never leaves the device
+- [x] Update the privacy policy in the same release
 
 ## 7. Search engines and AI answers
 

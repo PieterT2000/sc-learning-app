@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { OfflineBar } from '@/components/OfflineBar';
 import { WindowScreens } from '@/components/WindowScreens';
-import { openedByJumpIn, updateAndroidWidgets } from '@/lib/androidWidgets';
+import { openedByJumpIn, releaseMic, updateAndroidWidgets } from '@/lib/androidWidgets';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
@@ -14,6 +14,7 @@ import { savedCatechism, setCatechism, type CatechismId } from '@/lib/catechism'
 import { getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { clearReports } from '@/lib/gradeReport';
+import { SYNCED_EVENT, syncNow } from '@/lib/sync';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { beginRun, beginSession, endRun, endSession as closeSessionRecord, loadSessions, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
 
@@ -158,8 +159,23 @@ export default function Home() {
   // A session lasts until the practice screens are left for Home.
   useEffect(() => {
     if (view === 'home') closeSessionRecord();
+    if (view === 'home' || view === 'summary') void syncNow();
+    if (view !== 'session') releaseMic();
+  }, [view]);
+  useEffect(() => {
     if (view === 'home' || view === 'summary') void updateAndroidWidgets();
   }, [view, which]);
+  // The installed app is often still open from last time, so coming back to it counts as opening it.
+  useEffect(() => {
+    const onShow = () => document.visibilityState === 'visible' && void syncNow();
+    const onSynced = () => void updateAndroidWidgets();
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener(SYNCED_EVENT, onSynced);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener(SYNCED_EVENT, onSynced);
+    };
+  }, []);
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
   // Start buttons prime audio themselves in their tap, as they call this after their
@@ -192,7 +208,11 @@ export default function Home() {
   const atHome = useRef(true);
   atHome.current = view === 'home' && !layers.length;
   useEffect(() => {
-    void openedByJumpIn().then((yes) => yes && atHome.current && jumpIn(null));
+    void openedByJumpIn().then((yes) => {
+      if (!yes) return;
+      if (atHome.current) jumpIn(null);
+      else releaseMic();
+    });
     // Only as the app opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
