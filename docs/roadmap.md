@@ -27,11 +27,7 @@ Still to build:
 
 ## After v1
 
-### 1. Sync across devices
-
-- [x] A sync code in Settings, with no accounts. The design and tasks are in [production-plan.md](production-plan.md#6-sync-across-devices)
-
-### 2. Streaks, badges, groups and leaderboards
+### Streaks, badges, groups and leaderboards
 
 - [ ] Show streaks and badges (finished sessions are already counted in `localStorage`)
 - [ ] Groups joined by invite code
