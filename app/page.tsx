@@ -7,7 +7,7 @@ import { WindowScreens } from '@/components/WindowScreens';
 import { openedByJumpIn, releaseMic, updateAndroidWidgets } from '@/lib/androidWidgets';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
-import { askForTilt, warmOtherGlass } from '@/lib/windowGlass';
+import { askForTilt, warmOtherWindow } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
 import { catechismInUrl, pageInUrl, VIEW_URL } from '@/lib/pageUrl';
 import { useBackLayer } from '@/lib/useBackLayer';
@@ -35,7 +35,7 @@ const CATECHISMS: { id: CatechismId; name: string }[] = [
   { id: 'shorter', name: 'Shorter Catechism' },
 ];
 /** How far a finger must move sideways on Home to switch catechism, in pixels. */
-const SWIPE_PX = 60;
+const SWIPE_PX = 24;
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
@@ -142,8 +142,12 @@ export default function Home() {
 
   // Once the window has built itself, so the two don't compete.
   useEffect(() => {
-    const timer = setTimeout(warmOtherGlass, BUILD_DELAY_MS + BUILD_MS + 500);
-    return () => clearTimeout(timer);
+    let stop = () => {};
+    const timer = setTimeout(() => (stop = warmOtherWindow()), BUILD_DELAY_MS + BUILD_MS + 300);
+    return () => {
+      clearTimeout(timer);
+      stop();
+    };
   }, []);
 
   // Checked as the app opens; after that, only as a session starts (components/HandsFreeMode.tsx).
@@ -266,14 +270,16 @@ export default function Home() {
       onPointerDown={(e) => {
         swipe.current = view === 'home' && e.isPrimary ? { x: e.clientX, y: e.clientY, done: false } : null;
       }}
-      onPointerUp={(e) => {
+      // Switches as soon as the finger has gone far enough, without waiting for it to lift.
+      onPointerMove={(e) => {
         const s = swipe.current;
-        if (!s) return;
+        if (!s || s.done || !e.isPrimary || !e.buttons) return;
         const dx = e.clientX - s.x, dy = e.clientY - s.y;
         if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
         s.done = true;
         switchTo(dx < 0 ? 'shorter' : 'larger');
       }}
+      onPointerUp={() => setTimeout(() => (swipe.current = null))} // after the click that follows, if any
       // The click that ends a swipe mustn't also open the window or a link under the finger.
       onClickCapture={(e) => {
         if (swipe.current?.done) e.stopPropagation();

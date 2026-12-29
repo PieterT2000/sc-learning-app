@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { questionMark, type ProgressState } from '@/lib/progressStore';
 import { catechism } from '@/lib/catechism';
+import { isSliding } from '@/lib/pageTransition';
 import { octagonPaths } from '@/lib/octagonWindow';
-import { categories, covers, createGlass, currentTilt, listenForTilt, RADII, sections, total, type Glass } from '@/lib/windowGlass';
+import { categories, covers, currentTilt, listenForTilt, RADII, sections, total, windowPane, type Glass } from '@/lib/windowGlass';
 
 /**
  * The user's progress as a stained-glass window, round for the Shorter Catechism and an octagon for the Larger,
@@ -53,7 +54,7 @@ export function RoseWindow({
   /** Draw the glass this many times sharper, for a window zoomed in. */
   detail?: number;
 }) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const holderRef = useRef<HTMLDivElement>(null);
   const glass = useRef<Glass | null>(null);
   const openedOnPress = useRef(false);
   const [noGlass, setNoGlass] = useState(false);
@@ -63,9 +64,11 @@ export function RoseWindow({
 
   // Make the glass and draw it about 30 times a second.
   useEffect(() => {
-    const canvas = canvasRef.current!;
-    const g = createGlass(canvas);
-    if (!g) return setNoGlass(true);
+    const pane = windowPane();
+    if (!pane) return setNoGlass(true);
+    const { canvas, glass: g } = pane;
+    canvas.className = 'absolute inset-0 h-full w-full';
+    holderRef.current!.append(canvas);
     glass.current = g;
     listenForTilt();
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -83,6 +86,7 @@ export function RoseWindow({
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       if (start < 0) start = now + BUILD_DELAY_MS;
+      if (isSliding() && last) return; // one frame drawn with its progress, then still
       const busy = buildAt(now) < 1;
       if (!busy && now - last < 33) return; // every frame while it builds, else about 30 a second
       const dt = Math.min(0.1, (now - last) / 1000);
@@ -111,6 +115,7 @@ export function RoseWindow({
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      canvas.remove();
       glass.current = null;
     };
   }, []);
@@ -172,7 +177,7 @@ export function RoseWindow({
               }
         }
       >
-        <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
+        <div ref={holderRef} aria-hidden />
         {/* Only the octagon takes clicks, not the corners of its square. The clip is here, not on the whole window, where it would cut off the shadow. */}
         <svg viewBox="-100 -100 200 200" className={`absolute inset-0 h-full w-full ${octagon ? `pointer-events-auto ${OCTAGON_CLIP}` : ''}`} aria-hidden>
           {octagon && octagonPaths().map((o) =>

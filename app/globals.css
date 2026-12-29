@@ -169,15 +169,24 @@ html[data-nav='back']::view-transition-new(root) {
 }
 
 /*
- * Between the two catechisms' Home pages. The Larger's is on the left, so going to it everything moves right: the old
- * window rolls off that side as the new one rolls in from the other. The parts named here are animated one by one, so
- * the title and buttons glide to where they sit on the new page (its window is a different size), and the dot slides across.
+ * Between the two catechisms' Home pages. The Larger's is on the left, so going to it the windows slide right, one
+ * behind the other. The parts named here move one by one, so the title and buttons glide to where they sit on the new
+ * page (its window is a different size), and the dot slides across. Quick from the start, to keep up with the finger.
  */
 html[data-nav^='to-'] {
-  --roll: 1; /* which way: 1 is to the right */
+  --way: 1; /* 1 is to the right */
+  --far: 120%;
+  --faded: 1;
 }
 html[data-nav='to-shorter'] {
-  --roll: -1;
+  --way: -1;
+}
+/* On a wide screen the title and buttons are beside the window, in its way: it moves a little and fades instead. */
+@media (min-width: 1024px) {
+  html[data-nav^='to-'] {
+    --far: 8%;
+    --faded: 0;
+  }
 }
 html[data-nav^='to-'] [data-home='window'] { view-transition-name: home-window; }
 html[data-nav^='to-'] [data-home='title'] { view-transition-name: home-title; }
@@ -188,36 +197,22 @@ html[data-nav^='to-'] [data-home='dot'] { view-transition-name: home-dot; }
 html[data-nav^='to-']::view-transition-group(*),
 html[data-nav^='to-']::view-transition-old(*),
 html[data-nav^='to-']::view-transition-new(*) {
-  animation-duration: 0.7s;
-  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  animation-duration: 0.3s;
+  animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 html[data-nav^='to-']::view-transition-old(home-window) {
-  animation: roll-out 0.7s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation-name: window-out;
   mix-blend-mode: normal;
 }
 html[data-nav^='to-']::view-transition-new(home-window) {
-  animation: roll-in 0.7s cubic-bezier(0.4, 0, 0.2, 1) both; /* in step, so the windows never overlap */
+  animation-name: window-in;
   mix-blend-mode: normal;
 }
-@keyframes roll-out {
-  70% { opacity: 1; }
-  to { opacity: 0; transform: translateX(calc(var(--roll) * 120%)) rotate(calc(var(--roll) * 120deg)); }
+@keyframes window-out {
+  to { opacity: var(--faded); transform: translateX(calc(var(--way) * var(--far))); }
 }
-@keyframes roll-in {
-  from { opacity: 0; transform: translateX(calc(var(--roll) * -120%)) rotate(calc(var(--roll) * -120deg)); }
-  30% { opacity: 1; }
-}
-
-/* On a wide screen the title and buttons are beside the window, in its way: it turns where it is, one becoming the other. */
-@media (min-width: 1024px) {
-  html[data-nav^='to-']::view-transition-old(home-window) { animation-name: turn-out; }
-  html[data-nav^='to-']::view-transition-new(home-window) { animation-name: turn-in; }
-}
-@keyframes turn-out {
-  to { opacity: 0; transform: rotate(calc(var(--roll) * 90deg)) scale(0.8); }
-}
-@keyframes turn-in {
-  from { opacity: 0; transform: rotate(calc(var(--roll) * -90deg)) scale(0.8); }
+@keyframes window-in {
+  from { opacity: var(--faded); transform: translateX(calc(var(--way) * -1 * var(--far))); }
 }
 
 /* Medals on the session's result screen: metal only, no ribbon. No grade is an empty outline. */

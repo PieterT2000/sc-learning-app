@@ -9,7 +9,7 @@
  */
 import { lowestMedal, questionMark, type Mark, type ProgressState } from './progressStore';
 import { questionSets } from './questionSets';
-import { catechism, inCatechism } from './catechism';
+import { catechism, inCatechism, type CatechismId } from './catechism';
 import { OCT, panesIn, SIDES } from './octagonWindow';
 
 /** The current catechism's questions, petals (its categories) and petal pieces (its sections; the Larger's octagon has whole petals, so its categories again). */
@@ -435,10 +435,15 @@ function loadArt(m: Mark) {
   }));
 }
 // Dark parts of the drawing become the raised metal. 1024 square so the coin stays sharp when large.
+// Kept once made, as each switch between the catechisms makes a new window.
+const emblems = new Map<HTMLImageElement | null, HTMLCanvasElement>();
 function emblemCanvas(im: HTMLImageElement | null) {
-  const N = 1024;
+  const made = emblems.get(im);
+  if (made) return made;
+  const N = im ? 1024 : 1; // no coin: one clear pixel
   const c = document.createElement('canvas');
   c.width = c.height = N;
+  emblems.set(im, c);
   if (!im) return c;
   const x = c.getContext('2d', { willReadFrequently: true })!;
   const w = im.naturalWidth || N, h = im.naturalHeight || N, s = (N * 0.66) / Math.max(w, h);
@@ -475,12 +480,36 @@ function compile(gl: WebGLRenderingContext): WebGLProgram {
   return pr;
 }
 
-/** Compiles the other catechism's window in the background. The browser keeps the result, so the first switch to it starts at once. */
-export function warmOtherGlass(): void {
-  const gl = document.createElement('canvas').getContext('webgl');
-  if (!gl) return;
-  inCatechism(catechism === 'larger' ? 'shorter' : 'larger', () => compile(gl));
-  setTimeout(() => gl.getExtension('WEBGL_lose_context')?.loseContext(), 10_000);
+type Pane = { canvas: HTMLCanvasElement; glass: Glass };
+const panes: Partial<Record<CatechismId, Pane>> = {};
+
+/**
+ * The current catechism's window on a canvas of its own, to put on the page; null where WebGL isn't available. It is
+ * kept and handed out again, as making one takes long enough to hold up the switch between the catechisms.
+ */
+export function windowPane(): Pane | null {
+  const kept = panes[catechism];
+  if (kept && !kept.canvas.isConnected && !kept.canvas.getContext('webgl')?.isContextLost()) return kept;
+  const canvas = document.createElement('canvas');
+  const glass = createGlass(canvas);
+  if (!glass) return null;
+  const pane = { canvas, glass };
+  if (!kept?.canvas.isConnected) panes[catechism] = pane; // else the kept one is in use elsewhere on the page
+  return pane;
+}
+
+/** Makes the other catechism's window ahead, so the first switch to it starts at once. Returns a way to stop. */
+export function warmOtherWindow(): () => void {
+  const other = catechism === 'larger' ? 'shorter' : 'larger';
+  const gl = panes[other] ? null : document.createElement('canvas').getContext('webgl');
+  if (!gl) return () => {};
+  // Compiled in the background first, which the browser remembers: making the window straight away would freeze the page while it compiles.
+  inCatechism(other, () => compile(gl));
+  const timer = setTimeout(() => {
+    if (!panes[other]) inCatechism(other, windowPane)?.glass.draw(0);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }, 1500);
+  return () => clearTimeout(timer);
 }
 
 /** A WebGL window on this canvas, or null where WebGL isn't available. */
