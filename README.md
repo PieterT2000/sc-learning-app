@@ -113,6 +113,8 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays.
 
+Sync is optional and off by default. A random code links devices (`lib/sync.ts`): each one encrypts its progress with the code and keeps a shared copy in Cloudflare D1 through `/api/sync`. The code is never sent, so the server can't read the copy.
+
 **Retry** on a result asks the question again at once. The new answer replaces the earlier one in the session (the bar at the top, the review page and session history), and both are saved to the question's progress.
 
 **Reporting a grade.** The flag beside the ⓘ under a graded answer, on a result or on the review page, marks it without interrupting practice. The review page lists what is flagged, takes the grade it should have been, and Send emails them to support (`app/api/report`, `lib/gradeReport.ts`). Flags not sent are discarded on leaving the review page. The email holds the question, what was said or typed and both grades, which is enough to reproduce it, since grading is done by code. Cloudflare sends it (`send_email` in `wrangler.jsonc`), with no key, once the support address is a verified destination in Email Routing. It is not sent from `npm run dev` or any other host.
@@ -131,7 +133,7 @@ To try it, run `npm run build && npm start` and open the site; `npm run dev` has
 
 ```
 app/          pages, layout, icons, manifest.ts (the web app manifest), privacy/ (the privacy policy)
-app/api/      transcribe (OpenAI), report (grade reports), tts (Google voice),
+app/api/      transcribe (OpenAI), report (grade reports), tts (Google voice), sync (copies for other devices),
               dev/stt (the speech-to-text lab, see above)
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets

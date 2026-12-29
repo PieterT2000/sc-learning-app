@@ -52,13 +52,26 @@ export function PrivacyPolicy() {
 
       <Section title="Kept on device">
         <p>
-          Your progress, session history and settings are stored in your browser and never leave your device. Reset progress in Settings, or clear
-          this site&rsquo;s data in your browser to delete everything.
+          Your progress, session history and settings are stored in your browser, and stay on your device unless you turn on sync. Reset progress in
+          Settings, or clear this site&rsquo;s data in your browser to delete everything.
         </p>
         <p>
           The Android app also keeps a picture of your window, how many questions you have answered and your next recommended questions on
           your phone, for its home-screen widgets.
           Uninstalling the app deletes them.
+        </p>
+      </Section>
+
+      <Section title="If you turn on sync">
+        <p>
+          Sync is off until you turn it on in Settings. It keeps a copy of your progress and session history with{' '}
+          <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>, so your other devices can use it. The copy is encrypted on
+          your device with your sync code, which is never sent, so we can&rsquo;t read it. It has no name or email address attached. We can see only its
+          size and when it last changed.
+        </p>
+        <p>
+          The copy is kept until you delete it: tap &ldquo;Delete synced copy&rdquo; or reset your progress in Settings. Turning sync off on one device,
+          or clearing your browser&rsquo;s data, does not delete it. Without the code we can&rsquo;t tell which copy is yours, so we can&rsquo;t delete it for you.
         </p>
       </Section>
 
