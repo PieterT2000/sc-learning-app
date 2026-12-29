@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { gradeAnswer, LEVEL_BLURBS, LEVEL_LABELS, type Grade, type Level } from '@/lib/scoring';
+import { LINES } from '@/lib/recordedSpeech';
 import { resultUtterances, spokenParts } from '@/lib/resultSpeech';
 import { getSupportedMimeType, extensionForMimeType, labelAudio } from '@/lib/audioFormat';
 import { checkOffline } from '@/lib/connection';
@@ -95,9 +96,6 @@ export function DockButton({
     </button>
   );
 }
-
-/** Read out on the review page when every question in the session was answered. */
-export const SESSION_DONE_LINE = "That's this session's questions done. Nicely done.";
 
 /** One segment per question in session order, coloured by the grade given this session. */
 export const GradeBar = memo(function GradeBar({
@@ -637,12 +635,12 @@ export function HandsFreeMode({
     if (noAnswerCountRef.current >= 2) {
       setTypeFallback(true);
       startTyping(false); // leaves "Try speaking again" in view
-      await speak('Still not catching that. You can type the answer instead.');
+      await speak(LINES.typeInstead);
       return;
     }
     setPhase('no-answer');
     const turn = turnRef.current;
-    await speak("I didn't catch that. Let's try again.");
+    await speak(LINES.noAnswer);
     if (!activeRef.current || turn !== turnRef.current) return; // skipped meanwhile
     await goToQuestion(currentIndexRef.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -653,7 +651,7 @@ export function HandsFreeMode({
     logEvent({ kind: 'too-long', q: questions[currentIndexRef.current].id });
     setPhase('too-long');
     const turn = turnRef.current;
-    await speak("That went over two minutes, so let's try the question again. Next time, you can tap the screen to pause and have a think.");
+    await speak(LINES.tooLong);
     if (!activeRef.current || turn !== turnRef.current) return; // skipped meanwhile
     await moveRef.current('restart', () => goToQuestion(currentIndexRef.current));
   }, [goToQuestion, questions]);
@@ -678,7 +676,7 @@ export function HandsFreeMode({
       reportRef.current = { questionId: q.id, transcript: answerText, level: scored.level, typed: box };
       setFlagged(isFlagged(reportRef.current));
       // The review page reads this out on arrival: fetch it now so it starts at once.
-      if (currentIndexRef.current === questions.length - 1) prefetchSpeech(SESSION_DONE_LINE);
+      if (currentIndexRef.current === questions.length - 1) prefetchSpeech(LINES.sessionDone);
 
       // The medal sits in the middle a moment, then makes room for the chips.
       const detail = settings.feedbackLevel !== 'none';
@@ -692,6 +690,8 @@ export function HandsFreeMode({
       skipRequestedRef.current = false;
 
       const utterances = resultUtterances(scored, q.answer, spokenParts(settings));
+      // The feedback takes Google a second or two, so it is fetched while the grade is said.
+      utterances.forEach((u) => prefetchSpeech(u.text, u));
 
       for (const u of utterances) {
         if (!current() || skipRequestedRef.current) break;

@@ -49,6 +49,9 @@ jobs:
       - name: Sync self-tests
         run: npm run test:sync
 
+      - name: Recorded voice self-tests
+        run: npm run test:voice
+
       # Runs `npm run build`, then packs the result for Cloudflare.
       - name: Build
         run: npx opennextjs-cloudflare build

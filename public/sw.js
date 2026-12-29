@@ -8,11 +8,12 @@
  *   - /_next/static/*: cache first. Every file name carries a hash of its
  *     contents, so a saved copy never goes stale. The question text
  *     (lib/seed.json) and the grading dictionary are inside these scripts.
+ *   - /voice/*: the recorded lines, cache first, in a cache of their own. A changed line has a new file name.
  *   - images, fonts and other files from /public: served from the saved copy
  *     while a fresh one is fetched for next time.
  *
- * What it never touches: /api/* (speech, feedback and the reading voice always
- * go to the network and are never stored), other sites, and anything that
+ * What it never touches: /api/* (speech-to-text and lines read live always go to
+ * the network and are never stored), other sites, and anything that
  * isn't a GET.
  *
  * Once a page has loaded, it sends the list of files it runs on, with every
@@ -21,11 +22,12 @@
  * just after a deploy leaves the older version whole. So one visit online is
  * enough to use the app offline. Speaking an answer still needs a connection.
  *
- * To drop everything users have saved, change VERSION.
+ * To drop everything users have saved, change VERSION. To drop only the recordings, change VOICE.
  */
 const VERSION = 'v1';
 const PAGES = `catechesis-pages-${VERSION}`;
 const ASSETS = `catechesis-assets-${VERSION}`;
+const VOICE = 'catechesis-voice-v1'; // ponytail: clips of reworded lines stay until this is changed
 const MAX_ASSETS = 250; // oldest are dropped past this, so old deploys' scripts don't pile up
 const PAGE_TIMEOUT_MS = 2000;
 
@@ -36,7 +38,7 @@ self.addEventListener('install', () => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
-      const keep = [PAGES, ASSETS];
+      const keep = [PAGES, ASSETS, VOICE];
       for (const name of await caches.keys()) {
         if (name.startsWith('catechesis-') && !keep.includes(name)) await caches.delete(name);
       }
@@ -56,6 +58,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(pageFirstFromNetwork(request, url));
   } else if (url.pathname.startsWith('/_next/static/')) {
     event.respondWith(assetFromCache(request));
+  } else if (url.pathname.startsWith('/voice/')) {
+    event.respondWith(voiceFromCache(request));
   } else if (isPublicFile(request, url)) {
     event.respondWith(assetThenRefresh(event, request));
   }
@@ -63,6 +67,7 @@ self.addEventListener('fetch', (event) => {
 });
 
 self.addEventListener('message', (event) => {
+  if (event.data?.type === 'save-voice') event.waitUntil(saveVoice(event.data.files));
   if (event.data?.type === 'save') event.waitUntil(save(event.data.page, event.data.files));
 });
 
@@ -137,6 +142,20 @@ async function assetFromCache(request) {
     await trim(cache);
   }
   return response;
+}
+
+async function voiceFromCache(request) {
+  const cache = await caches.open(VOICE);
+  const saved = await cache.match(request);
+  if (saved) return saved;
+  const response = await fetch(request);
+  if (storable(response)) await cache.put(request, response.clone());
+  return response;
+}
+
+// One at a time, so a session starting meanwhile isn't slowed. Whatever a lost connection leaves out is saved next time.
+async function saveVoice(files) {
+  for (const file of files) await voiceFromCache(new Request(file));
 }
 
 async function assetThenRefresh(event, request) {
