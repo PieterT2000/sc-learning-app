@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { OfflineBar } from '@/components/OfflineBar';
+import { BUILD_DELAY_MS, BUILD_MS } from '@/components/RoseWindow';
 import { WindowScreens } from '@/components/WindowScreens';
 import { openedByJumpIn, releaseMic, updateAndroidWidgets } from '@/lib/androidWidgets';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
-import { askForTilt } from '@/lib/windowGlass';
+import { askForTilt, warmOtherGlass } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
 import { catechismInUrl, pageInUrl, VIEW_URL } from '@/lib/pageUrl';
 import { useBackLayer } from '@/lib/useBackLayer';
@@ -51,7 +52,7 @@ export default function Home() {
     goTo(() => {
       setCatechism(id);
       setWhich(id);
-    }, id === 'shorter' ? 'forward' : 'back');
+    }, id === 'larger' ? 'to-larger' : 'to-shorter');
   };
   const swipe = useRef<{ x: number; y: number; done: boolean } | null>(null);
   const [sessionTitle, setSessionTitle] = useState('');
@@ -137,6 +138,12 @@ export default function Home() {
       cancelled = true;
       clearTimeout(timer);
     };
+  }, []);
+
+  // Once the window has built itself, so the two don't compete.
+  useEffect(() => {
+    const timer = setTimeout(warmOtherGlass, BUILD_DELAY_MS + BUILD_MS + 500);
+    return () => clearTimeout(timer);
   }, []);
 
   // Checked as the app opens; after that, only as a session starts (components/HandsFreeMode.tsx).
@@ -309,7 +316,7 @@ export default function Home() {
               onClick={() => switchTo(c.id)}
               className="flex h-6 w-6 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
             >
-              <span className={`h-2 w-2 rounded-full ${c.id === which ? 'bg-accent' : 'bg-line'}`} />
+              <span data-home={c.id === which ? 'dot' : undefined} className={`h-2 w-2 rounded-full ${c.id === which ? 'bg-accent' : 'bg-line'}`} />
             </button>
           ))}
         </nav>
