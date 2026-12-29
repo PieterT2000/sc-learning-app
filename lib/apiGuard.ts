@@ -1,5 +1,5 @@
 /**
- * Limits on the routes that spend money or a monthly allowance (speech-to-text, the Google voice), so a script can't use them up:
+ * Limits on the routes that spend money or a monthly allowance or store something (speech-to-text, the Google voice, sync), so a script can't use them up:
  *
  *  - Only the app's own pages may call them: a POST must carry an Origin header matching the site.
  *    This stops other websites using them through a visitor's browser; a script can fake the header,
@@ -29,6 +29,8 @@ export const LIMITS = {
   answers: { perMinute: 60, perDay: 2000 },
   tts: { perMinute: 120, perDay: 4000 },
   lab: { perMinute: 10, perDay: 200 },
+  // A sync is two or three calls, as the app opens and as each session ends.
+  sync: { perMinute: 90, perDay: 3000 },
   // Each call is one email to support, out of an allowance of about 100 a day for everyone.
   report: { perMinute: 5, perDay: 30 },
 } satisfies Record<string, Limit>;

@@ -29,7 +29,7 @@ Still to build:
 
 ### 1. Sync across devices
 
-- [ ] A sync code in Settings, with no accounts. The design and tasks are in [production-plan.md](production-plan.md#6-sync-across-devices)
+- [x] A sync code in Settings, with no accounts. The design and tasks are in [production-plan.md](production-plan.md#6-sync-across-devices)
 
 ### 2. Streaks, badges, groups and leaderboards
 

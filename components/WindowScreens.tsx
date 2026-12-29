@@ -16,6 +16,7 @@ import {
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { areasTitle, idsForQuestionSet, QUESTION_SETS, questionSetById, wholeAreas } from '@/lib/questionSets';
 import { loadSessions } from '@/lib/sessionStore';
+import { SYNCED_EVENT } from '@/lib/sync';
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
@@ -245,12 +246,19 @@ export function WindowScreens({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress === null]);
 
-  // localStorage is client-only; read after mount.
+  // localStorage is client-only; read after mount, and again when a sync brings in progress from another device.
   useEffect(() => {
-    const loaded = loadProgress();
-    setProgress(loaded);
-    setJump(recommendJumpIn(loaded, loadSessions()));
-    return () => clearInterval(playTimer.current);
+    const read = () => {
+      const loaded = loadProgress();
+      setProgress(loaded);
+      setJump(recommendJumpIn(loaded, loadSessions()));
+    };
+    read();
+    window.addEventListener(SYNCED_EVENT, read);
+    return () => {
+      window.removeEventListener(SYNCED_EVENT, read);
+      clearInterval(playTimer.current);
+    };
   }, []);
 
   // Back from the review page: the title fades in, the window grows into place, the
