@@ -93,7 +93,7 @@ The Cloudflare token lives in GitHub's secrets, limited to this Cloudflare accou
 | 100 | 13,000 | $16 |
 | 500 | 65,000 | $78 |
 
-**The Google voice is free up to about 300 regular learners.** Its 4 million free WaveNet characters a month cover roughly 40,000 answers, at about 100 characters each for the question and feedback. Google would then charge $4 per million, so the app counts the characters and switches to the browser's voice at 3.9 million. All 107 questions together are only 4,875 characters, so record them once and ship them as files: this roughly halves the use, starts faster and works offline.
+**The Google voice is free up to about 550 regular learners.** Its 4 million free WaveNet characters a month go only on feedback, at about 55 characters an answer: the questions, answers, grades and prompts are recorded once and shipped as files, which also start faster and work offline. Google would then charge $4 per million, so the app counts the characters and switches to the browser's voice at 3.9 million.
 
 - [ ] David invites John to the OpenAI organisation as a second **Owner** (Settings → People → Members). Each signs in as themselves, and both can see usage and billing and change limits. Don't share a password
 - [ ] Create a project for the live app with its own key, so its spending is separate from testing
@@ -101,7 +101,7 @@ The Cloudflare token lives in GitHub's secrets, limited to this Cloudflare accou
 - [ ] Add an alert at half the limit, so there is time to raise it
 - [ ] Create a Google Cloud project owned by John and David, with billing on, the Cloud Text-to-Speech API enabled, an API key restricted to that API, and a budget alert at $1. David is added as an Owner of the project and an administrator of its billing account
 - [x] Stop the Google voice before its free characters run out
-- [ ] Record the 107 questions as audio files
+- [x] Record the questions, answers, grades and prompts as audio files
 - [ ] Turn on Cloudflare Web Analytics (free, no cookies) and mention it in the privacy policy
 - [ ] Finish the roadmap's v1 list: first-run screen, real phones, grading dictionary review
 

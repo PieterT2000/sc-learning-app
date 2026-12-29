@@ -45,13 +45,13 @@ OPENAI_API_KEY=sk-...
 
 If OpenAI fails, the app switches to typing. To try other models, set `STT_PROVIDERS` to a comma-separated list of the names in `lib/stt/providers.ts`; each is tried in turn.
 
-**Google Cloud Text-to-Speech (optional)** for a British reading voice (WaveNet B); without it the app uses the browser's voice. In the [Google Cloud console](https://console.cloud.google.com), create a project, turn on billing, enable the **Cloud Text-to-Speech API**, then create an API key restricted to that API.
+**Google Cloud Text-to-Speech (optional)** for the British reading voice (WaveNet B); without it only the recorded lines use it, and the browser's voice reads the rest. In the [Google Cloud console](https://console.cloud.google.com), create a project, turn on billing, enable the **Cloud Text-to-Speech API**, then create an API key restricted to that API.
 
 ```
 GOOGLE_TTS_KEY=<your key>
 ```
 
-Google gives 4 million characters a month free and charges past that. On the live site, `lib/voiceAllowance.ts` counts them in a Cloudflare database and switches to the browser's voice before they run out. `npm run dev` doesn't count, so use a separate project's key there.
+Google gives 4 million WaveNet characters a month free and charges $4 a million past that. On the live site, `lib/voiceAllowance.ts` counts them in a Cloudflare database and switches to the browser's voice before they run out. `npm run dev` doesn't count, so use a separate project's key there.
 
 ### Speech-to-text lab
 
@@ -84,7 +84,8 @@ npm run build
 ### Speech
 
 - **Listening:** OpenAI `gpt-transcribe` turns speech into text (`app/api/transcribe`, `lib/stt/`). After a rate limit, an error or 8 seconds the route gives up, and the app switches to typing. The hard words for a question are sent as vocabulary hints. `lib/transcriptCleanup.ts` removes phrases Whisper invents during silence ("Subtitles by the Amara.org community").
-- **Reading aloud:** Google Cloud Text-to-Speech (`app/api/tts`). If Google fails or the month's free characters are used up, the app switches to the browser's voice and the session carries on.
+- **Reading aloud:** Google's WaveNet B voice. Lines that never change (the questions, answers, grades and prompts) are recordings in `public/voice` (`lib/recordedSpeech.ts`). Feedback, which depends on the answer, is read live by Google (`app/api/tts`). If Google fails or the month's free characters are used up, the browser's voice reads the feedback and the session carries on.
+- **Changing what is recorded:** after changing a question, an answer, a fixed line, a pause or the voice, run `npm run record-voice` with `GOOGLE_TTS_KEY` in `.env.local`. It records only what is missing and deletes what is no longer used. `npm run test:voice` fails until that is done.
 - **Long answers:** the mic stays open for at most 2 minutes for one answer, not counting time paused by tapping the middle (`maxRecordingMs` in `lib/handsFreeConfig.ts`). After 1 minute a note says a tap pauses, and for the last 10 seconds a note counts down. At 2 minutes the recording is thrown away without being sent and the question is asked again. `/api/transcribe` refuses recordings over 2 MB, so a long recording can't be sent another way to run up the speech-to-text bill.
 - **No mic or no speech service:** if mic permission is denied, no speech service can be reached, or two attempts in a row catch nothing, the session switches to a box for typing the answer. The browser's own speech recognition is not used as a fallback, because it gets archaic words wrong.
 
@@ -123,9 +124,9 @@ Sync is optional and off by default. A random code links devices (`lib/sync.ts`)
 
 ### Install and offline
 
-The app is a PWA: `app/manifest.ts` makes it installable (Add to Home Screen on a phone, Install in a desktop browser), and `public/sw.js` is a small hand-written service worker, registered only in production builds (`components/RegisterServiceWorker.tsx`). One visit online saves the whole app: the page, every screen's scripts (which hold the questions, the grading dictionary and the proof texts) and the images. With no connection it opens from that copy at once, and the catechism, the window, progress and typed practice all work. Pages are fetched from the network first, so a new deploy shows at once; if the network takes over 2 seconds, the saved copy opens instead.
+The app is a PWA: `app/manifest.ts` makes it installable (Add to Home Screen on a phone, Install in a desktop browser), and `public/sw.js` is a small hand-written service worker, registered only in production builds (`components/RegisterServiceWorker.tsx`). One visit online saves the whole app: the page, every screen's scripts (which hold the questions, the grading dictionary and the proof texts), the images and most of the recorded lines. With no connection it opens from that copy at once, and the catechism, the window, progress and typed practice all work. Pages are fetched from the network first, so a new deploy shows at once; if the network takes over 2 seconds, the saved copy opens instead.
 
-**Offline mode** (`lib/connection.ts`). The app checks for a connection as it opens and as each practice session starts, and not in between. Without one, a bar across the top of Home says so (`components/OfflineBar.tsx`), answers are typed and the browser's voice reads aloud, because speech-to-text and the Google voice go through `/api/*`, which the worker never stores. The Answering setting is not changed, so the next session that starts with a connection goes back to it. To clear what users have saved, change `VERSION` at the top of `public/sw.js`.
+**Offline mode** (`lib/connection.ts`). The app checks for a connection as it opens and as each practice session starts, and not in between. Without one, a bar across the top of Home says so (`components/OfflineBar.tsx`), answers are typed and the browser's voice reads the feedback, because speech-to-text and the live Google voice go through `/api/*`, which the worker never stores. The recorded questions, grades and prompts still play: the worker saves them on the first visit, and each recorded answer once it has been played. The Answering setting is not changed, so the next session that starts with a connection goes back to it. To clear what users have saved, change `VERSION` at the top of `public/sw.js`.
 
 To try it, run `npm run build && npm start` and open the site; `npm run dev` has no service worker. In Chrome's DevTools, Application → Manifest shows installability, and Network → Offline tests it.
 
@@ -139,6 +140,7 @@ components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets
 lib/stt/      the speech-to-text services the lab compares, and the hints sent to them
 lib/seed.json all 107 questions and answers
+public/voice/ the recorded lines (made by scripts/record-voice.ts)
 lib/scripture.json  scripture references with KJV verses, for the Catechism page
 android/      the Android app: opens the site in Chrome and adds two home-screen widgets
 migrations/   the Cloudflare database's tables (the reading voice's monthly count)

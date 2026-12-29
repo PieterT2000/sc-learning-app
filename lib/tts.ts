@@ -1,11 +1,12 @@
 /**
  * Text-to-speech for the hands-free loop.
  *
- * Primary path: POST the text to `/api/tts`, which renders it with Google
- * Cloud Text-to-Speech (a British voice) and returns an MP3 we play through a single reused <audio> element.
+ * First choice: lines that never change (questions, answers, grades) are recordings shipped with the app
+ * (lib/recordedSpeech.ts). Anything else is POSTed to `/api/tts`, which renders it with Google Cloud
+ * Text-to-Speech in the same voice. Both are MP3s played through a single reused <audio> element.
  *
  * Fallback path: the browser's built-in `speechSynthesis`. Used automatically
- * whenever the server route is unconfigured or past its monthly allowance (HTTP 501), errors, or the audio
+ * whenever there is no recording and the server route is unconfigured or past its monthly allowance (HTTP 501), errors, or the audio
  * fails to play (e.g. an iOS autoplay block). Callers don't need to know which
  * path ran - `speak()` resolves when the utterance finishes either way, and
  * resolves silently if neither path can produce sound (the question is always
@@ -13,6 +14,8 @@
  */
 
 import { isOffline } from './connection';
+import { DEFAULT_RATE } from './googleVoice';
+import { recordedPath } from './recordedSpeech';
 import { commasAroundQuotes } from './speechPauses';
 
 export function isSpeechSynthesisSupported(): boolean {
@@ -68,7 +71,7 @@ function speakWithWebSpeech(text: string, rate: number): Promise<void> {
   });
 }
 
-// --- Google voice, through the server ------------------------------------------------
+// --- recorded lines, and the Google voice through the server ------------------------------------------------
 
 // Once the route reports it's unconfigured or used up (501) there's no point asking again
 // this session - go straight to the browser voice.
@@ -137,8 +140,8 @@ function cacheKey(text: string, rate: number): string {
 // instead of fetching the same clip again.
 const inflight = new Map<string, Promise<string | null>>();
 
-function fetchServerAudioUrl(text: string, rate: number): Promise<string | null> {
-  if (serverTtsDisabled || typeof window === 'undefined') return Promise.resolve(null);
+function fetchAudioUrl(text: string, rate: number): Promise<string | null> {
+  if (typeof window === 'undefined') return Promise.resolve(null);
 
   const key = cacheKey(text, rate);
   const cached = audioCache.get(key);
@@ -148,32 +151,37 @@ function fetchServerAudioUrl(text: string, rate: number): Promise<string | null>
     return Promise.resolve(cached);
   }
 
-  if (isOffline()) return Promise.resolve(null); // the browser's voice at once, not after a request that can't work
-
   let pending = inflight.get(key);
   if (!pending) {
-    pending = renderClip(text, rate, key).finally(() => inflight.delete(key));
+    pending = fetchClip(text, rate, key).finally(() => inflight.delete(key));
     inflight.set(key, pending);
   }
   return pending;
 }
 
-async function renderClip(text: string, rate: number, key: string): Promise<string | null> {
+/** The line's recording, or null if it has none or it can't be fetched. Offline, the service worker has it. */
+async function fetchRecording(text: string, rate: number): Promise<ArrayBuffer | null> {
+  const path = recordedPath(text, rate);
+  if (!path) return null;
+  const res = await fetch(path).catch(() => null);
+  return res?.ok ? res.arrayBuffer() : null;
+}
+
+async function renderLive(text: string, rate: number): Promise<ArrayBuffer | null> {
+  if (serverTtsDisabled || isOffline()) return null; // the browser's voice at once, not after a request that can't work
+  const res = await fetch('/api/tts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text, rate }),
+  });
+  if (res.status === 501) serverTtsDisabled = true; // not configured or used up - stop trying
+  return res.ok ? res.arrayBuffer() : null; // after any other error, the next call tries again
+}
+
+async function fetchClip(text: string, rate: number, key: string): Promise<string | null> {
   try {
-    const res = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text, rate }),
-    });
-
-    if (res.status === 501) {
-      serverTtsDisabled = true; // not configured or used up - stop trying
-      return null;
-    }
-    if (!res.ok) return null; // transient upstream error - retry next call
-
-    const buf = await res.arrayBuffer();
-    if (!buf.byteLength) return null;
+    const buf = (await fetchRecording(text, rate)) ?? (await renderLive(text, rate));
+    if (!buf?.byteLength) return null;
 
     const url = URL.createObjectURL(new Blob([buf], { type: 'audio/mpeg' }));
     audioCache.set(key, url);
@@ -361,26 +369,26 @@ export function speechLevel(): number {
 
 /**
  * Fetches a clip ahead of time so a later `speak()` of the same text and rate
- * starts at once. Does nothing on the browser voice path.
+ * starts at once.
  */
 export function prefetchSpeech(text: string | undefined, opts: { rate?: number } = {}): void {
   const trimmed = text?.trim();
-  if (trimmed) void fetchServerAudioUrl(trimmed, opts.rate ?? 0.95);
+  if (trimmed) void fetchAudioUrl(trimmed, opts.rate ?? DEFAULT_RATE);
 }
 
 /**
- * Speaks text aloud, resolving once speech finishes. Tries the Google route
- * first, then the browser voice. Resolves immediately (without throwing) if
+ * Speaks text aloud, resolving once speech finishes. Tries the recording, then the Google
+ * route, then the browser voice. Resolves immediately (without throwing) if
  * nothing can produce sound, or if abortSpeech() is called mid-utterance.
  */
 export async function speak(text: string, opts: { rate?: number } = {}): Promise<void> {
-  const rate = opts.rate ?? 0.95;
+  const rate = opts.rate ?? DEFAULT_RATE;
   const trimmed = text?.trim();
   if (!trimmed) return;
   const gen = ++speakGeneration;
 
-  if (typeof window !== 'undefined' && !serverTtsDisabled) {
-    const url = await fetchServerAudioUrl(trimmed, rate);
+  if (typeof window !== 'undefined') {
+    const url = await fetchAudioUrl(trimmed, rate);
     if (gen !== speakGeneration) return; // aborted while fetching
     if (url) {
       const ok = await playUrl(url);

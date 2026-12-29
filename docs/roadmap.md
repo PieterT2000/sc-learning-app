@@ -15,7 +15,7 @@ Still to design:
 
 Still to build:
 
-- [ ] **Settings rows.** Reading voice, Text size, Sky, Share your window and About.
+- [ ] **Settings rows.** Text size, Sky, Share your window and About.
 
 ## v1: public launch
 

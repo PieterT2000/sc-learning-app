@@ -5,6 +5,7 @@ import { ChevronDown, CircleAlert, CircleCheck, Copy, Loader, Mail, Volume2 } fr
 import { extensionForMimeType, getSupportedMimeType } from '@/lib/audioFormat';
 import { HANDS_FREE_CONFIG as CFG } from '@/lib/handsFreeConfig';
 import { describeWhen, loadMicTest, saveMicTest, type MicTestResult } from '@/lib/micTestStore';
+import { LINES } from '@/lib/recordedSpeech';
 import { mailtoLink, SUPPORT_EMAIL } from '@/lib/support';
 import { abortSpeech, primeVoices, speak } from '@/lib/tts';
 import { startVoiceActivityMonitor } from '@/lib/voiceActivity';
@@ -262,16 +263,16 @@ export function MicTest() {
       const spokeAt = performance.now();
       let browserVoice = false;
       const poll = setInterval(() => (browserVoice ||= !!window.speechSynthesis?.speaking), 100);
-      await speak('Now say it a second time.');
+      await speak(LINES.micSecond);
       clearInterval(poll);
       stillHere();
-      log(`Read aloud in ${Math.round(performance.now() - spokeAt)} ms with the ${browserVoice ? 'browser' : 'server'} voice; mic now ${trackState(first)}`);
+      log(`Read aloud in ${Math.round(performance.now() - spokeAt)} ms with the ${browserVoice ? 'browser' : 'app'} voice; mic now ${trackState(first)}`);
       const { blob: after, silent: afterSilent } = await listen(first, '2 of 3');
       first.getTracks().forEach((t) => t.stop());
 
       // 3. A new microphone stream opened after the speech.
       setStep('again', 'run');
-      await speak('And once more.');
+      await speak(LINES.micThird);
       stillHere();
       const second = await open('New mic after speech');
       const fresh = second ? await listen(second, '3 of 3') : null;

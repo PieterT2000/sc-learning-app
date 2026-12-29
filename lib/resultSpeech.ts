@@ -1,3 +1,4 @@
+import { ANSWER_RATE, answerLine } from './recordedSpeech';
 import { briefVerdict, type Grade } from './scoring';
 import type { Settings } from './progressStore';
 
@@ -38,7 +39,7 @@ export function resultUtterances(grade: Grade, correctAnswer: string, say: Spoke
   }
 
   if (say.correct || (say.tip && grade.answerAsFeedback)) {
-    utterances.push({ text: `The answer is. ${correctAnswer}`, rate: 0.9 });
+    utterances.push({ text: answerLine(correctAnswer), rate: ANSWER_RATE });
   }
 
   return utterances;
