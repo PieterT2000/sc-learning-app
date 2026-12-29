@@ -11,7 +11,6 @@ import android.os.Bundle;
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsCallback;
 import androidx.browser.customtabs.CustomTabsClient;
-import androidx.browser.customtabs.CustomTabsService;
 import androidx.browser.customtabs.CustomTabsServiceConnection;
 import androidx.browser.customtabs.CustomTabsSession;
 import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
@@ -29,7 +28,7 @@ public class LaunchActivity extends Activity {
 
     private Uri site;
     private CustomTabsSession session;
-    private boolean bound, launched, trusted, loaded;
+    private boolean bound, launched;
 
     @Override
     protected void onCreate(Bundle saved) {
@@ -89,13 +88,12 @@ public class LaunchActivity extends Activity {
         @Override
         public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {
             if (launched || isFinishing()) return; // the browser restarted
-            client.warmup(0); // needed before validateRelationship
+            client.warmup(0); // needed before a message channel can be opened
             session = client.newSession(callback);
             if (session == null) {
                 openInBrowser();
                 return;
             }
-            session.validateRelationship(CustomTabsService.RELATION_USE_AS_ORIGIN, site, null);
             int colour = getColor(R.color.page);
             new TrustedWebActivityIntentBuilder(page())
                 .setDefaultColorSchemeParams(new CustomTabColorSchemeParams.Builder()
@@ -111,24 +109,13 @@ public class LaunchActivity extends Activity {
         public void onServiceDisconnected(ComponentName name) {}
     };
 
-    /** Asks for the message channel once the browser has checked the app belongs to the site and the page has loaded. */
-    private void openChannel() {
-        if (trusted && loaded) session.requestPostMessageChannel(site, site, new Bundle());
-    }
-
     // Called on the main thread.
     private final CustomTabsCallback callback = new CustomTabsCallback() {
         @Override
-        public void onRelationshipValidationResult(int relation, Uri origin, boolean result, Bundle extras) {
-            trusted = result;
-            openChannel();
-        }
-
-        @Override
         public void onNavigationEvent(int event, Bundle extras) {
-            if (event != NAVIGATION_FINISHED) return;
-            loaded = true;
-            openChannel();
+            // Once for each page load, and nowhere else: a new channel closes the one before, with anything the page is
+            // still preparing to send on it. The browser first checks that the app belongs to the site.
+            if (event == NAVIGATION_FINISHED) session.requestPostMessageChannel(site, site, new Bundle());
         }
 
         @Override
