@@ -8,16 +8,21 @@ import { loadSessions } from './sessionStore';
 import { windowImage } from './windowGlass';
 
 const WINDOW_PX = 720;
-// Android refuses a message near 1 MB, and each character takes 2 bytes.
-const MAX_PICTURE_CHARS = 350_000;
+// Android drops messages once about 500 KB are waiting, and each character takes 2 bytes: room for two pictures.
+const MAX_PICTURE_CHARS = 110_000;
 
 let port: MessagePort | null = null;
 let sent = '';
+let latest = 0;
 
 /** The window as a WebP data URL, or null if it can't be drawn (the widget then keeps the picture it has). */
 async function windowPicture(progress: ReturnType<typeof loadProgress>): Promise<string | null> {
-  const picture = (await windowImage(progress, WINDOW_PX))?.toDataURL('image/webp', 0.85);
-  return picture && picture.length < MAX_PICTURE_CHARS ? picture : null;
+  const canvas = await windowImage(progress, WINDOW_PX);
+  for (const quality of [0.8, 0.65, 0.5, 0.3]) {
+    const picture = canvas?.toDataURL('image/webp', quality);
+    if (picture && picture.length < MAX_PICTURE_CHARS) return picture;
+  }
+  return null;
 }
 
 /** Sends what the widgets show, if it has changed since it was last sent. */
@@ -28,11 +33,12 @@ export async function updateAndroidWidgets(): Promise<void> {
   const key = JSON.stringify([progress.questions, sessions]);
   if (key === sent) return;
   sent = key;
+  const run = ++latest;
   const jump = jumpInAhead(progress, sessions);
   const { none, bronze, silver, gold } = getMarkCounts(progress);
   const tally = `${none + bronze + silver + gold} of ${getTotalQuestions()} answered, ${gold} gold`;
   const picture = await windowPicture(progress).catch(() => null);
-  if (sent !== key) return; // newer progress is already on its way
+  if (run !== latest) return; // a newer one is on its way
   port.postMessage(JSON.stringify({ jump, tally, window: picture }));
 }
 
