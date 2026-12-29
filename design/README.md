@@ -171,6 +171,6 @@ In order:
 All the approved screens are built. These changes were made while building them:
 
 - **Home:** Start is "Jump in" in the middle of the page, under "Tap the window to view your progress", with a "Practise Category" button below it. Catechism and Settings are text links. The window is still the flat wireframe version, with a pale sky and drifting clouds instead of the weather.
-- **Settings:** only Learning options and Reset progress are built.
+- **Settings:** Reading voice, Text size, Sky, Share your window and About are not built. Back up progress is called "Export or import progress", Test microphone is called "Microphone test", and How grading works, Session history and Privacy policy are added.
 - **Window's page:** Share has no separate Message button; the phone's share menu covers it.
 - **Catechism:** the number of columns is whatever keeps the squares closest to square (8 on most phones), and the grid can be pinched and dragged at any zoom. The Start button and icons are blue.

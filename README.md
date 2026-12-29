@@ -8,6 +8,13 @@ Learn completely hands-free by a tool specifically trained on the nuances and de
 
 # Contributing
 
+1. Check the work fits [docs/scope.md](docs/scope.md), and pick from [docs/roadmap.md](docs/roadmap.md) if you're looking for something to do.
+2. Set the app up ([Setup](#setup)) and make a branch from `main`, named as in [docs/pr-conventions.md](docs/pr-conventions.md).
+3. Run the [checks](#checks), then open a pull request into `main`. CI runs the same checks.
+4. Merging to `main` puts the change live once CI passes: see [docs/deployment.md](docs/deployment.md).
+
+For questions and bugs, open an [issue](https://github.com/MunnsCode/Catechesis/issues).
+
 ## Docs
 
 - [docs/scope.md](docs/scope.md): the aim, what's in v1, what comes after
@@ -50,7 +57,7 @@ Google gives 4 million characters a month free and charges past that. On the liv
 
 `/dev/stt` records (or takes an audio file of) one answer, sends it to the Azure and OpenAI speech-to-text services at once, and shows what each heard and how the app would grade it, with a scoreboard that adds up every recording. Use it to compare services with your own voice and the words that have caused trouble (whereinto, estate, baptized...).
 
-It runs on your own machine. On a deployed site it is off, because anyone could use it to spend your speech-to-text allowance; set `STT_LAB=1` on a preview deployment (with the keys) to use it from a phone.
+It runs on your own machine. On a deployed site it is off, because anyone could use it to spend your speech-to-text allowance; to use it from a phone, run it on your machine and connect as in [Testing on a phone](#testing-on-a-phone).
 
 ### Testing on a phone
 
@@ -68,6 +75,7 @@ npm run test:camera
 npm run test:stt
 npm run test:jumpin
 npm run test:guard
+npm run test:report
 npm run build
 ```
 
@@ -131,6 +139,8 @@ lib/stt/      the speech-to-text services the lab compares, and the hints sent t
 lib/seed.json all 107 questions and answers
 lib/scripture.json  scripture references with KJV verses, for the Catechism page
 android/      the Android app: opens the site in Chrome and adds two home-screen widgets
+migrations/   the Cloudflare database's tables (the reading voice's monthly count)
+wrangler.jsonc  the Cloudflare setup: addresses, database, email and rate limits
 public/sw.js  the service worker; public/icons/ holds the manifest's icons
 scripts/      gen-icons.mjs regenerates app icons from assets/brand/icon-source.png;
               build-scripture.py rebuilds lib/scripture.json

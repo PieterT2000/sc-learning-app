@@ -15,7 +15,7 @@ Still to design:
 
 Still to build:
 
-- [ ] **Settings rows.** Reading voice, Test microphone, Text size, Sky, Share your window, Back up progress and About. Only Learning options and Reset progress are built.
+- [ ] **Settings rows.** Reading voice, Text size, Sky, Share your window and About.
 
 ## v1: public launch
 
