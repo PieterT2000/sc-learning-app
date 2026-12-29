@@ -11,6 +11,7 @@ Still to design:
 - [ ] **The window.** Its own design session for the real window (wooden frame, lead, glass, rain on the glass) and its weather. Home has a flat window with drifting clouds until then.
 - [ ] **First-run screen.** Asking for the microphone and introducing the window.
 - [ ] **When things go wrong.** Microphone permission denied, no speech heard, no connection to the speech service, and typing when there's no microphone.
+- [ ] **Answer and session history.** Clean up how past answers and sessions are viewed, on mobile and desktop.
 
 Still to build:
 
@@ -23,16 +24,13 @@ Still to build:
 - [ ] **Review the grading dictionary.** Check each question in `lib/gradingDictionary.json` and set its `reviewed` flag. The Larger's, `lib/gradingDictionary-larger.json`, is a first draft: none of its 196 questions has been reviewed.
 - [ ] **Try long answers on a real phone.** Larger Q99, Q105, Q145, Q151 and Q195 take over 2 minutes to say. Check that one is recorded, transcribed within the time limits and graded, and that it is read aloud to the end.
 - [ ] **Ask testers to reset progress at launch.** Answers given before session history have no session, so a fresh start gives the fullest session history.
-- [ ] **Usage tracking.** OpenAI spend and Groq requests per day, Azure characters per month, and the client error rate, so we know before a limit or a budget runs out. `/api/transcribe` logs which service answered each request.
+- [ ] **Usage tracking.** OpenAI spend, Google voice characters per month (already counted in the `voice_usage` table), and the client error rate, so we know before a limit or a budget runs out. `/api/transcribe` logs which service answered each request.
 
 ## After v1
 
-### 1. Accounts and sync
+### 1. Sync across devices
 
-- [ ] Supabase project: auth, Postgres, row-level security on every user table
-- [ ] Update the privacy policy (`components/PrivacyPolicy.tsx`) before accounts ship: it says there are no accounts and that progress never leaves the device
-- [ ] Anonymous use by default; signing in (magic link or Google) moves local progress to the account
-- [ ] Turn `lib/progressStore.ts` into a storage interface: `localStorage` when signed out, Supabase when signed in
+- [ ] A sync code in Settings, with no accounts. The design and tasks are in [production-plan.md](production-plan.md#6-sync-across-devices)
 
 ### 2. Streaks, badges, groups and leaderboards
 
@@ -45,6 +43,6 @@ Still to build:
 - Accessibility pass: focus states, screen-reader announcements for the transcript, reduced motion for the mic animation, contrast on the diff colours
 - Content-Security-Policy header, tested against the live site
 - Tune the silence thresholds in `lib/handsFreeConfig.ts` against real recordings
-- Grow the spelling and hard-word lists in `lib/gradingDictionary.json` from real Groq transcripts
+- Grow the spelling and hard-word lists in `lib/gradingDictionary.json` from real transcripts
 - Tests beyond the grading and progress self-tests: the Hands-Free flow, and one end-to-end run in a browser
-- If Groq's free tier changes, Deepgram Nova-3 (about $58 a month) is the backup for speech-to-text
+- A second speech-to-text service for when OpenAI is down. Azure Speech is already coded (`azure-gb` in `STT_PROVIDERS`) but needs an Azure account and is untested as a backup

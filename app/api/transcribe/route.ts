@@ -3,12 +3,12 @@ import { DEFAULT_ANSWER_CHAIN, createCooldown, failureStatus, parseChain, runCha
 import { PROVIDERS, isConfigured, runProvider } from '@/lib/stt/providers';
 import { guard, tooLarge } from '@/lib/apiGuard';
 
-// Using the Node.js runtime (not Edge) for this prototype: it has the most
+// Using the Node.js runtime (not Edge) here: it has the most
 // reliable FormData/Blob handling across environments. Swap to `edge` later
 // if you want lower cold-start latency -
 // the logic below doesn't depend on the runtime.
 export const runtime = 'nodejs';
-/** Seconds the server may take: two services at the Larger's timeout below, and the upload. */
+/** Seconds the server may take: two services (if STT_PROVIDERS names a second) at the Larger's timeout below, and the upload. */
 export const maxDuration = 60;
 
 const KNOWN = PROVIDERS.map((p) => p.id);
@@ -25,7 +25,7 @@ const SERVICE_TIMEOUT_MS = { shorter: 8_000, larger: 20_000 };
  * The app stops listening at 2 minutes, or 4 for the Larger Catechism (maxRecordingMin in lib/handsFreeConfig.ts),
  * about 0.5 and 1 MB at the 32 kbit/s it asks for. Some browsers record at a higher rate than asked, so these leave
  * room for up to 128 kbit/s while refusing long recordings sent some other way, which would each cost several cents
- * to transcribe. Vercel itself refuses requests over 4.5 MB.
+ * to transcribe.
  */
 const MAX_AUDIO_BYTES = { shorter: 2_000_000, larger: 4_000_000 };
 const tooBig = () => NextResponse.json({ error: 'Recording too large.' }, { status: 413 });
@@ -37,7 +37,7 @@ export async function POST(req: NextRequest) {
     // Pages still open on a build from before voice commands were removed keep sending short clips to check for one.
     // They get an empty reply, at no cost. Remove once those builds are gone.
     if (incoming.get('purpose') === 'trigger') return NextResponse.json({ transcript: '' });
-    const refused = guard(req, 'answers');
+    const refused = await guard(req, 'answers');
     if (refused) return refused;
     const audio = incoming.get('audio');
     const which = incoming.get('catechism') === 'larger' ? 'larger' : 'shorter';
@@ -50,7 +50,7 @@ export async function POST(req: NextRequest) {
     // Important for cross-browser support: iOS Safari's MediaRecorder emits
     // audio/mp4 (sometimes audio/aac), not audio/webm;codecs=opus like
     // Chrome/Firefox. We don't assume a container here - we forward whatever
-    // Blob the client captured, using its own type/filename. Both services
+    // Blob the client captured, using its own type/filename. The services
     // accept common containers (webm, mp4, m4a, ogg, wav, mp3).
     const filename = (audio as File).name || 'audio.webm';
 
@@ -77,7 +77,7 @@ export async function POST(req: NextRequest) {
 
     if (failed.length === 0) {
       return NextResponse.json(
-        { error: 'No speech-to-text service is set up on the server (set OPENAI_API_KEY or GROQ_API_KEY).' },
+        { error: 'No speech-to-text service is set up on the server (set OPENAI_API_KEY).' },
         { status: 500 }
       );
     }

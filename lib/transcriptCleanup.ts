@@ -3,7 +3,7 @@
  * plenty of silence in a recording, and those phrases would be scored as extra
  * words.
  *
- * Confidence scores don't help here: Groq returns these segments with a low
+ * Confidence scores don't help here: Whisper returns these segments with a low
  * no_speech_prob and a good avg_logprob. So we match the phrases themselves -
  * a segment is dropped only if it is nothing but one of them, and none of them
  * can be a line of the catechism.

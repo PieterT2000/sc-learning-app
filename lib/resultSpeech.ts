@@ -1,7 +1,5 @@
 import { briefVerdict, type Grade } from './scoring';
-import { fetchFeedbackText } from './feedbackClient';
 import type { Settings } from './progressStore';
-import { AI_FEEDBACK_ENABLED } from './scoringConfig';
 
 export interface Utterance {
   text: string;
@@ -30,28 +28,13 @@ export function spokenParts(s: Settings): SpokenParts {
 
 /**
  * What to say out loud about a graded answer: the grade, then how to improve it and the catechism answer, as
- * chosen. When most of an answer is missing, the answer itself is how to improve it. With AI feedback switched on,
- * an ungraded answer waits for the model's phrasing (which falls back to the fixed sentences) and hands it to
- * `onFeedback`.
+ * chosen. When most of an answer is missing, the answer itself is how to improve it.
  */
-export async function resultUtterances(
-  grade: Grade,
-  correctAnswer: string,
-  answerText: string,
-  say: SpokenParts,
-  onFeedback: (feedback: string) => void
-): Promise<Utterance[]> {
+export function resultUtterances(grade: Grade, correctAnswer: string, say: SpokenParts): Utterance[] {
   const utterances: Utterance[] = [{ text: briefVerdict(grade) }];
   // Gold has nothing to improve, and its verdict already says so.
   if (say.tip && grade.level !== 'gold' && !grade.answerAsFeedback) {
-    let { feedback } = grade;
-    // For Bronze and Silver the fixed sentences say exactly what the next grade
-    // needs. The model is only ever asked to explain a miss.
-    if (AI_FEEDBACK_ENABLED && grade.level === 'none') {
-      feedback = await fetchFeedbackText(grade, correctAnswer, answerText);
-      onFeedback(feedback);
-    }
-    utterances.push({ text: feedback });
+    utterances.push({ text: grade.feedback });
   }
 
   if (say.correct || (say.tip && grade.answerAsFeedback)) {

@@ -3,7 +3,7 @@
  *
  *   npm run test:jumpin
  */
-import { recommendJumpIn, rangeLabel, titleFor, MIN_SESSION, SESSION_SIZE, RESUME_WITHIN_DAYS, STALE_AFTER_DAYS } from './jumpIn';
+import { jumpInAhead, recommendJumpIn, rangeLabel, titleFor, MIN_SESSION, SESSION_SIZE, RESUME_WITHIN_DAYS, STALE_AFTER_DAYS } from './jumpIn';
 import type { Level } from './levels';
 import type { ProgressState, QuestionStats } from './progressStore';
 import type { SessionRecord } from './sessionStore';
@@ -132,6 +132,17 @@ console.log('all Gold');
 {
   const r = recommendJumpIn(progress([range(1, 50), 'gold', 3], [range(51, 107), 'gold', 6]), [], NOW);
   check('keeps the oldest fresh', r.kind === 'refresh' && r.ids.length === SESSION_SIZE && r.ids[0] >= 51, r);
+}
+
+console.log('ahead, for the Android widget');
+{
+  const state = progress([range(12, 18), 'gold', 0.1]);
+  const sessions = [session(range(12, 23), range(12, 18))];
+  const ahead = jumpInAhead(state, sessions, NOW);
+  const now = recommendJumpIn(state, sessions, NOW);
+  check('starts with what the button says now', ahead[0].from === NOW.getTime() && ahead[0].range === now.range && ahead[0].reason === now.reason, ahead);
+  check('drops the unfinished session once it is old', ahead.length > 1 && ahead[ahead.length - 1].reason !== now.reason, ahead);
+  check('each entry is what the button would say then', ahead.every((e) => recommendJumpIn(state, sessions, new Date(e.from)).range === e.range), ahead);
 }
 
 console.log(failures === 0 ? '\nall jump in checks passed' : `\n${failures} jump in check(s) FAILED`);

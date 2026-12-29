@@ -8,10 +8,7 @@ import { loadSessions, saveSessions, type SessionRecord } from './sessionStore';
 import { LEVEL_RANK } from './levels';
 import { catechism, type CatechismId } from './catechism';
 
-const APP = 'catechism-voice';
-
 export interface ProgressFile {
-  app: typeof APP;
   exportedAt: string;
   /** Which catechism it holds; missing in files from before the Larger Catechism, which are the Shorter's. */
   catechism?: CatechismId;
@@ -20,7 +17,7 @@ export interface ProgressFile {
 }
 
 export function exportProgress(now = new Date()): ProgressFile {
-  return { app: APP, exportedAt: now.toISOString(), catechism, progress: loadProgress(), sessions: loadSessions() };
+  return { exportedAt: now.toISOString(), catechism, progress: loadProgress(), sessions: loadSessions() };
 }
 
 /** Reads an exported file's text; throws with a message fit to show if it isn't one. */
@@ -31,7 +28,7 @@ export function parseProgressFile(text: string): ProgressFile {
   } catch {
     throw new Error("That file isn't a progress export.");
   }
-  if (f?.app !== APP || !f.progress || typeof f.progress.questions !== 'object' || !Array.isArray(f.sessions)) {
+  if (!f?.progress || typeof f.progress.questions !== 'object' || !Array.isArray(f.sessions)) {
     throw new Error("That file isn't a progress export.");
   }
   if (f.progress.version !== 4) throw new Error('That file is from a different version of the app.');

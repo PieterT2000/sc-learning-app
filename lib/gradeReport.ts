@@ -11,7 +11,7 @@ import shorter from './seed.json';
 import larger from './seed-larger.json';
 import type { CatechismId } from './catechism';
 
-const STORAGE_KEY = 'catechism-voice-grade-reports-v1';
+const STORAGE_KEY = 'catechesis-grade-reports-v1';
 
 /** Most reports kept waiting, and sent in one email. */
 export const MAX_REPORTS = 20;

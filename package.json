@@ -1,11 +1,12 @@
 {
-  "name": "catechism-voice",
+  "name": "catechesis",
   "version": "0.1.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "dev:https": "next dev --experimental-https",
-    "build": "next build",
+    "build": "next build --webpack",
+    "preview:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "start": "next start",
     "test:scoring": "ts-node --project lib/tsconfig.selftest.json lib/scoring.selftest.ts",
     "test:progress": "ts-node --project lib/tsconfig.selftest.json lib/progress.selftest.ts",
@@ -16,20 +17,22 @@
     "test:report": "ts-node --project lib/tsconfig.selftest.json lib/gradeReport.selftest.ts"
   },
   "dependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
     "lucide-react": "^1.92.0",
-    "next": "^14.2.35",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "ts-node": "^10.9.2"
   },
   "devDependencies": {
-    "@types/node": "^20.19.43",
-    "@types/react": "^18.3.31",
-    "@types/react-dom": "^18.3.7",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.5.4",
     "postcss": "^8.5.26",
     "tailwindcss": "^3.4.19",
-    "typescript": "^5.9.3"
+    "typescript": "^5.9.3",
+    "wrangler": "^4.177.0"
   },
   "postcss": {
     "plugins": {

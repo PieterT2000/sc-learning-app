@@ -75,6 +75,7 @@ export function CatechismScreen({
   onStart,
   onOpenDetails,
   openAt,
+  startAt = null,
 }: {
   onBack: () => void;
   /** Given where Start folded to (lib/startFromButton.ts); nothing under reduced motion. */
@@ -82,6 +83,8 @@ export function CatechismScreen({
   onOpenDetails: (id: number) => void;
   /** Opens at this question, and ‹ goes straight back to the page it came from. */
   openAt?: number;
+  /** Opens at this question, from a link; ‹ zooms out to the grid as usual. */
+  startAt?: number | null;
 }) {
   const [questions] = useState(getAllQuestions);
   const [cats] = useState(categories);
@@ -93,7 +96,7 @@ export function CatechismScreen({
   const openNow = useRef(open);
   openNow.current = open;
   // The question to open again once a new size is laid out, such as when the phone's keyboard closes.
-  const reopen = useRef<number | null>(null);
+  const reopen = useRef<number | null>(startAt);
   const [detail, setDetail] = useState<{ id: number; h: number } | null>(null); // the box drawn open
   const [search, setSearch] = useState<string | null>(null);
   // Hide answer: stays on through Next and Previous, so the page works as a flash card, until turned off or the page is left.
@@ -219,9 +222,10 @@ export function CatechismScreen({
     paint();
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
+    if (!g) return; // not measured yet: keep the question for when it is
     const id = reopen.current ?? openAt;
     reopen.current = null;
-    if (g && id) openQ(id);
+    if (id) openQ(id);
   }, [g]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Stops the animation where it is, still doing what it would have done at the end (a closing box closes). */
@@ -328,7 +332,7 @@ export function CatechismScreen({
     else onBack();
   };
   // The phone's back closes an open question, as Back does. Opened from another page, back closes the whole page.
-  useBackLayer(open !== null && !openAt, back);
+  useBackLayer(!!openAt || open !== null, openAt ? onBack : back, true, open !== null ? `q${open}` : 'catechism');
   // On a computer, the arrow keys move to the previous or next question, as a sideways swipe does.
   const step = useRef((_: number) => {});
   // With nothing open, the first key opens question 1.

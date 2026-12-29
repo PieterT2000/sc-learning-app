@@ -26,7 +26,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   if (!labOn()) return off();
   // Each recording goes to every chosen service, so a preview site with the lab on is limited too.
-  const refused = guard(req, 'lab');
+  const refused = await guard(req, 'lab');
   if (refused) return refused;
 
   const form = await req.formData();

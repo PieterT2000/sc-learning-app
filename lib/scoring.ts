@@ -53,9 +53,7 @@ export interface Grade {
   /** Word-level green/red diff against the answer. */
   diffs: Array<{ op: WordOp; word: string }>;
   /**
-   * Human-readable explanation. `gradeAnswer` fills this with a deterministic
-   * template; the hybrid feedback layer (lib/feedbackClient.ts) may replace it
-   * with an LLM-phrased version built from the same facts.
+   * Human-readable explanation, in fixed sentences.
    */
   feedback: string;
 }

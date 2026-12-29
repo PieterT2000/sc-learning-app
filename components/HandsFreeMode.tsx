@@ -256,7 +256,7 @@ export function HandsFreeMode({
 
   const { acquire: acquireWakeLock, release: releaseWakeLock } = useWakeLock();
 
-  const { record, addFeedback, answers } = useSessionLog();
+  const { record, answers } = useSessionLog();
 
   const activeRef = useRef(false); // false once the session has been torn down
   const micAvailableRef = useRef(true); // false when getUserMedia was denied - session runs in type mode
@@ -265,20 +265,19 @@ export function HandsFreeMode({
   const currentIndexRef = useRef(0);
   const hasSpokenRef = useRef(false);
   const hintShownRef = useRef(false); // the pause note has been shown in this listen
-  const hintTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const listenStartRef = useRef(0);
   const silenceStartRef = useRef<number | null>(null);
   const captureFinishedRef = useRef(false); // guards against double-firing finishCapture
   const skipRequestedRef = useRef(false); // set while showing a result, when the user taps Next
-  const onSkipRef = useRef<() => void>(); // wakes a result still waiting for its feedback sentence
   const mutedRef = useRef(false);
   const pausedRef = useRef(false);
   const sheetOpenRef = useRef(false);
   const hiddenRef = useRef(false); // the app is in the background or the phone is locked
   const heldSinceRef = useRef<number | null>(null); // when listening was last put on hold
-  const resultTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const resultTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const resultAtRef = useRef(0); // when the result appeared
-  const reportRef = useRef<Omit<GradeReport, 'at'>>(); // the result on screen, as it would be reported
+  const reportRef = useRef<Omit<GradeReport, 'at'>>(undefined); // the result on screen, as it would be reported
   const turnRef = useRef(0); // changes with each question, so a superseded one stops
   // Plays the animation for skipping, restarting or moving on, around the change of question (set below).
   const moveRef = useRef<(kind: Move, go: () => Promise<void>) => Promise<void>>((_, go) => go());
@@ -363,7 +362,6 @@ export function HandsFreeMode({
     skipRequestedRef.current = true;
     logEvent({ kind: 'cut-short', q: questions[currentIndexRef.current].id });
     abortSpeech();
-    onSkipRef.current?.();
   }, [questions]);
 
   /**
@@ -697,20 +695,7 @@ export function HandsFreeMode({
       // off). Any of it can be cut short by tapping Next.
       skipRequestedRef.current = false;
 
-      // Next must work while a feedback sentence is still being fetched (up to 7s).
-      const skipped = new Promise<[]>((resolve) => (onSkipRef.current = () => resolve([])));
-      const utterances = await Promise.race([skipped, resultUtterances(
-        scored,
-        q.answer,
-        answerText,
-        spokenParts(settings),
-        (feedback) => {
-          addFeedback(q.id, feedback);
-          setResult((cur) => (cur ? { ...cur, feedback } : cur));
-        }
-      )]);
-      onSkipRef.current = undefined;
-      if (!current()) return;
+      const utterances = resultUtterances(scored, q.answer, spokenParts(settings));
 
       for (const u of utterances) {
         if (!current() || skipRequestedRef.current) break;
