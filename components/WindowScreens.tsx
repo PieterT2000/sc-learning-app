@@ -17,6 +17,7 @@ import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { areasTitle, idsForQuestionSet, questionSetById, questionSets, wholeAreas } from '@/lib/questionSets';
 import { loadSessions } from '@/lib/sessionStore';
 import { catechism } from '@/lib/catechism';
+import { SYNCED_EVENT } from '@/lib/sync';
 import { startFromButton } from '@/lib/startFromButton';
 import { endDrag, moveDrag, startDrag, total } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
@@ -214,7 +215,7 @@ export function WindowScreens({
   }, []);
   const introSky = intro ? 'motion-safe:animate-intro-fade' : '';
   const homeTitle = (
-    <div key="home-title" className={`mb-[18px] text-center ${HOME_RIGHT} lg:row-start-2 lg:mb-8 ${switched ? 'animate-drop' : intro ? 'motion-safe:animate-intro-drop' : ''}`}>
+    <div key="home-title" data-home="title" className={`mb-[18px] text-center ${HOME_RIGHT} lg:row-start-2 lg:mb-8 ${switched ? 'animate-drop' : intro ? 'motion-safe:animate-intro-drop' : ''}`}>
       <h1 className="mb-1 text-[38px] font-medium tracking-[0.5px] text-ink lg:mb-2 lg:text-5xl">Catechesis</h1>
       <p className="text-sm text-muted lg:text-base">Learn the Westminster {catechism === 'larger' ? 'Larger' : 'Shorter'} Catechism</p>
       {/* On a wide screen, where there's room: how far you've got. */}
@@ -243,12 +244,19 @@ export function WindowScreens({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress === null]);
 
-  // localStorage is client-only; read after mount.
+  // localStorage is client-only; read after mount, and again when a sync brings in progress from another device.
   useEffect(() => {
-    const loaded = loadProgress();
-    setProgress(loaded);
-    setJump(recommendJumpIn(loaded, loadSessions()));
-    return () => clearInterval(playTimer.current);
+    const read = () => {
+      const loaded = loadProgress();
+      setProgress(loaded);
+      setJump(recommendJumpIn(loaded, loadSessions()));
+    };
+    read();
+    window.addEventListener(SYNCED_EVENT, read);
+    return () => {
+      window.removeEventListener(SYNCED_EVENT, read);
+      clearInterval(playTimer.current);
+    };
   }, []);
 
   // Back from the review page: the title fades in, the window grows into place, the
@@ -474,7 +482,7 @@ export function WindowScreens({
         <div ref={rootRef} className={HOME_ROOT}>
           {homeTitle}
           <div key="window" className={HOME_WINDOW_BOX}>
-            <div ref={winRef} />
+            <div ref={winRef} data-home="window" />
           </div>
           {/* Hidden, but holding their room, so nothing moves when they appear. */}
           <HomeLinks
@@ -709,7 +717,7 @@ export function WindowScreens({
         className={home ? HOME_WINDOW_BOX : 'flex justify-center pt-2 lg:sticky lg:top-[50px] lg:col-start-1 lg:row-start-2 lg:-mt-2.5 lg:pt-0 xl:top-11 xl:-mt-4'}
       >
         {/* Hidden while full screen, where its copy grows out of and back into this spot. */}
-        <div ref={winRef} className={introSky} style={full && !home ? { visibility: 'hidden' } : undefined}>
+        <div ref={winRef} data-home={home ? 'window' : undefined} className={introSky} style={full && !home ? { visibility: 'hidden' } : undefined}>
           <RoseWindow
             progress={shown}
             size={home ? HOME_SIZE : OPEN_SIZE}
@@ -893,8 +901,8 @@ function HomeLinks({
 
   return (
     <>
-      <p className={`mb-6 mt-3 text-sm text-muted ${HOME_RIGHT} lg:row-start-5 lg:mb-0 lg:mt-8 lg:text-center ${fade}`}><Tap /> the window to view your progress</p>
-      <div className={`flex w-full flex-col gap-3 ${HOME_RIGHT} lg:row-start-3 ${fade}`}>
+      <p data-home="hint" className={`mb-6 mt-3 text-sm text-muted ${HOME_RIGHT} lg:row-start-5 lg:mb-0 lg:mt-8 lg:text-center ${fade}`}><Tap /> the window to view your progress</p>
+      <div data-home="buttons" className={`flex w-full flex-col gap-3 ${HOME_RIGHT} lg:row-start-3 ${fade}`}>
         <button
           onClick={go}
           className={homeButton}
@@ -915,7 +923,7 @@ function HomeLinks({
           Practise Category <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
-      <nav className={`mt-6 flex flex-col items-center gap-[18px] ${HOME_RIGHT} lg:row-start-4 ${fade}`}>
+      <nav data-home="links" className={`mt-6 flex flex-col items-center gap-[18px] ${HOME_RIGHT} lg:row-start-4 ${fade}`}>
         <button onClick={onOpenCatechism} className={link}>
           Catechism Reference
         </button>

@@ -1,6 +1,6 @@
 # Session history
 
-Every session is saved on the device (`lib/sessionStore.ts`) and listed in Settings → Session history. A session runs from a Start until the user goes back to Home. Retry and Next on the review page carry on the same session as a new run, so a session that began on one commandment and went on through several is one record that shows how it started and each time Next was tapped.
+Every session is saved on the device (`lib/sessionStore.ts`) and listed in Settings → Session history. If sync is on, it is shared with the user's other devices (see the [production plan](production-plan.md#6-sync-across-devices)). A session runs from a Start until the user goes back to Home. Retry and Next on the review page carry on the same session as a new run, so a session that began on one commandment and went on through several is one record that shows how it started and each time Next was tapped.
 
 ## What is saved
 
@@ -67,4 +67,3 @@ The page shows the list and links (stories 1–6 and 20–24). The others can be
 ## Later
 
 - The stats in stories 7–19 on a page of their own.
-- Sending session history to an account, with accounts and sync (see the roadmap). Until then it stays on the device.

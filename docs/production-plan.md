@@ -13,7 +13,7 @@ Takes the app from a test site to a public launch. Prices checked 28 December 20
 | 3 | Hosting and automatic deploys | The live site runs from the team's own accounts | Free, or $5 a month if a free limit is hit |
 | 4 | Launch checks and spending limits | Before strangers arrive | Free |
 | 5 | Small launch | Finds problems with 20 people, not 500 | Free |
-| 6 | Sync across devices | Useful, but nobody needs it on day one | Free |
+| 6 | Sync across devices (live) | Useful, but nobody needs it on day one | Free |
 | 7 | Search engines and AI answers | Being listed takes weeks, so start before the posters go out | Free |
 | 8 | Wider marketing | Once steps 4 and 5 are clean | Printing only |
 
@@ -30,7 +30,7 @@ The app keeps the name Catechesis, at **catechesis.co.uk**. Because the name is 
 - [x] The domain is in the Cloudflare account
 - [ ] Forward `support@catechesis.co.uk` to the support Gmail (Cloudflare Email Routing, free)
 
-**Progress does not follow a change of address.** Browsers keep saved data per site, so testers start empty on the new domain. They can move it with Settings → Export or import progress. Keep the old site up for a month so they can.
+**Progress does not follow a change of address.** Browsers keep saved data per site, so testers start empty on the new domain. They can move it with Settings → Export or import progress. The old site has no notice of the move yet: put one up when it is time to move people over, then keep the site up for a month so they can.
 
 ## 2. GitHub
 
@@ -62,15 +62,16 @@ Cloudflare's free plan serves the app's files without limit and allows 100,000 s
 - [x] Upgrade Next.js from 14 to 16 and React from 18 to 19. Next.js 14 has reached end of life, and Cloudflare's adapter no longer supports it
 - [x] Add the adapter (`@opennextjs/cloudflare`) and its config, `wrangler.jsonc` and `open-next.config.ts`
 - [x] On Cloudflare, read the caller's address from `CF-Connecting-IP` and count the minute limits with its rate limiter. The day limits are counted in memory, so there they barely hold; the OpenAI spend limit is the real stop
-- [x] A deploy step in CI, off until the repository variable `CLOUDFLARE_DEPLOY` is `on`
-- [ ] Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the repo's Actions secrets
+- [x] A deploy step in CI, run on every merge to `main`
+- [x] Add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` to the repo's Actions secrets
 - [x] Add the HSTS header, which makes browsers always use HTTPS
 - [x] Add the keys as Worker secrets, one at a time with `npx wrangler secret put NAME`: `OPENAI_API_KEY` and `GOOGLE_TTS_KEY`
 - [x] For grade reports: turn on Email Routing for catechesis.co.uk, add the support Gmail as a destination address and click the link Cloudflare emails to it. No key is needed
 - [ ] Test voice, typing, reading aloud, install and offline on a real iPhone and Android phone
 - [x] Connect catechesis.co.uk, with `www` redirecting to it
 - [x] Change the hosting section of the privacy policy
-- [ ] After a month, delete the old site and the copy of the repo it deploys from
+- [ ] When it is time to move people over, put a notice on the old site that links to the new one
+- [ ] A month after that, delete the old site and the copy of the repo it deploys from
 
 **Free or $5:** move to the $5 plan before sharing the app widely. The free plan allows 10 ms of processor time per request. Recordings and spoken clips mostly take 6 to 14 ms, with a few much longer. Cloudflare has let them all through, but it may refuse requests over the limit when the app is busy, and people would lose answers. Check with Worker → Metrics, or `npx wrangler tail`.
 
@@ -80,7 +81,7 @@ Cloudflare's free plan serves the app's files without limit and allows 100,000 s
 2. Merge to `main`: the same checks, then deploy to the live site.
 3. Undo: `wrangler rollback` puts the previous version back.
 
-The Cloudflare token lives in GitHub's secrets, limited to this one Worker. The steps to turn it on are in [deployment.md](deployment.md).
+The Cloudflare token lives in GitHub's secrets, limited to this Cloudflare account and domain. The steps to set it up are in [deployment.md](deployment.md).
 
 ## 4. Launch checks and spending limits
 
@@ -118,13 +119,15 @@ About 20 people from two or three churches for two weeks, including older people
 
 ## 6. Sync across devices
 
+Live on catechesis.co.uk since 29 December 2026.
+
 **A sync code, not an account.** There is no email, password or sign-up. It is one row in Settings, "Sync across devices", and is mentioned nowhere else in the app.
 
 ### What people see
 
 1. On the first device, tap "Turn on sync". It shows a random 16-character code in groups of four, such as `K7QM-2XHD-9RTP-W4NB`, with Copy and Share buttons and the line "Keep this code. Without it, or a device already using it, we can't get your progress back."
 2. On the second device, open the same row and type or paste the code. Progress from both is merged.
-3. From then on it syncs when the app opens and when a session ends. Offline, it waits for the next time.
+3. From then on it syncs when the app is opened or returned to, and when a session ends. Offline, it waits for the next time.
 4. While sync is on, the row shows the code, when it last synced, "Turn off on this device" and "Delete synced copy".
 
 The code has to be entered inside the app. On an iPhone, a QR code or link would open Safari, whose saved data is separate from the app on the home screen, so the wrong copy would be synced.
@@ -146,27 +149,26 @@ UK data protection law gives extra protection to data that reveals religious bel
 
 - **Code:** 80 random bits from `crypto.getRandomValues`, written in 32 letters and digits that leave out I, L, O and U. Case, spaces and dashes are ignored when it is typed.
 - **Two values from the code**, both made on the device with the browser's Web Crypto (HKDF): the id the copy is stored under, and an AES-GCM key. The code and the key are never sent.
-- **What is sent:** the output of `exportProgress()`, compressed and then encrypted. The server can't read it. Learning options stay separate on each device.
+- **What is sent:** the output of `exportProgress()` for both catechisms, compressed and then encrypted. The server can't read it. Learning options stay separate on each device.
 - **Table (Cloudflare D1):** `id`, `data`, `version`, `updated_at`.
-- **Route (`/api/sync`):** GET, PUT and DELETE, with the id in a header so it stays out of logged addresses. It uses the same-site check and rate limit of the other routes.
+- **Route (`/api/sync`):** POST to read, PUT to save and DELETE, with the id in the `Authorization` header so it stays out of logs. Reading is a POST because browsers leave the `Origin` header, which the same-site check needs, off a GET. It uses the same-site check and rate limit of the other routes.
 - **A sync:** fetch the copy, merge it with `importProgress(file, 'merge')`, then send the result back with the version it started from. If another device wrote in between, the server answers 409, and the device fetches, merges and tries again.
 - **A deleted copy stays deleted:** a device that has synced before and finds no copy turns sync off. It must not upload its own, or a reset would be undone.
 - **Older app versions:** if the copy is in a format this version doesn't know, stop without writing and ask the person to reload the app.
 - **Size:** 50 attempts at every question compress to about 0.2 MB. The route refuses anything over 1 MB, below D1's 2 MB row limit; over that, the device leaves out the oldest word chips from what it sends (`dropOldChips`).
 - **Failure never interrupts practice.** Progress is saved on the device first, as now, and the sync row shows the error.
 
-D1's free database holds 500 MB, about 2,500 people at that heavy use. Decide what to do with long-unused copies when it reaches 400 MB.
+D1's free database holds 500 MB, about 2,500 people at that heavy use. At 400 MB the route refuses new copies and goes on updating existing ones; decide then what to do with long-unused copies.
 
-### To build
+### Tasks
 
-Needs step 3, since it uses D1.
-
-- [ ] The table, the route and its limits
-- [ ] `lib/sync.ts`: the code, encryption, and fetch, merge and send
-- [ ] The Settings row, and what Reset progress does when sync is on
-- [ ] `npm run test:sync`, added to CI: the code survives odd typing, encrypted data opens only with the right code, two devices writing at once lose nothing, and a deleted copy is not uploaded again
-- [ ] Try it between an iPhone's home screen app and a computer, including offline
-- [ ] Update the privacy policy in the same release: it says progress never leaves the device
+- [x] The table, the route and its limits
+- [x] `lib/sync.ts`: the code, encryption, and fetch, merge and send
+- [x] The Settings row, and what Reset progress does when sync is on
+- [x] `npm run test:sync`, added to CI: the code survives odd typing, encrypted data opens only with the right code, two devices writing at once lose nothing, and a deleted copy is not uploaded again
+- [x] Try it between a phone and a computer that both have progress
+- [ ] Try it from an iPhone's home screen app, including offline
+- [x] Update the privacy policy in the same release
 
 ## 7. Search engines and AI answers
 

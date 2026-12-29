@@ -9,7 +9,7 @@
  */
 import { lowestMedal, questionMark, type Mark, type ProgressState } from './progressStore';
 import { questionSets } from './questionSets';
-import { catechism } from './catechism';
+import { catechism, inCatechism } from './catechism';
 import { OCT, panesIn, SIDES } from './octagonWindow';
 
 /** The current catechism's questions, petals (its categories) and petal pieces (its sections; the Larger's octagon has whole petals, so its categories again). */
@@ -462,22 +462,36 @@ export interface Glass {
   draw(t: number, tilt?: [number, number], build?: number): void;
 }
 
+/** Starts compiling the current catechism's window. It doesn't wait: asking how it went is what waits. */
+function compile(gl: WebGLRenderingContext): WebGLProgram {
+  const pr = gl.createProgram()!;
+  for (const [type, src] of [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, fragmentShader()]] as const) {
+    const s = gl.createShader(type)!;
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    gl.attachShader(pr, s);
+  }
+  gl.linkProgram(pr);
+  return pr;
+}
+
+/** Compiles the other catechism's window in the background. The browser keeps the result, so the first switch to it starts at once. */
+export function warmOtherGlass(): void {
+  const gl = document.createElement('canvas').getContext('webgl');
+  if (!gl) return;
+  inCatechism(catechism === 'larger' ? 'shorter' : 'larger', () => compile(gl));
+  setTimeout(() => gl.getExtension('WEBGL_lose_context')?.loseContext(), 10_000);
+}
+
 /** A WebGL window on this canvas, or null where WebGL isn't available. */
 export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } = {}): Glass | null {
   const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false, preserveDrawingBuffer: !!opts.keep });
   if (!gl) return null;
-  const sh = (type: number, src: string) => {
-    const s = gl.createShader(type)!;
-    gl.shaderSource(s, src);
-    gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
-    return s;
-  };
-  const pr = gl.createProgram()!;
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS));
-  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fragmentShader()));
-  gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+  const pr = compile(gl);
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+    gl.getAttachedShaders(pr)?.forEach((s) => gl.getShaderInfoLog(s) && console.error(gl.getShaderInfoLog(s)));
+    return null;
+  }
   gl.useProgram(pr);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);

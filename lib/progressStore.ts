@@ -1,6 +1,6 @@
 /**
- * Progress lives in localStorage (Supabase sync is Phase 2 - see
- * docs/production-roadmap.md). Each question keeps the highest level it has
+ * Progress lives in localStorage (sync across devices is planned in
+ * docs/production-plan.md). Each question keeps the highest level it has
  * been answered to (see lib/scoring.ts); a weaker later attempt doesn't take
  * that away, but is flagged.
  *

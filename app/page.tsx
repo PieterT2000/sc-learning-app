@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { OfflineBar } from '@/components/OfflineBar';
+import { BUILD_DELAY_MS, BUILD_MS } from '@/components/RoseWindow';
 import { WindowScreens } from '@/components/WindowScreens';
-import { openedByJumpIn, updateAndroidWidgets } from '@/lib/androidWidgets';
+import { openedByJumpIn, releaseMic, updateAndroidWidgets } from '@/lib/androidWidgets';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
-import { askForTilt } from '@/lib/windowGlass';
+import { askForTilt, warmOtherGlass } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
 import { catechismInUrl, pageInUrl, VIEW_URL } from '@/lib/pageUrl';
 import { useBackLayer } from '@/lib/useBackLayer';
@@ -14,6 +15,7 @@ import { savedCatechism, setCatechism, type CatechismId } from '@/lib/catechism'
 import { getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { clearReports } from '@/lib/gradeReport';
+import { SYNCED_EVENT, syncNow } from '@/lib/sync';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { beginRun, beginSession, endRun, endSession as closeSessionRecord, loadSessions, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
 
@@ -27,16 +29,17 @@ function BackLayer({ close, page }: { close: () => void; page: string }) {
   return null;
 }
 
+/** Left to right, as their Home pages sit. */
 const CATECHISMS: { id: CatechismId; name: string }[] = [
-  { id: 'shorter', name: 'Shorter Catechism' },
   { id: 'larger', name: 'Larger Catechism' },
+  { id: 'shorter', name: 'Shorter Catechism' },
 ];
 /** How far a finger must move sideways on Home to switch catechism, in pixels. */
 const SWIPE_PX = 60;
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
-  // The catechism shown (lib/catechism.ts). Home swipes left to the Larger and right back to the Shorter.
+  // The catechism shown (lib/catechism.ts). The Larger's Home is on the left and the Shorter's on the right.
   const [which, setWhich] = useState<CatechismId>('shorter');
   useEffect(() => {
     // A link says which catechism its page is in.
@@ -49,7 +52,7 @@ export default function Home() {
     goTo(() => {
       setCatechism(id);
       setWhich(id);
-    }, id === 'larger' ? 'forward' : 'back');
+    }, id === 'larger' ? 'to-larger' : 'to-shorter');
   };
   const swipe = useRef<{ x: number; y: number; done: boolean } | null>(null);
   const [sessionTitle, setSessionTitle] = useState('');
@@ -137,6 +140,12 @@ export default function Home() {
     };
   }, []);
 
+  // Once the window has built itself, so the two don't compete.
+  useEffect(() => {
+    const timer = setTimeout(warmOtherGlass, BUILD_DELAY_MS + BUILD_MS + 500);
+    return () => clearTimeout(timer);
+  }, []);
+
   // Checked as the app opens; after that, only as a session starts (components/HandsFreeMode.tsx).
   useEffect(() => void checkOffline(), []);
 
@@ -158,8 +167,23 @@ export default function Home() {
   // A session lasts until the practice screens are left for Home.
   useEffect(() => {
     if (view === 'home') closeSessionRecord();
+    if (view === 'home' || view === 'summary') void syncNow();
+    if (view !== 'session') releaseMic();
+  }, [view]);
+  useEffect(() => {
     if (view === 'home' || view === 'summary') void updateAndroidWidgets();
   }, [view, which]);
+  // The installed app is often still open from last time, so coming back to it counts as opening it.
+  useEffect(() => {
+    const onShow = () => document.visibilityState === 'visible' && void syncNow();
+    const onSynced = () => void updateAndroidWidgets();
+    document.addEventListener('visibilitychange', onShow);
+    window.addEventListener(SYNCED_EVENT, onSynced);
+    return () => {
+      document.removeEventListener('visibilitychange', onShow);
+      window.removeEventListener(SYNCED_EVENT, onSynced);
+    };
+  }, []);
 
   // Called from a tap (Start, Practise again): iOS only unlocks audio inside one.
   // Start buttons prime audio themselves in their tap, as they call this after their
@@ -192,7 +216,11 @@ export default function Home() {
   const atHome = useRef(true);
   atHome.current = view === 'home' && !layers.length;
   useEffect(() => {
-    void openedByJumpIn().then((yes) => yes && atHome.current && jumpIn(null));
+    void openedByJumpIn().then((yes) => {
+      if (!yes) return;
+      if (atHome.current) jumpIn(null);
+      else releaseMic();
+    });
     // Only as the app opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -244,7 +272,7 @@ export default function Home() {
         const dx = e.clientX - s.x, dy = e.clientY - s.y;
         if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
         s.done = true;
-        switchTo(dx < 0 ? 'larger' : 'shorter');
+        switchTo(dx < 0 ? 'shorter' : 'larger');
       }}
       // The click that ends a swipe mustn't also open the window or a link under the finger.
       onClickCapture={(e) => {
@@ -288,7 +316,7 @@ export default function Home() {
               onClick={() => switchTo(c.id)}
               className="flex h-6 w-6 cursor-pointer items-center justify-center border-0 bg-transparent p-0"
             >
-              <span className={`h-2 w-2 rounded-full ${c.id === which ? 'bg-accent' : 'bg-line'}`} />
+              <span data-home={c.id === which ? 'dot' : undefined} className={`h-2 w-2 rounded-full ${c.id === which ? 'bg-accent' : 'bg-line'}`} />
             </button>
           ))}
         </nav>

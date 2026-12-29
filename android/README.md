@@ -1,13 +1,14 @@
 # Android app
 
-A small app that opens the live site full screen in Chrome (a [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity)) and adds two home-screen widgets, which a site installed from the browser can't have. It holds no copy of the site: every screen is the site's own, and a site deploy reaches it without a new APK. It uses Chrome's saved progress, so it shows the same progress as the site opened or installed from Chrome.
+A small app that opens the live site full screen in Chrome (a [Trusted Web Activity](https://developer.chrome.com/docs/android/trusted-web-activity)) and adds two home-screen widgets and a live icon, which a site installed from the browser can't have. It holds no copy of the site: every screen is the site's own, and a site deploy reaches it without a new APK. It uses Chrome's saved progress, so it shows the same progress as the site opened or installed from Chrome.
 
-- **Jump in:** Home's Jump in button, with the next recommendation. A tap starts it. If the phone won't play sound before a tap on the page, or there is no connection, it opens Home instead.
-- **Your window:** the learner's window, resizable from one cell to the whole screen. A tap opens the app where it was left.
+- **Jump in:** Home's Jump in button, with the next recommendation. A tap starts it.
+- **Your window:** the learner's window, resizable from one cell to the whole screen. A tap opens the window's page.
+- **Icon with your window:** an icon that opens the app and shows the learner's window. It is a shortcut, listed with the widgets, because Android doesn't let an app's own icon change to a new picture. The icon in the app list stays as it is.
 
 ## How the widgets are kept up to date
 
-When the page loads, the app opens a message channel to it. The page (`lib/androidWidgets.ts`) sends a picture of the window and the recommendation, and sends them again after each session. `WidgetData.java` saves them and redraws the widgets. The recommendation also changes with time, so the page sends the changes due over the next 45 days, and the widget checks them every 3 hours. Practice in Chrome outside this app reaches the widgets the next time this app is opened.
+When the page loads, the app opens a message channel to it. The page (`lib/androidWidgets.ts`) sends a picture of the window and the recommendation, and sends them again after each answer. `WidgetData.java` saves them and redraws the widgets. The recommendation also changes with time, so the page sends the changes due over the next 45 days, and the widget checks them every 3 hours. Practice in Chrome outside this app reaches the widgets the next time this app is opened.
 
 ## Setting up signing (once)
 
