@@ -13,7 +13,7 @@ Takes the app from a test site to a public launch. Prices checked 28 December 20
 | 3 | Hosting and automatic deploys | The live site runs from the team's own accounts | Free, or $5 a month if a free limit is hit |
 | 4 | Launch checks and spending limits | Before strangers arrive | Free |
 | 5 | Small launch | Finds problems with 20 people, not 500 | Free |
-| 6 | Sync across devices | Useful, but nobody needs it on day one | Free |
+| 6 | Sync across devices (live) | Useful, but nobody needs it on day one | Free |
 | 7 | Search engines and AI answers | Being listed takes weeks, so start before the posters go out | Free |
 | 8 | Wider marketing | Once steps 4 and 5 are clean | Printing only |
 
@@ -30,7 +30,7 @@ The app keeps the name Catechesis, at **catechesis.co.uk**. Because the name is 
 - [x] The domain is in the Cloudflare account
 - [ ] Forward `support@catechesis.co.uk` to the support Gmail (Cloudflare Email Routing, free)
 
-**Progress does not follow a change of address.** Browsers keep saved data per site, so testers start empty on the new domain. They can move it with Settings → Export or import progress. Keep the old site up for a month so they can.
+**Progress does not follow a change of address.** Browsers keep saved data per site, so testers start empty on the new domain. They can move it with Settings → Export or import progress. The old site has no notice of the move yet: put one up when it is time to move people over, then keep the site up for a month so they can.
 
 ## 2. GitHub
 
@@ -70,7 +70,8 @@ Cloudflare's free plan serves the app's files without limit and allows 100,000 s
 - [ ] Test voice, typing, reading aloud, install and offline on a real iPhone and Android phone
 - [x] Connect catechesis.co.uk, with `www` redirecting to it
 - [x] Change the hosting section of the privacy policy
-- [ ] After a month, delete the old site and the copy of the repo it deploys from
+- [ ] When it is time to move people over, put a notice on the old site that links to the new one
+- [ ] A month after that, delete the old site and the copy of the repo it deploys from
 
 **Free or $5:** move to the $5 plan before sharing the app widely. The free plan allows 10 ms of processor time per request. Recordings and spoken clips mostly take 6 to 14 ms, with a few much longer. Cloudflare has let them all through, but it may refuse requests over the limit when the app is busy, and people would lose answers. Check with Worker → Metrics, or `npx wrangler tail`.
 
@@ -118,13 +119,15 @@ About 20 people from two or three churches for two weeks, including older people
 
 ## 6. Sync across devices
 
+Live on catechesis.co.uk since 29 December 2026.
+
 **A sync code, not an account.** There is no email, password or sign-up. It is one row in Settings, "Sync across devices", and is mentioned nowhere else in the app.
 
 ### What people see
 
 1. On the first device, tap "Turn on sync". It shows a random 16-character code in groups of four, such as `K7QM-2XHD-9RTP-W4NB`, with Copy and Share buttons and the line "Keep this code. Without it, or a device already using it, we can't get your progress back."
 2. On the second device, open the same row and type or paste the code. Progress from both is merged.
-3. From then on it syncs when the app opens and when a session ends. Offline, it waits for the next time.
+3. From then on it syncs when the app is opened or returned to, and when a session ends. Offline, it waits for the next time.
 4. While sync is on, the row shows the code, when it last synced, "Turn off on this device" and "Delete synced copy".
 
 The code has to be entered inside the app. On an iPhone, a QR code or link would open Safari, whose saved data is separate from the app on the home screen, so the wrong copy would be synced.
@@ -157,15 +160,14 @@ UK data protection law gives extra protection to data that reveals religious bel
 
 D1's free database holds 500 MB, about 2,500 people at that heavy use. At 400 MB the route refuses new copies and goes on updating existing ones; decide then what to do with long-unused copies.
 
-### To build
-
-Needs step 3, since it uses D1.
+### Tasks
 
 - [x] The table, the route and its limits
 - [x] `lib/sync.ts`: the code, encryption, and fetch, merge and send
 - [x] The Settings row, and what Reset progress does when sync is on
 - [x] `npm run test:sync`, added to CI: the code survives odd typing, encrypted data opens only with the right code, two devices writing at once lose nothing, and a deleted copy is not uploaded again
-- [ ] Try it between an iPhone's home screen app and a computer, including offline
+- [x] Try it between a phone and a computer that both have progress
+- [ ] Try it from an iPhone's home screen app, including offline
 - [x] Update the privacy policy in the same release
 
 ## 7. Search engines and AI answers
