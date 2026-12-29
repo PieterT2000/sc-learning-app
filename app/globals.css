@@ -175,18 +175,9 @@ html[data-nav='back']::view-transition-new(root) {
  */
 html[data-nav^='to-'] {
   --way: 1; /* 1 is to the right */
-  --far: 120%;
-  --faded: 1;
 }
 html[data-nav='to-shorter'] {
   --way: -1;
-}
-/* On a wide screen the title and buttons are beside the window, in its way: it moves a little and fades instead. */
-@media (min-width: 1024px) {
-  html[data-nav^='to-'] {
-    --far: 8%;
-    --faded: 0;
-  }
 }
 html[data-nav^='to-'] [data-home='window'] { view-transition-name: home-window; }
 html[data-nav^='to-'] [data-home='title'] { view-transition-name: home-title; }
@@ -208,11 +199,23 @@ html[data-nav^='to-']::view-transition-new(home-window) {
   animation-name: window-in;
   mix-blend-mode: normal;
 }
+/* On a wide screen the title and buttons are beside the window, in its way, so they slide with it. */
+@media (min-width: 1024px) {
+  html[data-nav^='to-']::view-transition-old(home-title),
+  html[data-nav^='to-']::view-transition-old(home-hint),
+  html[data-nav^='to-']::view-transition-old(home-buttons),
+  html[data-nav^='to-']::view-transition-old(home-links) { animation-name: window-out; mix-blend-mode: normal; }
+  html[data-nav^='to-']::view-transition-new(home-title),
+  html[data-nav^='to-']::view-transition-new(home-hint),
+  html[data-nav^='to-']::view-transition-new(home-buttons),
+  html[data-nav^='to-']::view-transition-new(home-links) { animation-name: window-in; mix-blend-mode: normal; }
+}
+/* The full width of the screen, so a window is always out of sight before it goes, whatever its size. */
 @keyframes window-out {
-  to { opacity: var(--faded); transform: translateX(calc(var(--way) * var(--far))); }
+  to { transform: translateX(calc(var(--way) * 100vw)); }
 }
 @keyframes window-in {
-  from { opacity: var(--faded); transform: translateX(calc(var(--way) * -1 * var(--far))); }
+  from { transform: translateX(calc(var(--way) * -100vw)); }
 }
 
 /* Medals on the session's result screen: metal only, no ribbon. No grade is an empty outline. */

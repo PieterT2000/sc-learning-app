@@ -18,7 +18,7 @@ export const isSliding = () => sliding !== null;
  * with reduced motion, the change just happens.
  *
  * Home to the other catechism's Home is 'to-larger' or 'to-shorter': one window slides off as the other
- * slides in, and what both pages share (the title, the buttons) stays where it is and takes the new colour.
+ * slides in, and what both pages share (the title, the buttons) stays where it is and takes the new colour. On a wide screen those slide too.
  *
  * Not for the session's opening, the review page or Home's window page, which
  * have animations of their own.
