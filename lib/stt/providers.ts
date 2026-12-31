@@ -141,6 +141,7 @@ async function cloudflareWhisper(audio: Blob, { questionId, hints, timeoutMs = D
     audio: Buffer.from(await audio.arrayBuffer()).toString('base64'),
     language: 'en',
     initial_prompt: promptIn(hints, questionId ?? 0),
+    vad_filter: true, // leaves out what isn't speech: from breathing alone, Whisper can answer with the whole prompt
   });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
