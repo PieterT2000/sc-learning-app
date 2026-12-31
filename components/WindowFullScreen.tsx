@@ -1,7 +1,7 @@
 'use client';
 
 import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Minimize2, Pause, Play, Share } from 'lucide-react';
+import { Minimize2, Pause, Play, Share, Trophy } from 'lucide-react';
 import type { ProgressState } from '@/lib/progressStore';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
@@ -30,6 +30,8 @@ export function WindowFullScreen({
   rotation,
   playing,
   hist,
+  best,
+  onBest,
   from,
   onPlay,
   onShare,
@@ -39,8 +41,12 @@ export function WindowFullScreen({
   selected: ReadonlySet<number>;
   rotation: number;
   playing: boolean;
-  /** The line under the window while history plays. */
+  /** The line under the window while history plays or the best window shows. */
   hist: string;
+  /** Showing the best window. */
+  best: boolean;
+  /** Swaps between today's window and the best; missing while there is no best yet. */
+  onBest?: () => void;
   /** The window on the page, which this one grows out of and shrinks back into. */
   from: RefObject<HTMLElement | null>;
   onPlay: () => void;
@@ -269,6 +275,15 @@ export function WindowFullScreen({
       <div data-fade className="relative z-20 mx-auto flex h-14 w-full max-w-[420px] shrink-0 items-center justify-end px-4 lg:max-w-none lg:px-6">
         <button onClick={onPlay} aria-label={playing ? 'Stop' : 'Play your history'} className={icon}>
           {playing ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
+        </button>
+        <button
+          onClick={onBest}
+          disabled={!onBest}
+          aria-label="Your best window"
+          aria-pressed={best}
+          className={`${icon} rounded-full disabled:cursor-default disabled:opacity-25 ${best ? 'bg-white/20 opacity-100' : ''}`}
+        >
+          <Trophy size={21} />
         </button>
         <button onClick={onShare} aria-label="Share your window" className={icon}>
           <Share size={21} />

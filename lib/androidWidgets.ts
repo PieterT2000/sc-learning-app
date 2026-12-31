@@ -3,7 +3,7 @@
  * opens a message channel to the page. Anywhere else no channel arrives and nothing here runs.
  */
 import { jumpInAhead } from './jumpIn';
-import { getMarkCounts, getTotalQuestions, loadProgress, loadSettings } from './progressStore';
+import { getAllQuestions, getMarkCounts, getTotalQuestions, loadProgress, loadSettings, questionMark } from './progressStore';
 import { loadSessions } from './sessionStore';
 import { windowImage } from './windowGlass';
 
@@ -12,6 +12,8 @@ const WINDOW_PX = 720;
 const MAX_PICTURE_CHARS = 110_000;
 
 let port: MessagePort | null = null;
+/** Whether this is running in the Android app. */
+export const inAndroidApp = () => !!port;
 let sent = '';
 let latest = 0;
 
@@ -30,7 +32,8 @@ export async function updateAndroidWidgets(): Promise<void> {
   if (!port) return;
   const progress = loadProgress();
   const sessions = loadSessions();
-  const key = JSON.stringify([progress.questions, sessions]);
+  // The grades too: they go with time, without a new answer.
+  const key = JSON.stringify([progress.questions, sessions, getAllQuestions().map((q) => questionMark(progress, q.id))]);
   if (key === sent) return;
   sent = key;
   const run = ++latest;

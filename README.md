@@ -111,7 +111,7 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 ### Progress
 
-Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays. The Profile tab under the window shows figures worked out from this and the session history (`lib/profile.ts`); they stay on the device.
+Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps every graded answer and its date. It shows the best grade still in date: Gold lasts 3 months, Silver 6 and Bronze 12 (`LASTS_MONTHS`), and grades from before `CLOCKS_START` are timed from then. Nothing is deleted when a grade goes, so ▶ on the window's page can replay its history and the trophy button can show the best it has been. When the app opens, Home shows the grades that have gone since it was last open going clear. Clear window, in Settings, empties the window but keeps every answer and the best window; only Reset progress deletes them. The Profile tab under the window shows figures worked out from this and the session history (`lib/profile.ts`); they stay on the device.
 
 Sync is optional and off by default. A random code links devices (`lib/sync.ts`): each one encrypts its progress with the code and keeps a shared copy in Cloudflare D1 through `/api/sync`. The code is never sent, so the server can't read the copy.
 
@@ -119,7 +119,7 @@ Sync is optional and off by default. A random code links devices (`lib/sync.ts`)
 
 **Reporting a grade.** The flag beside the ⓘ under a graded answer, on a result or on the review page, marks it without interrupting practice. The review page lists what is flagged, takes the grade it should have been, and Send emails them to support (`app/api/report`, `lib/gradeReport.ts`). Flags not sent are discarded on leaving the review page. The email holds the question, what was said or typed and both grades, which is enough to reproduce it, since grading is done by code. Cloudflare sends it (`send_email` in `wrangler.jsonc`), with no key, once the support address is a verified destination in Email Routing. It is not sent from `npm run dev` or any other host.
 
-**Jump in** (`lib/jumpIn.ts`) says on its button what it will start and why, for example "Jump in · Q14–19, 6 to strengthen". For someone with no answers it starts at Q1–6. Otherwise it picks up a session left unfinished in the last three days, or runs the 6 questions that most need work: those with no grade or only Bronze, ones that slipped, ones not practised for two weeks, then new questions up to a session ahead of the furthest answered. The numbers to tune are at the top of that file, and `npm run test:jumpin` checks the rules.
+**Jump in** (`lib/jumpIn.ts`) says on its button what it will start and why, for example "Jump in · Q14–19, 6 to strengthen". With an empty window it starts at Q1–6. Otherwise it picks up a session left unfinished in the last three days, or runs the 6 questions that most need work: grades that go within a week, then those with no grade or only Bronze, ones that slipped, ones not practised for two weeks, then new questions up to a session ahead of the furthest answered. The numbers to tune are at the top of that file, and `npm run test:jumpin` checks the rules.
 
 ### Install and offline
 

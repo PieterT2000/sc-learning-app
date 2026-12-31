@@ -1,19 +1,22 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { OfflineBar } from '@/components/OfflineBar';
-import { WindowScreens } from '@/components/WindowScreens';
-import { openedByJumpIn, releaseMic, updateAndroidWidgets } from '@/lib/androidWidgets';
+import { Opening } from '@/components/Opening';
+import { Tips } from '@/components/Tips';
+import { panesGoing, WindowScreens } from '@/components/WindowScreens';
+import { inAndroidApp, openedByJumpIn, releaseMic, updateAndroidWidgets } from '@/lib/androidWidgets';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
-import { pageInUrl, VIEW_URL } from '@/lib/pageUrl';
+import { pageInUrl, VIEW_URL, type SettingsPage } from '@/lib/pageUrl';
 import { useBackLayer } from '@/lib/useBackLayer';
-import { getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
+import { belowBest, getMarkCounts, getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { clearReports } from '@/lib/gradeReport';
-import { SYNCED_EVENT, syncNow } from '@/lib/sync';
+import { SYNCED_EVENT, syncNow, syncState } from '@/lib/sync';
+import { canShow, homeTip, inWords, loadTips, markKnowsTheApp, offerTip, saveTips, showTour } from '@/lib/tips';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { beginRun, beginSession, endRun, endSession as closeSessionRecord, loadSessions, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
 
@@ -29,6 +32,14 @@ function BackLayer({ close, page }: { close: () => void; page: string }) {
 
 export default function Home() {
   const [view, setView] = useState<View>('home');
+  // A new user's opening (components/Opening.tsx), marked by the script in app/layout.tsx. Home isn't drawn until it lands there.
+  const [opening, setOpening] = useState<'on' | 'landing' | null>(null);
+  useLayoutEffect(() => {
+    const { dataset } = document.documentElement;
+    if (dataset.first === undefined) return;
+    delete dataset.first;
+    setOpening('on');
+  }, []);
   const [sessionTitle, setSessionTitle] = useState('');
   const [sessionQuestions, setSessionQuestions] = useState<CatechismQuestion[]>([]);
   const [summaryAnswers, setSummaryAnswers] = useState<SessionAnswer[]>([]);
@@ -53,6 +64,8 @@ export default function Home() {
   const [layers, setLayers] = useState<Layer[]>([]);
   // Areas chosen as Categories opens, from a session's link.
   const [pickerChosen, setPickerChosen] = useState<string[]>([]);
+  // The page open in Settings; null for its list.
+  const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   // The question a link opened the app at (/#q1).
   const [linked, setLinked] = useState<number | null>(null);
   // Opens the page in the address, over Home. After a reload, first steps back to Home's own history entry,
@@ -65,7 +78,10 @@ export default function Home() {
     const openPage = () => {
       if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
       if (page?.kind === 'view') setView(page.view);
-      else if (page?.kind === 'question') {
+      else if (page?.kind === 'settings') {
+        setSettingsPage(page.page);
+        setView('settings');
+      } else if (page?.kind === 'question') {
         setLinked(page.id);
         setView('catechism');
       } else if (page) setLayers([page]);
@@ -118,29 +134,84 @@ export default function Home() {
   useEffect(() => void checkOffline(), []);
 
   // Every permission is asked for up front: the microphone as the app opens (unless answers are
-  // typed), and the phone's motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
+  // typed, or the opening asks in its own time), and the phone's motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
+  const isNew = opening !== null;
+  const wasNew = useRef(false);
+  if (isNew) wasNew.current = true;
   useEffect(() => {
-    if (loadSettings().answerStyle !== 'type')
+    if (isNew) return;
+    if (loadSettings().answerStyle !== 'type' && !wasNew.current)
       navigator.mediaDevices
         ?.getUserMedia({ audio: true })
         .then((s) => s.getTracks().forEach((t) => t.stop()))
         .catch(() => {});
     window.addEventListener('pointerup', askForTilt, { once: true });
     return () => window.removeEventListener('pointerup', askForTilt);
+  }, [isNew]);
+
+  // Someone who used the app before there were pop-ups is only told what is new to them. Someone who came straight into a
+  // session (a home-screen shortcut) hasn't been shown round yet.
+  useEffect(() => {
+    const { tour, seen } = loadTips();
+    if (tour || !(loadSessions().length || Object.keys(loadProgress().questions).length)) return;
+    if (seen.start) saveTips({ tour: 'due' });
+    else markKnowsTheApp();
   }, []);
+
+  // The pop-ups (lib/tips.ts). On Home: the first day's, or one at most, as they arrive from outside the app or from practising.
+  const cameFrom = useRef<View | null>(null);
+  const page = layers.length ? null : view;
+  useEffect(() => {
+    if (opening || !page) return;
+    const from = cameFrom.current;
+    cameFrom.current = page;
+    // Once the page has settled; Home builds or lights up its window first.
+    const later = setTimeout(async () => {
+      if (page === 'home') {
+        const store = loadTips();
+        if (store.tour === 'due') return showTour(inAndroidApp());
+        if ((from !== null && from !== 'summary') || panesGoing()) return;
+        const mic = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => p.state, () => 'prompt');
+        const found = homeTip({
+          progress: loadProgress(),
+          sessions: loadSessions(),
+          settings: loadSettings(),
+          store,
+          synced: !!syncState(),
+          inBrowser: matchMedia('(display-mode: browser) and (pointer: coarse)').matches && !inAndroidApp() && !(navigator as { standalone?: boolean }).standalone,
+          micBlocked: mic === 'denied',
+          now: new Date(),
+          chance: Math.random(),
+        });
+        if (found) void offerTip(...found);
+      } else if (page === 'settings') void offerTip('feedback');
+      else if (page === 'catechism') void offerTip('reference');
+      else if (page === 'progress') {
+        const { silver } = getMarkCounts(loadProgress());
+        if (canShow('best', loadTips()) && belowBest(loadProgress())) void offerTip('best');
+        else if (canShow('window', loadTips())) void offerTip('window');
+        else if (silver >= 5) void offerTip('medals', { n: inWords(silver) });
+      } else if (page === 'picker') {
+        const last = loadSessions().slice(-2);
+        if (canShow('categories', loadTips())) void offerTip('categories');
+        else if (last.length === 2 && last.every((s) => s.from === 'categories' && s.startedAt.slice(0, 10) === last[1].startedAt.slice(0, 10))) void offerTip('together');
+      }
+    }, page !== 'home' ? 450 : from === null ? 2400 : from === 'summary' ? 1200 : 300);
+    return () => clearTimeout(later);
+  }, [page, opening]);
 
   // The phone's back gesture closes the top one of these, instead of leaving the app.
   // Escape leaves a session alone: a stray key press shouldn't end it.
-  useBackLayer(view !== 'home', () => (view === 'summary' ? doneReviewing() : backHome()), view !== 'session', VIEW_URL[view]);
+  useBackLayer(view !== 'home', () => (view === 'summary' ? doneReviewing() : backHome()), view !== 'session', view === 'settings' && settingsPage ? `settings-${settingsPage}` : VIEW_URL[view]);
   // A session lasts until the practice screens are left for Home.
   useEffect(() => {
     if (view === 'home') closeSessionRecord();
-    if (view === 'home' || view === 'summary') {
+    if ((view === 'home' && !opening) || view === 'summary') {
       void updateAndroidWidgets();
       void syncNow();
     }
     if (view !== 'session') releaseMic();
-  }, [view]);
+  }, [view, opening]);
   // The installed app is often still open from last time, so coming back to it counts as opening it.
   useEffect(() => {
     const onShow = () => document.visibilityState === 'visible' && void syncNow();
@@ -231,14 +302,25 @@ export default function Home() {
   return (
     // On a wide screen each page lays itself out across this width (two columns, mostly; the window's page has three and fills the screen).
     <main className={`mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+var(--bar))] ${view === 'progress' ? 'lg:max-w-none lg:px-6 lg:pb-4 lg:pt-4' : 'lg:max-w-[1280px] lg:px-10 lg:pb-10'}`}>
-      {view === 'home' && <OfflineBar />}
+      {opening && (
+        <Opening
+          onHome={() => setOpening('landing')}
+          onDone={(how) => {
+            if (how === 'synced') markKnowsTheApp();
+            cameFrom.current = 'home'; // no pop-up of its own on top of these
+            setOpening(null);
+          }}
+        />
+      )}
+      {!opening && view === 'home' && <OfflineBar />}
       {/* One element for both, so the window moves between them instead of being redrawn. */}
-      {(view === 'home' || view === 'progress') && (
+      {opening !== 'on' && (view === 'home' || view === 'progress') && (
         <WindowScreens
           mode={view === 'home' ? 'home' : 'window'}
           onOpenWindow={() => setView('progress')}
           onBack={() => setView('home')}
           glint={glint}
+          landing={opening === 'landing'}
           onStart={jumpIn}
           onStartQuestions={(title, ids, from) => startIds('window', title, ids, from)}
           onOpenCategories={() => goTo(() => {
@@ -249,13 +331,18 @@ export default function Home() {
             setLinked(null);
             setView('catechism');
           }, 'forward')}
-          onOpenSettings={() => goTo(() => setView('settings'), 'forward')}
+          onOpenSettings={() => goTo(() => {
+            setSettingsPage(null);
+            setView('settings');
+          }, 'forward')}
           onOpenQuestion={openCatechismAt}
         />
       )}
 
       {view === 'settings' && SettingsScreen && (
         <SettingsScreen
+          page={settingsPage}
+          onPage={setSettingsPage}
           onBack={backHome}
           onOpenHistory={() => openHistory()}
         />
@@ -343,6 +430,7 @@ export default function Home() {
           )}
         </div>
       ))}
+      <Tips />
     </main>
   );
 }

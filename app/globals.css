@@ -47,6 +47,9 @@ html {
     --open-size: min(100dvh - 196px, 100vw - 890px); /* list 338px, questions 440px, gaps 24px */
   }
 }
+/* A new user (app/layout.tsx): Home stays out of sight until the opening (components/Opening.tsx) takes its place. */
+html[data-first] body { background: #1c2e4a; }
+html[data-first] main { visibility: hidden; }
 * {
   scrollbar-width: thin;
   scrollbar-color: #d0cec8 transparent;

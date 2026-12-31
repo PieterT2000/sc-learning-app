@@ -1,15 +1,18 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, Maximize2, Pause, Play, Share } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, ChevronLeft, Maximize2, Pause, Play, Share, Trophy } from 'lucide-react';
 import {
-  attemptTimes,
+  bestWindowAt,
   getAllQuestions,
+  goingSoon,
+  gradesLost,
   loadProgress,
   MARK_LABELS,
   progressAt,
   questionMark,
   replayMs,
+  windowTimes,
   type Mark,
   type ProgressState,
 } from '@/lib/progressStore';
@@ -26,6 +29,7 @@ import { ProfileTab } from './ProfileTab';
 import { ShareSheet } from './ShareSheet';
 import { WindowFullScreen } from './WindowFullScreen';
 import { StartBar } from './StartBar';
+import { markUsed, offerTip } from '@/lib/tips';
 import { useWide } from '@/lib/useWide';
 import { keepAbovePopup, POPUP_ROOM, QuestionPlaceholder, QuestionPopup } from './QuestionPopup';
 
@@ -37,9 +41,13 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPlaceholder, QuestionPopup } from '
  * the inner half of a petal or a category title for a category, a piece of a petal's outer half for a section, the centre for the whole
  * catechism, a gap to clear; dragging from a pane or a piece of a petal round the window picks everything it
  * passes. Start rises while anything is picked. ▶ replays
- * the order the questions were first answered, and the last button shows the window full screen (WindowFullScreen.tsx). A medal in the small panel
- * picks (or unpicks) every question with that medal. Under the window are two tabs: Questions (the medals and the
- * list) and Profile (ProfileTab.tsx); picking anything on the window goes to Questions, where what is picked shows.
+ * the window's history, grades won and gone; the trophy swaps the window for the best it has ever been; and the last button
+ * shows the window full screen (WindowFullScreen.tsx). A medal in the small panel picks (or unpicks) every question with that medal.
+ * Under the window are two tabs: Questions (the medals and the list) and Profile (ProfileTab.tsx); picking anything on the
+ * window goes to Questions, where what is picked shows.
+ *
+ * Grades go with time (lib/progressStore.ts). When the app is opened, Home shows the window as it was last seen here and
+ * then lets the panes whose grades have gone since go clear, one by one.
  */
 
 const TOTAL = 107;
@@ -63,6 +71,8 @@ const CATEGORIES = QUESTION_SETS.filter((s) => s.level === 2);
 const QUESTIONS = getAllQuestions();
 const link = 'cursor-pointer border-0 bg-transparent p-0 text-lg text-muted active:text-accent mouse:hover:text-ink mouse:hover:underline underline-offset-4';
 const range = (from: number, to: number) => `Q${from}–${to}`;
+
+const longDate = (t: number) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** "12 of 107 answered · 5 gold", or how to begin. */
 function homeTally(p: ProgressState) {
@@ -148,6 +158,31 @@ function spanOf(el: Element | null | undefined): Span | null {
 
 // Whether Home has played its opening since the app opened.
 let introPlayed = false;
+// When Home last showed the window on this device (ms), to tell which grades have gone since.
+export const SEEN_KEY = 'catechesis-window-seen-v1';
+function windowSeen(): number | null {
+  try {
+    return Number(localStorage.getItem(SEEN_KEY)) || null;
+  } catch {
+    return null; // blocked storage
+  }
+}
+function markWindowSeen(t: number) {
+  try {
+    localStorage.setItem(SEEN_KEY, String(t));
+  } catch {
+    // blocked storage: losses aren't shown going, only gone
+  }
+}
+
+// Home is showing grades go, and will explain it (the `gone` pop-up): no other pop-up meanwhile.
+let losing = false;
+export const panesGoing = () => losing;
+
+const grades = (n: number) => (n === 1 ? '1 grade' : `${n} grades`);
+/** "25 grades have disappeared", also where a lower grade still shows. */
+const lostLine = (n: number) => `${grades(n)} ${n === 1 ? 'has' : 'have'} disappeared`;
+
 // The progress the window last showed, so Home can light up a session's panes from where they were.
 let lastSeen: ProgressState | null = null;
 
@@ -161,11 +196,14 @@ export function WindowScreens({
   onOpenCatechism,
   onOpenSettings,
   glint,
+  landing = false,
   onOpenQuestion,
 }: {
   mode: 'home' | 'window';
   /** Back from the review page: Home builds in and lights up these questions' panes. */
   glint?: number[] | null;
+  /** The opening's window is on its way here (components/Opening.tsx): Home comes in round it, and its own stays hidden until then. */
+  landing?: boolean;
   onOpenWindow: () => void;
   onBack: () => void;
   /** Home's Jump in, given what it recommended and where its button shrank to (not given with reduced motion). */
@@ -188,8 +226,13 @@ export function WindowScreens({
   const [rot, setRot] = useState(0);
   const [replay, setReplay] = useState<ProgressState | null>(null);
   const [hist, setHist] = useState('');
+  // Showing the best window instead of today's.
+  const [bestOn, setBestOn] = useState(false);
+  // The questions whose grades Home has just shown going.
+  const [gone, setGone] = useState<number[]>([]);
   // The pause before a replay, then its steps (clearInterval clears either).
   const playTimer = useRef<ReturnType<typeof setInterval>>(undefined);
+  const taps = useRef(0);
   const drag = useRef<Drag | null>(null);
   // A press on a question already picked it; the click that follows must not clear it.
   const pressed = useRef(false);
@@ -214,7 +257,7 @@ export function WindowScreens({
   const [full, setFull] = useState(false);
   const closeFull = useCallback(() => setFull(false), []);
   // The first Home after the app opens: the title and the sky fade in, the window builds itself over the sky, then the rest fades in.
-  const [intro] = useState(() => home && !introPlayed && !glint);
+  const [intro] = useState(() => home && !introPlayed && !glint && !landing);
   useEffect(() => {
     introPlayed = true;
   }, []);
@@ -245,6 +288,17 @@ export function WindowScreens({
       ),
     ];
     return () => made.forEach((a) => a.cancel());
+    // Only on the first frame Home is drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress === null]);
+
+  // From the opening: the title comes down and the rest rises as the window glides in between them.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!landing || !progress || !root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    [...root.children].forEach((el, i) => {
+      if (i !== 1) el.animate([{ opacity: 0, transform: `translateY(${i ? 24 : -20}px)` }, {}], { duration: 450, delay: 80 + i * 60, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+    });
     // Only on the first frame Home is drawn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress === null]);
@@ -324,6 +378,90 @@ export function WindowScreens({
     // Only on the first frame Home is drawn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress === null]);
+
+  // As the app opens, or comes back to the front: grades that have gone since Home was last on screen go now, one by one.
+  const loaded = progress !== null;
+  useEffect(() => {
+    if (!home || !loaded) return;
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    let made: Animation[] = [];
+    const stop = () => {
+      timers.forEach(clearTimeout);
+      made.forEach((a) => a.cancel());
+      if (timers.length) setReplay(null);
+      timers = [];
+      made = [];
+      losing = false;
+    };
+    const check = (wait: number) => {
+      const now = Date.now();
+      const seen = windowSeen();
+      const p = loadProgress();
+      const ids = seen === null ? [] : gradesLost(p, seen, now);
+      const win = winRef.current;
+      if (!ids.length || !win) return markWindowSeen(now);
+      stop();
+      losing = true;
+      const explain = (after: number) =>
+        timers.push(
+          setTimeout(() => {
+            void offerTip('gone', { what: lostLine(ids.length) });
+            losing = false;
+          }, after)
+        );
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        markWindowSeen(now);
+        explain(wait);
+        return setGone(ids);
+      }
+      const before = progressAt(p, seen!).questions;
+      setReplay({ ...p, questions: { ...p.questions, ...Object.fromEntries(ids.map((id) => [id, before[id]])) } });
+      const step = Math.min(180, 3000 / ids.length);
+      timers.push(
+        setTimeout(() => {
+          markWindowSeen(now);
+          setGone(ids);
+        }, wait)
+      );
+      ids.forEach((id, i) => {
+        const el = win.querySelector<SVGPathElement>(`path[data-q="${id}"]`);
+        if (el) {
+          el.style.transformBox = 'fill-box';
+          el.style.transformOrigin = 'center';
+          // A clear shape over the pane whitens, the pane goes under it, and it shrinks away.
+          made.push(
+            el.animate(
+              [
+                { fillOpacity: 0, transform: 'scale(1)' },
+                { fillOpacity: 0.85, transform: 'scale(1.15)', offset: 0.4 },
+                { fillOpacity: 0, transform: 'scale(.3)' },
+              ],
+              { duration: 900, delay: wait + i * step, easing: 'ease-in-out' }
+            )
+          );
+        }
+        timers.push(
+          setTimeout(() => setReplay((r) => r && { ...r, questions: { ...r.questions, [id]: p.questions[id] } }), wait + i * step + 360)
+        );
+      });
+      timers.push(setTimeout(() => setReplay(null), wait + ids.length * step + 400));
+      explain(wait + ids.length * step + 900);
+    };
+    // After the window has built itself, or has lit up the answers just given.
+    check(glintIds.current ? 3000 : intro ? BUILD_DELAY_MS + BUILD_MS + 500 : 400);
+    const back = () => {
+      if (document.visibilityState !== 'visible') return;
+      const p = loadProgress();
+      setProgress(p);
+      setJump(recommendJumpIn(p, loadSessions()));
+      check(400);
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      document.removeEventListener('visibilitychange', back);
+      stop();
+    };
+  }, [home, loaded, intro]);
 
   // The window glides and grows (or shrinks) from where it was to where it now sits.
   useLayoutEffect(() => {
@@ -434,7 +572,11 @@ export function WindowScreens({
       if (!tapped || d.multi || d.petal) return;
       setSet(null);
       if (pickingRef.current) setSel(rangeOf(d));
-      else setSel(d.only ? new Set() : new Set([d.a.from]));
+      else {
+        setSel(d.only ? new Set() : new Set([d.a.from]));
+        // Panes tapped one at a time, without starting: they may want several.
+        if (++taps.current === 3) void offerTip('several');
+      }
     };
     const up = () => end(true);
     const cancel = () => end(false);
@@ -452,6 +594,13 @@ export function WindowScreens({
     if (sel.size === 0) setPicking(false);
     else setTab('questions');
   }, [sel]);
+
+  // Something is picked: a word on Start, once it has risen.
+  useEffect(() => {
+    if (home || !sel.size || selecting) return;
+    const timer = setTimeout(() => void offerTip('begin', { it: sel.size > 1 ? 'these questions' : 'this question' }), 350);
+    return () => clearTimeout(timer);
+  }, [home, sel, selecting]);
 
   const clear = () => {
     setSet(null);
@@ -474,11 +623,16 @@ export function WindowScreens({
   const back = () =>
     switchTo(() => {
       stopReplay();
+      setBestOn(false);
       clear();
       setTab('questions');
       setRot(0);
       onBack();
     });
+
+  const bestAt = useMemo(() => (progress ? bestWindowAt(progress) : null), [progress]);
+  const best = useMemo(() => (progress && bestOn && bestAt !== null ? progressAt(progress, bestAt) : null), [progress, bestOn, bestAt]);
+  const going = useMemo(() => (progress ? goingSoon(progress) : []), [progress]);
 
   // Until progress is read (and in the server's HTML, so a slow connection shows something at once):
   // Home's title, and room for the window and the buttons. The same elements as below, so the title carries
@@ -504,7 +658,29 @@ export function WindowScreens({
         </div>
       </>
     ) : null;
-  const shown = replay ?? progress;
+  // The window to look at when nothing is playing: today's, or the best.
+  const viewed = best ?? progress;
+  const shown = replay ?? viewed;
+  // The line under the window: the replay's date and count, or the best window's.
+  const caption =
+    hist || (best ? `Best window · ${longDate(bestAt!)} · ${QUESTIONS.filter((q) => questionMark(best, q.id) !== 'new').length} of ${TOTAL}` : '');
+  const toggleBest = () => {
+    stopReplay();
+    setBestOn((on) => !on);
+  };
+  // On the window's page: grades that have just gone, or are about to. A tap picks their questions, to practise them.
+  const about = gone.length ? gone : going;
+  const note = about.length > 0 && !caption && (
+    <button
+      onClick={() => {
+        setSet(null);
+        setSel(new Set(about));
+      }}
+      className="press-tint cursor-pointer rounded-md border-0 bg-transparent p-0 text-[13px] font-semibold leading-[18px] text-ink underline underline-offset-[3px]"
+    >
+      {gone.length ? lostLine(gone.length) : `${grades(going.length)} will disappear next week`}
+    </button>
+  );
 
   const pointerDown = (e: React.PointerEvent) => {
     const a = spanOf(e.target as Element);
@@ -548,6 +724,7 @@ export function WindowScreens({
     d.hold = setTimeout(() => {
       if (drag.current !== d || d.multi) return;
       d.multi = true;
+      markUsed('several');
       setPicking(true);
       setSelecting(true);
       navigator.vibrate?.(10);
@@ -593,16 +770,17 @@ export function WindowScreens({
 
   const play = () => {
     if (playTimer.current) return stopReplay();
+    setBestOn(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    // Attempts come in evenly, in date order, so a busy day doesn't flash by and a quiet month doesn't stall.
-    const times = attemptTimes(progress);
+    // Attempts come in, and grades go, evenly, in date order, so a busy day doesn't flash by and a quiet month doesn't stall.
+    const times = windowTimes(progress);
     const medals = Object.values(progress.questions).filter((q) => q.best !== 'none').length;
     const duration = replayMs(medals);
     // Progress kept from the first version has no dates (time 0): it shows under the earliest date known.
     const known = times.find((t) => t > 0);
     const date = (t: number) => {
       const at = t > 0 ? t : known;
-      return at ? `${new Date(at).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })} · ` : '';
+      return at ? `${longDate(at)} · ` : '';
     };
     setReplay({ ...progress, questions: {} });
     setHist(times.length ? `${date(times[0])}0 of ${TOTAL}` : '');
@@ -614,7 +792,7 @@ export function WindowScreens({
         const cutT = times[Math.ceil(done * times.length) - 1] ?? -Infinity;
         const then = progressAt(progress, cutT);
         setReplay(then);
-        if (cutT > -Infinity) setHist(`${date(cutT)}${Object.keys(then.questions).length} of ${TOTAL}`);
+        if (cutT > -Infinity) setHist(`${date(cutT)}${QUESTIONS.filter((q) => questionMark(then, q.id) !== 'new').length} of ${TOTAL}`);
         if (done >= 1) {
           clearInterval(playTimer.current);
           playTimer.current = undefined;
@@ -627,7 +805,7 @@ export function WindowScreens({
   };
 
   const ids = [...sel].sort((a, b) => a - b);
-  const byMark = (m: Mark) => QUESTIONS.filter((q) => questionMark(progress, q.id) === m).map((q) => q.id);
+  const byMark = (m: Mark) => QUESTIONS.filter((q) => questionMark(viewed, q.id) === m).map((q) => q.id);
   // Adds this medal's questions to what's picked, or removes them if they're all picked already.
   const pickMark = (m: Mark) => {
     const qs = byMark(m);
@@ -688,7 +866,7 @@ export function WindowScreens({
       ) : (
         <div key="window-head" className={`flex h-11 items-center justify-between lg:pointer-events-none lg:sticky lg:top-4 lg:z-20 lg:col-start-1 lg:row-start-1 lg:[&_button]:pointer-events-auto ${fade}`}>
           <div className="flex items-center gap-1">
-            <button onClick={back} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
+            <button data-tip="window-back" onClick={back} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
               <ChevronLeft size={26} />
             </button>
             <h1 className="text-xl font-semibold text-ink">Your window</h1>
@@ -696,13 +874,25 @@ export function WindowScreens({
           <div className="-mr-2 flex items-center">
             <button
               onClick={play}
+              data-tip="play"
               aria-label={replay ? 'Stop' : 'Play your history'}
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
               {replay ? <Pause size={21} fill="currentColor" /> : <Play size={21} fill="currentColor" />}
             </button>
             <button
+              onClick={toggleBest}
+              disabled={bestAt === null}
+              data-tip="best"
+              aria-label="Your best window"
+              aria-pressed={!!best}
+              className={`press-icon cursor-pointer rounded-full border-0 p-2 text-ink disabled:cursor-default disabled:opacity-25 ${best ? 'bg-ink/10' : 'bg-transparent opacity-75'}`}
+            >
+              <Trophy size={21} />
+            </button>
+            <button
               onClick={() => setSharing(true)}
+              data-tip="share"
               aria-label="Share your window"
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
@@ -710,6 +900,7 @@ export function WindowScreens({
             </button>
             <button
               onClick={() => setFull(true)}
+              data-tip="full-screen"
               aria-label="Show full screen"
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
@@ -724,7 +915,7 @@ export function WindowScreens({
         className={home ? HOME_WINDOW_BOX : 'flex justify-center pt-2 lg:sticky lg:top-[50px] lg:col-start-1 lg:row-start-2 lg:-mt-2.5 lg:pt-0 xl:top-11 xl:-mt-4'}
       >
         {/* Hidden while full screen, where its copy grows out of and back into this spot. */}
-        <div ref={winRef} className={introSky} style={full && !home ? { visibility: 'hidden' } : undefined}>
+        <div ref={winRef} data-tip={home ? 'window' : 'panes'} className={`rounded-full ${introSky}`} style={landing || (full && !home) ? { visibility: 'hidden' } : undefined}>
           <RoseWindow
             progress={shown}
             size={home ? HOME_SIZE : OPEN_SIZE}
@@ -740,7 +931,9 @@ export function WindowScreens({
           the bottom of the window. */}
       {!home && wide && (
         <div key="window-start" className={`lg:sticky lg:top-[calc(50px+var(--open-size))] lg:col-start-1 lg:row-start-3 xl:top-[calc(44px+var(--open-size))] ${fade}`}>
-          {hist && <p className="absolute left-0 top-0 text-[13px] leading-[18px] text-muted xl:-top-[18px]">{hist}</p>}
+          {caption && <p className="absolute left-0 top-0 text-[13px] leading-[18px] text-muted xl:-top-[18px]">{caption}</p>}
+          {/* Where Start goes once something is picked. */}
+          {note && !ids.length && <p className="mt-3 text-center" onClick={(e) => e.stopPropagation()}>{note}</p>}
           {/* A click on the page's empty space clears what is picked; one on Start mustn't. */}
           <div className="mx-auto max-w-[420px]" onClick={(e) => e.stopPropagation()}>{start(true)}</div>
         </div>
@@ -796,13 +989,14 @@ export function WindowScreens({
         />
       ) : tab === 'profile' ? (
         <div key="window-profile" className="lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:mx-auto lg:w-full lg:max-w-[540px]">
-          {hist && <p className="mt-2.5 text-center text-[13px] leading-snug text-muted lg:hidden">{hist}</p>}
+          {caption && <p className="mt-2.5 text-center text-[13px] leading-snug text-muted lg:hidden">{caption}</p>}
           <ProfileTab progress={progress} />
         </div>
       ) : (
         <div key="window-body" className={`lg:col-start-2 lg:row-span-2 lg:row-start-2 ${fade}`}>
+          {note && <p className="mt-2.5 text-center lg:hidden">{note}</p>}
           <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted lg:hidden">
-            {hist || <><Tap /> on the window to choose a question or category, or select below.</>}
+            {caption || <><Tap /> on the window to choose a question or category, or select below.</>}
           </p>
           {/* On a wide screen the medals stay at the top of the list as it scrolls. */}
           <div className="lg:sticky lg:top-11 lg:z-10 lg:bg-page lg:py-3">
@@ -813,6 +1007,7 @@ export function WindowScreens({
               return (
                 <button
                   key={m}
+                  data-tip={`medal-${m}`}
                   onClick={() => pickMark(m)}
                   disabled={!qs.length}
                   aria-pressed={on}
@@ -895,7 +1090,9 @@ export function WindowScreens({
           selected={sel}
           rotation={rot}
           playing={!!replay}
-          hist={hist}
+          hist={caption}
+          best={!!best}
+          onBest={bestAt === null ? undefined : toggleBest}
           from={winRef}
           onPlay={play}
           onShare={() => setSharing(true)}
@@ -903,7 +1100,7 @@ export function WindowScreens({
         />
       )}
     </div>
-    {!home && <ShareSheet open={sharing} progress={progress} dark={full} onClose={closeShare} />}
+    {!home && <ShareSheet open={sharing} progress={viewed} dark={full} onClose={closeShare} />}
     {/* Not full screen, where it would cover the window; Start still shows. */}
     {!home && !wide && ids.length > 0 && !full && popup(false)}
     {/* Outside the page: its fade-in would otherwise carry the button down with it. */}
@@ -941,6 +1138,7 @@ function HomeLinks({
       <p className={`mb-6 mt-3 text-sm text-muted ${HOME_RIGHT} lg:row-start-5 lg:mb-0 lg:mt-8 lg:text-center ${fade}`}><Tap /> the window to view your progress</p>
       <div className={`flex w-full flex-col gap-3 ${HOME_RIGHT} lg:row-start-3 ${fade}`}>
         <button
+          data-tip="jump-in"
           onClick={go}
           className={homeButton}
           aria-label={jump ? `Jump in: ${jump.title}. ${jump.reason}` : undefined}
@@ -956,15 +1154,15 @@ function HomeLinks({
           )}
           <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
-        <button onClick={onOpenCategories} className={homeButton}>
+        <button data-tip="categories" onClick={onOpenCategories} className={homeButton}>
           Practise Category <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
       <nav className={`mt-6 flex flex-col items-center gap-[18px] ${HOME_RIGHT} lg:row-start-4 ${fade}`}>
-        <button onClick={onOpenCatechism} className={link}>
+        <button data-tip="reference" onClick={onOpenCatechism} className={link}>
           Catechism Reference
         </button>
-        <button onClick={onOpenSettings} className={link}>
+        <button data-tip="settings" onClick={onOpenSettings} className={link}>
           Settings
         </button>
       </nav>

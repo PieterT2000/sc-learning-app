@@ -52,6 +52,9 @@ jobs:
       - name: Recorded voice self-tests
         run: npm run test:voice
 
+      - name: Pop-up tests
+        run: npm run test:tips
+
       # Runs `npm run build`, then packs the result for Cloudflare.
       - name: Build
         run: npx opennextjs-cloudflare build

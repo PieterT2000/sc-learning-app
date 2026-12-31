@@ -42,6 +42,7 @@ export function StartBar({
       }
     >
       <button
+        data-tip="start"
         onClick={(e) => void startFromButton(e.currentTarget).then((from) => from !== null && onStart(from))}
         tabIndex={show ? 0 : -1}
         aria-hidden={!show}

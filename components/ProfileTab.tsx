@@ -43,7 +43,8 @@ export function ProfileTab({ progress }: { progress: ProgressState }) {
         ))}
       </div>
       <p className="mb-4 text-[13px] leading-snug text-muted">
-        {counts.silver} Silver · {counts.bronze} Bronze · {counts.none} {MARK_LABELS.none.toLowerCase()} · {counts.new} {MARK_LABELS.new.toLowerCase()}
+        {counts.silver} Silver · {counts.bronze} Bronze · {counts.none} {MARK_LABELS.none.toLowerCase()} · {TOTAL - f.tried} {MARK_LABELS.new.toLowerCase()}
+        {counts.new > TOTAL - f.tried && ` · ${counts.new - (TOTAL - f.tried)} gone clear`}
       </p>
       <div className="grid grid-cols-2 gap-2.5">
         <Tile value={`${f.tried}`} of={`of ${TOTAL}`} label="questions tried" />

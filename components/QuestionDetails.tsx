@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { getAllQuestions, loadProgress, MARK_LABELS, questionMark, type Attempt, type ProgressState } from '@/lib/progressStore';
+import { getAllQuestions, goesAt, loadProgress, MARK_LABELS, questionMark, type Attempt, type ProgressState } from '@/lib/progressStore';
 import { loadSessions } from '@/lib/sessionStore';
 import { MARK_STYLE } from './markStyles';
 import { Medal } from './Medal';
@@ -51,12 +51,23 @@ export function AnswerHistory({ progress, id, onOpenSession }: { progress: Progr
   const [sessionIds] = useState(() => new Set(loadSessions().map((s) => s.id)));
   const stats = progress.questions[id];
   const mark = questionMark(progress, id);
+  const goes = goesAt(stats);
   const history = [...(stats?.history ?? [])].reverse();
   const untracked = (stats?.attempts ?? 0) - history.length;
   return (
     <div className="text-[15px] text-ink">
       <div className="flex items-center justify-between gap-3">
-        <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${MARK_STYLE[mark].tile}`}>{MARK_LABELS[mark]}</span>
+        <span className="flex items-center gap-2">
+          {/* No label once its grade has gone: "Not tried" would sit beside how many times it was answered. */}
+          {(mark !== 'new' || !stats) && (
+            <span className={`rounded-full px-2.5 py-0.5 text-[13px] font-semibold ${MARK_STYLE[mark].tile}`}>{MARK_LABELS[mark]}</span>
+          )}
+          {goes && (
+            <span className="text-[13px] text-muted">
+              until {new Date(goes).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+            </span>
+          )}
+        </span>
         <span className="text-[13px] text-muted">
           {stats ? `Answered ${stats.attempts} time${stats.attempts === 1 ? '' : 's'}` : 'Not answered yet'}
         </span>
