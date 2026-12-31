@@ -53,7 +53,7 @@ const GRADING_EXAMPLES = [
     said: 'We are made to praise God and delight in him always',
   },
   {
-    takes: 'A key idea is missing, or a "not" or "never" was added that turns the meaning round.',
+    takes: 'Key ideas missing, or a "not" or "never" was added that turns the meaning round.',
     said: "Man's chief end is to glorify God and to enjoy him",
   },
 ].map((e) => {

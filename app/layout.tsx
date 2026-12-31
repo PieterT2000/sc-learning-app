@@ -70,10 +70,12 @@ const MARK_NEW_USER = `try{var s=localStorage;if(location.pathname=='/'&&!locati
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    // The script below marks the page before React runs, so React must not mind the difference.
+    // The scripts below mark the page before React runs, so React must not mind the difference.
     <html lang="en" className={notoSerif.variable} suppressHydrationWarning>
       <body className="m-0 bg-page font-serif text-ink">
         <script dangerouslySetInnerHTML={{ __html: MARK_NEW_USER }} />
+        {/* Hides Home, which is in the page as sent, while /#about loads in its place. */}
+        <script dangerouslySetInnerHTML={{ __html: "location.hash.toLowerCase()==='#about'&&document.documentElement.classList.add('about')" }} />
         {children}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }} />
         <noscript>{ABOUT.description} It needs JavaScript to run.</noscript>

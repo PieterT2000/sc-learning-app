@@ -11,7 +11,7 @@ export const LEVEL_LABELS: Record<Level, string> = {
 };
 
 export const LEVEL_BLURBS: Record<Level, string> = {
-  none: 'A key idea is missing',
+  none: 'Key ideas missing',
   bronze: 'Getting there',
   silver: 'Almost there',
   gold: 'Word perfect',

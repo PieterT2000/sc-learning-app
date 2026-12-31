@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { OfflineBar } from '@/components/OfflineBar';
 import { Opening } from '@/components/Opening';
 import { Tips } from '@/components/Tips';
@@ -10,7 +11,7 @@ import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
-import { pageInUrl, VIEW_URL, type SettingsPage } from '@/lib/pageUrl';
+import { isAboutPage, pageInUrl, VIEW_URL, type SettingsPage } from '@/lib/pageUrl';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { belowBest, getMarkCounts, getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
@@ -19,6 +20,8 @@ import { SYNCED_EVENT, syncNow, syncState } from '@/lib/sync';
 import { canShow, homeTip, inWords, loadTips, markKnowsTheApp, offerTip, saveTips, showTour } from '@/lib/tips';
 import { recommendJumpIn, type JumpIn } from '@/lib/jumpIn';
 import { beginRun, beginSession, endRun, endSession as closeSessionRecord, loadSessions, type RunVia, type SessionOrigin } from '@/lib/sessionStore';
+
+const AboutPage = dynamic(() => import('@/components/AboutPage'), { ssr: false });
 
 type View = 'home' | 'session' | 'summary' | 'progress' | 'settings' | 'picker' | 'catechism';
 
@@ -70,6 +73,7 @@ export default function Home() {
   const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   // The question a link opened the app at (/#q1).
   const [linked, setLinked] = useState<number | null>(null);
+  const [about, setAbout] = useState(false);
   // Opens the page in the address, over Home. After a reload, first steps back to Home's own history entry,
   // so Back works from there as it did before.
   const opened = useRef(false);
@@ -79,6 +83,7 @@ export default function Home() {
   useEffect(() => {
     if (opened.current) return; // React runs effects twice in development
     opened.current = true;
+    if (isAboutPage()) return setAbout(true);
     const page = pageInUrl(location.hash);
     justReading.current = page?.kind === 'settings' && (page.page === 'privacy' || page.page === 'delete');
     const openPage = () => {
@@ -101,7 +106,7 @@ export default function Home() {
   // A page's address typed or pasted while the app is open (an entry the app didn't make) starts it afresh there.
   useEffect(() => {
     const onPop = (e: PopStateEvent) => {
-      if (e.state || !pageInUrl(location.hash)) return;
+      if (e.state || !(pageInUrl(location.hash) || isAboutPage())) return;
       e.stopImmediatePropagation();
       location.reload();
     };
@@ -143,7 +148,7 @@ export default function Home() {
   // typed, the opening asks in its own time, or a link opened a page just to be read), and the phone's motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
   const isNew = opening !== null;
   useEffect(() => {
-    if (isNew) return;
+    if (isNew || isAboutPage()) return; // the About page only tells people about the app
     if (loadSettings().answerStyle !== 'type' && !wasNew.current && !justReading.current)
       navigator.mediaDevices
         ?.getUserMedia({ audio: true })
@@ -305,6 +310,7 @@ export default function Home() {
 
   const { HandsFreeMode, SettingsScreen, QuestionSetPicker, CatechismScreen, SessionSummary, QuestionDetails, SessionHistory } = screens ?? {};
 
+  if (about) return <AboutPage />;
   return (
     // On a wide screen each page lays itself out across this width (two columns, mostly; the window's page has three and fills the screen).
     <main className={`mx-auto min-h-[100dvh] max-w-[420px] bg-page px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-[calc(2.5rem+var(--bar))] ${view === 'progress' ? 'lg:max-w-none lg:px-6 lg:pb-4 lg:pt-4' : 'lg:max-w-[1280px] lg:px-10 lg:pb-10'}`}>

@@ -269,3 +269,8 @@ html[data-nav='back']::view-transition-new(root) {
   .cat-grid .nav button:last-child { flex-direction: row-reverse; } /* "Next ›" */
   .cat-grid .nav .flip { gap: 6px; font-size: 15px; }
 }
+
+/* While /#about loads, Home stays hidden (app/layout.tsx sets the class). */
+html.about main:not([data-about]) {
+  display: none;
+}
