@@ -31,7 +31,7 @@ CI signs in to Cloudflare with two secrets, in the repo's Settings → Secrets a
 2. Under Access → Applications, add a self-hosted application with two addresses: `catechesis.co.uk/admin` and `catechesis.co.uk/api/admin`.
 3. Give it one Allow policy that includes only John's and David's email addresses.
 4. Copy the application's Audience (AUD) tag.
-5. On the `catechesis` Worker, under Settings → Variables, add `ACCESS_TEAM` (the team's address, with no slash at the end) and `ACCESS_AUD` (the tag). Deploys keep them.
+5. In `wrangler.jsonc`, set `ACCESS_TEAM` (the team's address, with no slash at the end) and `ACCESS_AUD` (the tag). Neither is secret. If the application is made again, its tag changes.
 6. Open <https://catechesis.co.uk/admin>. It should ask you to sign in, then list the names. In a private window, check that an address not on the list is refused.
 
 ## Deploying by hand

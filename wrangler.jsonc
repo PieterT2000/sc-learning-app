@@ -14,6 +14,11 @@
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "catechesis" }],
   // Grade reports, feedback and reported names (lib/supportEmail.ts). It can write to the support address only, which must be a verified destination address in Email Routing.
   "send_email": [{ "name": "EMAIL", "destination_address": "catechesis.support@gmail.com" }],
+  // Who may open the review page: our Cloudflare Access team and application (lib/access.ts, docs/deployment.md). Neither is secret.
+  "vars": {
+    "ACCESS_TEAM": "https://catechesis.cloudflareaccess.com",
+    "ACCESS_AUD": "4b2398cd3761c1567d491c58ec01a35cca679f3e49e3031f8ae4a2748855abc1"
+  },
   // The reading voice's monthly count (lib/voiceAllowance.ts), synced progress (lib/syncStore.ts) and usernames (lib/profileStore.ts). Its tables are in migrations/.
   "d1_databases": [{ "binding": "DB", "database_name": "catechesis", "database_id": "69fee3cd-b9ec-41bd-9397-f6d54136ee5a" }],
   // Speech-to-text by Whisper (lib/stt/providers.ts), so far only for the /dev/stt page.
