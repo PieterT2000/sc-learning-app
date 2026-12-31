@@ -34,10 +34,12 @@ export default function Home() {
   const [view, setView] = useState<View>('home');
   // A new user's opening (components/Opening.tsx), marked by the script in app/layout.tsx. Home isn't drawn until it lands there.
   const [opening, setOpening] = useState<'on' | 'landing' | null>(null);
+  const wasNew = useRef(false);
   useLayoutEffect(() => {
     const { dataset } = document.documentElement;
     if (dataset.first === undefined) return;
     delete dataset.first;
+    wasNew.current = true; // before the effect below asks for the microphone
     setOpening('on');
   }, []);
   const [sessionTitle, setSessionTitle] = useState('');
@@ -136,8 +138,6 @@ export default function Home() {
   // Every permission is asked for up front: the microphone as the app opens (unless answers are
   // typed, or the opening asks in its own time), and the phone's motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
   const isNew = opening !== null;
-  const wasNew = useRef(false);
-  if (isNew) wasNew.current = true;
   useEffect(() => {
     if (isNew) return;
     if (loadSettings().answerStyle !== 'type' && !wasNew.current)
