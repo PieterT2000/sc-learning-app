@@ -14,7 +14,7 @@ const ART = ['/window/coin-bronze.svg', '/window/coin-silver.png', '/window/coin
  */
 export default function RegisterServiceWorker() {
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator) || location.pathname.startsWith('/admin')) return;
     const register = async () => {
       try {
         await navigator.serviceWorker.register('/sw.js', { scope: '/' });

@@ -25,6 +25,7 @@ import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { Tap } from './Tap';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
+import { Leaderboard } from './Leaderboard';
 import { ProfileTab } from './ProfileTab';
 import { ShareSheet } from './ShareSheet';
 import { WindowFullScreen } from './WindowFullScreen';
@@ -43,8 +44,8 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPlaceholder, QuestionPopup } from '
  * passes. Start rises while anything is picked. ▶ replays
  * the window's history, grades won and gone; the trophy swaps the window for the best it has ever been; and the last button
  * shows the window full screen (WindowFullScreen.tsx). A medal in the small panel picks (or unpicks) every question with that medal.
- * Under the window are two tabs: Questions (the medals and the list) and Profile (ProfileTab.tsx); picking anything on the
- * window goes to Questions, where what is picked shows.
+ * Under the window are tabs: Questions (the medals and the list), Profile (ProfileTab.tsx) and Leaderboard (Leaderboard.tsx); picking
+ * anything on the window goes to Questions, where what is picked shows.
  *
  * Grades go with time (lib/progressStore.ts). When the app is opened, Home shows the window as it was last seen here and
  * then lets the panes whose grades have gone since go clear, one by one.
@@ -84,6 +85,8 @@ function homeTally(p: ProgressState) {
 
 // Said after the count on the picked medal in the medal panel: "3 gold", "100 unanswered".
 const MARK_WORDS: Record<Mark, string> = { gold: 'gold', silver: 'silver', bronze: 'bronze', none: 'ungraded', new: 'unanswered' };
+
+const TABS = { questions: 'Questions', profile: 'Profile', leaderboard: 'Leaderboard' };
 
 // ponytail: hold time to start picking several; tune if it feels slow or fast.
 export const HOLD_MS = 600;
@@ -195,6 +198,7 @@ export function WindowScreens({
   onOpenCategories,
   onOpenCatechism,
   onOpenSettings,
+  onOpenSync,
   glint,
   landing = false,
   onOpenQuestion,
@@ -213,6 +217,8 @@ export function WindowScreens({
   onOpenCategories: () => void;
   onOpenCatechism: () => void;
   onOpenSettings: () => void;
+  /** Opens Sync across devices, in Settings. */
+  onOpenSync: () => void;
   /** The Catechism page, opened at this question. */
   onOpenQuestion: (id: number) => void;
 }) {
@@ -253,7 +259,7 @@ export function WindowScreens({
   // The medal last tapped in the medal panel: only it says its word, so the panel stays narrow.
   const [lastMark, setLastMark] = useState<Mark | null>(null);
   const closeShare = useCallback(() => setSharing(false), []);
-  const [tab, setTab] = useState<'questions' | 'profile'>('questions');
+  const [tab, setTab] = useState<keyof typeof TABS>('questions');
   const [full, setFull] = useState(false);
   const closeFull = useCallback(() => setFull(false), []);
   // The first Home after the app opens: the title and the sky fade in, the window builds itself over the sky, then the rest fades in.
@@ -946,11 +952,11 @@ export function WindowScreens({
           aria-label="Under the window"
           className={`sticky top-0 z-10 -mx-6 mt-2 flex border-b border-line bg-page px-5 lg:z-20 lg:col-span-2 lg:col-start-2 lg:row-start-1 lg:mx-0 lg:mt-0 lg:px-0 ${fade}`}
         >
-          {(['questions', 'profile'] as const).map((t) => (
+          {(Object.keys(TABS) as (keyof typeof TABS)[]).map((t) => (
             <button
               key={t}
               onClick={() => {
-                if (t === 'profile') clear();
+                if (t !== 'questions') clear();
                 setTab(t);
               }}
               aria-pressed={tab === t}
@@ -958,7 +964,7 @@ export function WindowScreens({
                 tab === t ? 'border-ink font-semibold text-ink' : 'border-transparent text-muted mouse:hover:text-ink'
               }`}
             >
-              {t === 'questions' ? 'Questions' : 'Profile'}
+              {TABS[t]}
             </button>
           ))}
         </div>
@@ -987,10 +993,14 @@ export function WindowScreens({
           onOpenCatechism={onOpenCatechism}
           onOpenSettings={onOpenSettings}
         />
-      ) : tab === 'profile' ? (
+      ) : tab !== 'questions' ? (
         <div key="window-profile" className="lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:mx-auto lg:w-full lg:max-w-[540px]">
           {caption && <p className="mt-2.5 text-center text-[13px] leading-snug text-muted lg:hidden">{caption}</p>}
-          <ProfileTab progress={progress} />
+          {tab === 'profile' ? (
+            <ProfileTab progress={progress} onJoined={() => setTab('leaderboard')} onOpenSync={onOpenSync} />
+          ) : (
+            <Leaderboard onOpenProfile={() => setTab('profile')} onOpenSync={onOpenSync} />
+          )}
         </div>
       ) : (
         <div key="window-body" className={`lg:col-start-2 lg:row-span-2 lg:row-start-2 ${fade}`}>

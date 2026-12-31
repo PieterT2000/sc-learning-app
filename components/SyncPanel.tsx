@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { myProfile } from '@/lib/myProfile';
 import { deleteSyncedCopy, joinSync, onSyncChange, showCode, syncEnded, syncNow, syncSnapshot, syncState, turnOffSync, turnOnSync } from '@/lib/sync';
 import { Tap } from './Tap';
 
@@ -89,7 +90,7 @@ export function SyncPanel({ shown }: { shown: boolean }) {
           >
             {armed ? <><Tap /> again to delete it</> : 'Delete synced copy'}
           </button>
-          <p className="mt-2 text-[13px] text-muted">Deleting it turns sync off everywhere. Each device keeps its own progress.</p>
+          <p className="mt-2 text-[13px] text-muted">Deleting it turns sync off everywhere. Each device keeps its own progress.{myProfile()?.username && ' It also deletes your username and anything on the leaderboard. Turning sync off on this device keeps them.'}</p>
         </div>
       </>
     );

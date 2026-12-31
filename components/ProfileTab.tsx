@@ -1,14 +1,17 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { getMarkCounts, getTotalQuestions, MARK_LABELS, type ProgressState } from '@/lib/progressStore';
 import { profileFigures } from '@/lib/profile';
+import { setOnLeaderboard } from '@/lib/myProfile';
 import { loadSessions } from '@/lib/sessionStore';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
+import { Toggle } from './SettingsSheet';
+import { useMyProfile, UsernameRow, UsernameSheets } from './Username';
 
 const TOTAL = getTotalQuestions();
-const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
+export const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
 
 /** "25 minutes" under an hour, then "31 hours". */
-function duration(ms: number): string {
+export function duration(ms: number): string {
   const minutes = Math.floor(ms / 60_000);
   const hours = Math.floor(minutes / 60);
   return hours ? `${hours.toLocaleString()} ${plural(hours, 'hour')}` : `${minutes} ${plural(minutes, 'minute')}`;
@@ -26,13 +29,17 @@ function Tile({ value, of, label, full }: { value: string; of?: string; label: s
   );
 }
 
-/** Your own figures, under the window on its page (design/profile/profile.html). Nothing here leaves the device. */
-export function ProfileTab({ progress }: { progress: ProgressState }) {
+/** Your own figures, under the window on its page (design/profile/profile.html). They leave the device only for someone on the leaderboard. */
+export function ProfileTab({ progress, onJoined, onOpenSync }: { progress: ProgressState; onJoined: () => void; onOpenSync: () => void }) {
+  const me = useMyProfile();
+  const [sheet, setSheet] = useState<'name' | 'join' | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
   // Sessions are saved beside progress and change with it.
   const f = useMemo(() => profileFigures(progress, loadSessions()), [progress]);
   const counts = getMarkCounts(progress);
   return (
     <div className="pt-4">
+      <UsernameRow me={me} onChoose={() => setSheet('name')} />
       <p className="text-[52px] font-semibold leading-none text-ink">
         {counts.gold} <span className="text-lg font-normal text-muted">of {TOTAL} at Gold</span>
       </p>
@@ -60,6 +67,22 @@ export function ProfileTab({ progress }: { progress: ProgressState }) {
           Joined {new Date(f.joined).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}
         </p>
       )}
+      {me?.username && (
+        <div className="mt-3 border-t border-[#ececec]">
+          <Toggle
+            label="Show me on the leaderboard"
+            on={me.public}
+            onChange={async (on) => {
+              setProblem(null);
+              if (on) setSheet('join');
+              else setProblem(await setOnLeaderboard(false));
+            }}
+            last
+          />
+          {problem && <p role="status" className="text-[13px] text-diff-bad">{problem}</p>}
+        </div>
+      )}
+      <UsernameSheets open={sheet} onClose={() => setSheet(null)} onJoined={onJoined} onOpenSync={onOpenSync} />
     </div>
   );
 }

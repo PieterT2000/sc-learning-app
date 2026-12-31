@@ -4,6 +4,8 @@
  * The code makes two things, both on the device: the id its copy is stored under, and the key it is encrypted with.
  * Neither the code nor the key is ever sent, so the server can't read what it keeps. A sync fetches the copy, merges
  * it into this device's progress and sends the result back. Learning options are not synced.
+ *
+ * The code also makes a third value, which proves who owns a username (lib/myProfile.ts).
  */
 import { exportProgress, importProgress, parseProgressFile, type ProgressFile } from './progressFile';
 import { dropOldChips } from './progressStore';
@@ -85,14 +87,19 @@ export function tidyCode(typed: string): string | null {
 
 export const showCode = (code: string) => code.match(/.{4}/g)!.join('-');
 
+const bytes = (s: string) => new TextEncoder().encode(s);
+const base = (code: string) => crypto.subtle.importKey('raw', bytes(code), 'HKDF', false, ['deriveBits', 'deriveKey']);
+const from = (info: string) => ({ name: 'HKDF', hash: 'SHA-256', salt: bytes('catechesis-sync'), info: bytes(info) });
+const derivedId = async (code: string, info: string) =>
+  Array.from(new Uint8Array(await crypto.subtle.deriveBits(from(info), await base(code), 256)), (b) => b.toString(16).padStart(2, '0')).join('');
+
 async function secrets(code: string): Promise<{ id: string; key: CryptoKey }> {
-  const bytes = (s: string) => new TextEncoder().encode(s);
-  const base = await crypto.subtle.importKey('raw', bytes(code), 'HKDF', false, ['deriveBits', 'deriveKey']);
-  const from = (info: string) => ({ name: 'HKDF', hash: 'SHA-256', salt: bytes('catechesis-sync'), info: bytes(info) });
-  const id = new Uint8Array(await crypto.subtle.deriveBits(from('id'), base, 256));
-  const key = await crypto.subtle.deriveKey(from('key'), base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-  return { id: Array.from(id, (b) => b.toString(16).padStart(2, '0')).join(''), key };
+  const key = await crypto.subtle.deriveKey(from('key'), await base(code), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+  return { id: await derivedId(code, 'id'), key };
 }
+
+/** Proves who owns a username. Not the id of the copy, so the server's records don't say which copy is whose. */
+export const profileId = (code: string) => derivedId(code, 'profile');
 
 // --- the copy -------------------------------------------------------------------
 
@@ -136,8 +143,8 @@ async function sealProgress(key: CryptoKey): Promise<string> {
   }
 }
 
-async function call(method: 'POST' | 'PUT' | 'DELETE', id: string, body?: string, version?: number): Promise<Response> {
-  const res = await fetch('/api/sync', {
+async function call(method: 'POST' | 'PUT' | 'DELETE', id: string, body?: string, version?: number, path = '/api/sync'): Promise<Response> {
+  const res = await fetch(path, {
     method,
     headers: { Authorization: `Bearer ${id}`, ...(version !== undefined && { 'X-Copy-Version': String(version) }) },
     body,
@@ -171,6 +178,7 @@ async function sync(): Promise<void> {
   try {
     const { id, key } = await secrets(start.code);
     if (start.deleting) {
+      await call('DELETE', await profileId(start.code), undefined, undefined, '/api/profile');
       await call('DELETE', id);
       if (current()) save(null);
       return;
@@ -257,7 +265,7 @@ export async function joinSync(typed: string): Promise<string | null> {
 /** Stops syncing here. The copy, and other devices, carry on. */
 export const turnOffSync = () => void save(null);
 
-/** Deletes the copy, so every device stops syncing; each keeps its own progress. Waits for a connection if there is none. */
+/** Deletes the copy and the username, so every device stops syncing; each keeps its own progress. Waits for a connection if there is none. */
 export function deleteSyncedCopy(): Promise<void> {
   const s = syncState();
   if (!s) return Promise.resolve();

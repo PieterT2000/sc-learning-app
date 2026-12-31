@@ -36,11 +36,11 @@ Each question shows its best grade still in date. Gold lasts 3 months, Silver 6 
 - A first-run screen explaining how it works
 - Counting usage and errors, to stay within the free tiers
 
-Progress is stored on the device. Settings can sync it to other devices with a sync code; there is no account.
+Progress is stored on the device. Settings can sync it to other devices with a sync code; there is no account. A username can be added to the sync code, to join a public weekly leaderboard.
 
 ## After v1
 
-1. Streaks and badges, then groups and leaderboards, which would need accounts.
+1. Badges, then groups joined by invite code.
 
 ## Key choices
 

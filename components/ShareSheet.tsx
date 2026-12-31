@@ -6,6 +6,7 @@ import { getMarkCounts, getTotalQuestions, type ProgressState } from '@/lib/prog
 import { windowImage } from '@/lib/windowGlass';
 import { saveFile } from '@/lib/saveFile';
 import { RoseWindow } from './RoseWindow';
+import { useMyProfile } from './Username';
 import { Sheet } from './SettingsSheet';
 
 /**
@@ -17,8 +18,8 @@ import { Sheet } from './SettingsSheet';
 const W = 1080;
 const H = 1350;
 
-/** Draws the card as a PNG: page colour, the window, the name and the line under it. */
-async function cardImage(progress: ProgressState, line: string): Promise<Blob> {
+/** Draws the card as a PNG: page colour, the window, the name, a username if asked for, and the line under it. */
+async function cardImage(progress: ProgressState, line: string, username: string | null): Promise<Blob> {
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
@@ -39,9 +40,13 @@ async function cardImage(progress: ProgressState, line: string): Promise<Blob> {
   g.fillStyle = '#2a2a2a';
   g.font = `500 84px ${font}`;
   g.fillText('Catechesis', W / 2, 1160);
+  if (username) {
+    g.font = `48px ${font}`;
+    g.fillText(username, W / 2, 1230);
+  }
   g.fillStyle = '#888888';
   g.font = `40px ${font}`;
-  g.fillText(line, W / 2, 1230);
+  g.fillText(line, W / 2, username ? 1292 : 1230);
   return new Promise((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error('No image'))), 'image/png'));
 }
 
@@ -59,13 +64,16 @@ export function ShareSheet({
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const username = useMyProfile()?.username ?? null;
+  const [named, setNamed] = useState(false);
+  const shownName = named ? username : null;
   const counts = getMarkCounts(progress);
   const line = `${counts.none + counts.bronze + counts.silver + counts.gold} of ${getTotalQuestions()} · ${counts.gold} gold`;
 
   const run = (how: 'share' | 'save') => async () => {
     setBusy(true);
     try {
-      const file = new File([await cardImage(progress, line)], 'catechesis-window.png', { type: 'image/png' });
+      const file = new File([await cardImage(progress, line, shownName)], 'catechesis-window.png', { type: 'image/png' });
       if (how === 'share' && navigator.canShare?.({ files: [file] })) {
         await navigator.share({ files: [file], title: 'Catechesis', text: `My window: ${line}` });
       } else {
@@ -90,8 +98,15 @@ export function ShareSheet({
         <div ref={cardRef} className="mt-3 flex flex-col items-center gap-2.5 rounded-[18px] border border-line bg-white pb-4 pt-[18px]">
           {open && <RoseWindow progress={progress} size="min(60vw, 260px)" />}
           <div className="text-xl font-medium text-ink">Catechesis</div>
+          {shownName && <div className="-mt-1.5 text-[15px] text-ink">{shownName}</div>}
           <small className="text-xs text-muted">{line}</small>
         </div>
+        {username && (
+          <label className="mt-3 flex cursor-pointer items-center justify-center gap-2.5 text-[15px] text-ink">
+            <input type="checkbox" checked={named} onChange={(e) => setNamed(e.target.checked)} className="h-5 w-5 accent-accent" />
+            Add my username
+          </label>
+        )}
 
         <div className="mt-4 flex justify-around">
           <button onClick={run('share')} disabled={busy} className={action}>

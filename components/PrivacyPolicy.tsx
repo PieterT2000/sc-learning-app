@@ -57,7 +57,7 @@ export function PrivacyPolicy() {
 
       <Section title="Kept on device">
         <p>
-          Your progress, session history, settings and which tips you have seen are stored in your browser, and stay on your device unless you turn on sync. Reset progress in
+          Your progress, session history, settings and which tips you have seen are stored in your browser, and stay on your device unless you turn on sync or join the leaderboard. Reset progress in
           Settings, or clear this site&rsquo;s data in your browser to delete everything.
         </p>
         <p>
@@ -77,6 +77,31 @@ export function PrivacyPolicy() {
         <p>
           The copy is kept until you delete it: tap &ldquo;Delete synced copy&rdquo; or reset your progress in Settings. Turning sync off on one device,
           or clearing your browser&rsquo;s data, does not delete it. Without the code we can&rsquo;t tell which copy is yours, so we can&rsquo;t delete it for you.
+        </p>
+      </Section>
+
+      <Section title="If you add a username">
+        <p>
+          A username is optional. It is stored in{' '}
+          <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> beside a value made from your sync code. We cannot tell which
+          synced copy is yours, and nobody else sees your username unless you join the leaderboard.
+        </p>
+      </Section>
+
+      <Section title="If you join the leaderboard">
+        <p>
+          The leaderboard is off until you join it, and is for people aged 13 or over. If you join, anyone using the app can see your username, your
+          points this week and the figures on your Profile tab: the month you joined, how many answers you have given and at what grade, your streak, your time
+          practising and your most practised question. This shows that you practise a catechism, which can say something about your religion, so we publish it only with your
+          consent. You can take that back at any time.
+        </p>
+        <p>
+          To leave, turn off &ldquo;Show me on the leaderboard&rdquo; on your Profile tab. Your points and figures are deleted at once and your username is kept. Deleting the synced copy, or
+          resetting your progress, deletes the username too. Both are also deleted if your devices don&rsquo;t sync for 12 months.
+        </p>
+        <p>
+          We check the names on the leaderboard. A name someone reports is emailed to {SUPPORT_EMAIL}. We may remove a name that breaks the rules. A
+          removed name is kept on a list so it can&rsquo;t be used again. If someone is banned, we keep the name, the date and the value made from their sync code for as long as the ban lasts.
         </p>
       </Section>
 

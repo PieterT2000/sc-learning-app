@@ -111,9 +111,11 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 ### Progress
 
-Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps every graded answer and its date. It shows the best grade still in date: Gold lasts 3 months, Silver 6 and Bronze 12 (`LASTS_MONTHS`), and grades from before `CLOCKS_START` are timed from then. Nothing is deleted when a grade goes, so ▶ on the window's page can replay its history and the trophy button can show the best it has been. When the app opens, Home shows the grades that have gone since it was last open going clear. Clear window, in Settings, empties the window but keeps every answer and the best window; only Reset progress deletes them. The Profile tab under the window shows figures worked out from this and the session history (`lib/profile.ts`); they stay on the device.
+Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps every graded answer and its date. It shows the best grade still in date: Gold lasts 3 months, Silver 6 and Bronze 12 (`LASTS_MONTHS`), and grades from before `CLOCKS_START` are timed from then. Nothing is deleted when a grade goes, so ▶ on the window's page can replay its history and the trophy button can show the best it has been. When the app opens, Home shows the grades that have gone since it was last open going clear. Clear window, in Settings, empties the window but keeps every answer and the best window; only Reset progress deletes them. The Profile tab under the window shows figures worked out from this and the session history (`lib/profile.ts`); they stay on the device unless you join the leaderboard.
 
 Sync is optional and off by default. A random code links devices (`lib/sync.ts`): each one encrypts its progress with the code and keeps a shared copy in Cloudflare D1 through `/api/sync`. The code is never sent, so the server can't read the copy.
+
+A username can be added to a sync code (`lib/myProfile.ts`), and shown on a public weekly leaderboard by anyone who chooses to join it. Only the username, and for people on the leaderboard the points and profile figures, can be read by the server (`lib/profileStore.ts`). We review names at `/admin`, which is behind Cloudflare Access ([setup](docs/deployment.md#reviewing-names)). The rules are in the [plan](docs/usernames-plan.md).
 
 **Retry** on a result asks the question again at once. The new answer replaces the earlier one in the session (the bar at the top, the review page and session history), and both are saved to the question's progress.
 
@@ -133,7 +135,7 @@ To try it, run `npm run build && npm start` and open the site; `npm run dev` has
 
 ```
 app/          pages, layout, icons, manifest.ts (the web app manifest), privacy/ (the privacy policy)
-app/api/      transcribe (Cloudflare), report (grade reports), tts (Google voice), sync (copies for other devices),
+app/api/      transcribe (Cloudflare), report (grade reports), tts (Google voice), sync (copies for other devices), profile and leaderboard (usernames), admin (reviewing names),
               dev/stt (the speech-to-text lab, see above)
 components/   one component per screen; HandsFreeMode.tsx is the session loop
 lib/          grading, speech, silence detection, progress storage, question sets
