@@ -16,7 +16,7 @@ export const VIEW_URL = {
 } as const;
 
 /** The pages in Settings, by the name in their address. */
-export const SETTINGS_PAGES = ['options', 'grading', 'sync', 'backup', 'faqs', 'feedback', 'mic', 'privacy', 'reset'] as const;
+export const SETTINGS_PAGES = ['options', 'grading', 'sync', 'backup', 'faqs', 'feedback', 'mic', 'privacy', 'clear', 'reset'] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
 export type LinkedPage =

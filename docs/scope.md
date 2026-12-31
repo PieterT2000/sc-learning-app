@@ -20,7 +20,7 @@ The app reads a question aloud, you answer from memory, and it shows which words
 - **Silver:** the key words, in order.
 - **Bronze:** every key idea but one (or the only one, if there is just one), in any order, with accepted substitutes.
 
-Each question keeps the best grade it has reached.
+Each question shows its best grade still in date. Gold lasts 3 months, Silver 6 and Bronze 12; after that the grade goes, unless it is earned again. The best window ever reached is always kept, even when the window is cleared; only Reset progress deletes it.
 
 ## In v1
 

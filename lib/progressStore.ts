@@ -1,8 +1,10 @@
 /**
  * Progress lives in localStorage (sync across devices is planned in
- * docs/production-plan.md). Each question keeps the highest level it has
- * been answered to (see lib/scoring.ts); a weaker later attempt doesn't take
- * that away, but is flagged.
+ * docs/production-plan.md). A question shows the highest level it has been
+ * answered to (see lib/scoring.ts) that is still in date: each answer's grade
+ * lasts LASTS_MONTHS and then goes. A weaker later attempt doesn't take a
+ * better one away, or renew it. Nothing is deleted when a grade goes, so the
+ * window as it was on any day can be worked out from the attempts.
  *
  * The saved streak is only part of what the Profile tab shows: lib/profile.ts
  * also works it out from the sessions.
@@ -24,7 +26,7 @@ import type { WordOp } from './scoring';
 const STORAGE_KEY = 'catechesis-progress-v4';
 const SETTINGS_KEY = 'catechesis-settings-v1';
 
-/** How a question is marked: not tried, or the best level reached. */
+/** How a question is marked: not tried (or its grade has gone), or the best level still in date. */
 export type Mark = 'new' | Level;
 
 export const MARK_LABELS: Record<Mark, string> = { new: 'Not tried', ...LEVEL_LABELS };
@@ -43,6 +45,10 @@ export interface QuestionStats {
   firstAt?: string | null;
   /** Every attempt, oldest first; missing for attempts made before it was kept. */
   history?: Attempt[];
+  /** ISO times the window was cleared (clearWindow): grades earned before one don't show after it. Oldest first. */
+  clears?: string[];
+  /** Show the question as it was at this time (ms), not now; only on copies made by progressAt, never saved. */
+  asOf?: number;
 }
 
 /** One graded answer: its level, when it was given, and its word chips. */
@@ -135,7 +141,16 @@ export function dropOldChips(state: ProgressState): boolean {
   return withChips.length > 0;
 }
 
-/** Clears every medal and attempt. Settings are kept. */
+/** Empties the window to start again. Every answer is kept, and so is the best window. */
+export function clearWindow(now: Date = new Date()): void {
+  const state = loadProgress();
+  for (const stats of Object.values(state.questions)) {
+    if (markAt(stats, now.getTime()) !== 'new') stats.clears = [...(stats.clears ?? []), now.toISOString()];
+  }
+  saveProgress(state);
+}
+
+/** Deletes every grade and answer, and with them the best window. Settings are kept. */
 export function resetProgress(): void {
   try {
     window.localStorage.removeItem(STORAGE_KEY);
@@ -146,14 +161,86 @@ export function resetProgress(): void {
 
 // --- marks ------------------------------------------------------------------
 
-export function questionMark(state: ProgressState, questionId: number): Mark {
-  return state.questions[questionId]?.best ?? 'new';
+/** How many months a grade lasts from the answer that earned it. */
+export const LASTS_MONTHS: Record<Exclude<Level, 'none'>, number> = { gold: 3, silver: 6, bronze: 12 };
+/** Grades from before this feature was released are timed from its release, so nobody lost any overnight. */
+export const CLOCKS_START = Date.parse(process.env.NEXT_PUBLIC_CLOCKS_START ?? '2027-01-01T00:00:00Z');
+/** How far ahead a grade counts as about to go. */
+export const GOING_SOON_DAYS = 7;
+
+/** One graded answer and when it stops showing, in ms: its grade runs out, or the window is cleared. An answer with no grade doesn't run out. */
+interface Lifetime {
+  level: Level;
+  at: number;
+  until: number;
 }
 
-/** The most recent attempt fell short of the best one. */
+function lifetime(level: Level, at: number, clears: string[] = []): Lifetime {
+  const cleared = clears.map((c) => Date.parse(c)).find((c) => c >= at) ?? Infinity;
+  if (level === 'none') return { level, at, until: cleared };
+  const end = new Date(Math.max(at, CLOCKS_START));
+  end.setMonth(end.getMonth() + LASTS_MONTHS[level]);
+  return { level, at, until: Math.min(end.getTime(), cleared) };
+}
+
+// Worked out once for each list of attempts: the replay and Jump in read every question hundreds of times.
+// Progress is read afresh from storage after a clear, so a list never outlives a change to `clears`.
+const lifetimesOf = new WeakMap<Attempt[], Lifetime[]>();
+
+/** Every answer to a question, oldest first. */
+function lifetimes(stats: QuestionStats): Lifetime[] {
+  const history = stats.history ?? [];
+  let kept = lifetimesOf.get(history);
+  if (!kept) lifetimesOf.set(history, (kept = history.map((h) => lifetime(h.level, Date.parse(h.at), stats.clears))));
+  // The best grade came from an attempt made before every attempt was kept.
+  return kept.some((l) => l.level === stats.best) ? kept : [lifetime(stats.best, firstAnsweredAt(stats), stats.clears), ...kept];
+}
+
+/** The best grade still in date at time t (ms). With none left, a question is 'new' again, unless its latest answer got no grade. */
+export function markAt(stats: QuestionStats | undefined, t: number): Mark {
+  let mark: Mark = 'new';
+  if (!stats) return mark;
+  for (const l of lifetimes(stats)) {
+    if (l.at > t) break;
+    if (t < l.until) {
+      if (MARK_RANK[l.level] > MARK_RANK[mark]) mark = l.level;
+    } else if (mark === 'none') mark = 'new'; // an earlier miss doesn't show again once a later grade has gone
+  }
+  return mark;
+}
+
+export function questionMark(state: ProgressState, questionId: number): Mark {
+  const stats = state.questions[questionId];
+  return markAt(stats, stats?.asOf ?? Date.now());
+}
+
+/** When the grade a question shows at time t goes (ms), or null if it has none. */
+export function goesAt(stats: QuestionStats | undefined, t: number = Date.now()): number | null {
+  const mark = markAt(stats, t);
+  if (!stats || mark === 'new' || mark === 'none') return null;
+  return Math.max(...lifetimes(stats).filter((l) => l.level === mark && l.at <= t).map((l) => l.until));
+}
+
+/** The questions whose grade is lower at time `to` than at time `from`, counting only the answers given by now, and not those they cleared themselves. */
+export function gradesLost(state: ProgressState, from: number, to: number): number[] {
+  return Object.keys(state.questions)
+    .map(Number)
+    .filter((id) => {
+      if (state.questions[id].clears?.some((c) => Date.parse(c) > from && Date.parse(c) <= to)) return false;
+      const was = markAt(state.questions[id], from);
+      return LEVEL_RANK[was as Level] > 0 && MARK_RANK[markAt(state.questions[id], to)] < MARK_RANK[was];
+    });
+}
+
+/** The questions whose grade goes in the next GOING_SOON_DAYS. */
+export function goingSoon(state: ProgressState, now: number = Date.now()): number[] {
+  return gradesLost(state, now, now + GOING_SOON_DAYS * 24 * 60 * 60 * 1000);
+}
+
+/** The most recent attempt fell short of the grade it shows. */
 export function isSlipping(state: ProgressState, questionId: number): boolean {
   const stats = state.questions[questionId];
-  return !!stats && LEVEL_RANK[stats.last] < LEVEL_RANK[stats.best];
+  return !!stats && LEVEL_RANK[stats.last] < MARK_RANK[questionMark(state, questionId)];
 }
 
 export function getMarkCounts(
@@ -181,8 +268,9 @@ export function lowestMedal(state: ProgressState, ids: number[]): Level | null {
 
 /** When a question was first answered, in ms (0 if unknown). */
 export function firstAnsweredAt(stats: QuestionStats): number {
-  const at = stats.history?.[0]?.at ?? stats.firstAt ?? stats.lastAt;
-  return at ? Date.parse(at) : 0;
+  const known = [stats.history?.[0]?.at, stats.firstAt].filter((at): at is string => !!at);
+  if (!known.length && stats.lastAt) known.push(stats.lastAt);
+  return known.length ? Math.min(...known.map((at) => Date.parse(at))) : 0;
 }
 
 /** Every attempt's time in ms, oldest first; a question with no attempts kept counts once, at its first answer. */
@@ -192,25 +280,59 @@ export function attemptTimes(state: ProgressState): number[] {
     .sort((a, b) => a - b);
 }
 
+/** Every moment up to `now` (ms) when the window changed: each attempt, and each grade going. A clear counts once. */
+export function windowTimes(state: ProgressState, now: number = Date.now()): number[] {
+  const gone = Object.values(state.questions).flatMap((q) =>
+    lifetimes(q)
+      .map((l) => l.until)
+      .filter((t) => t <= now && MARK_RANK[markAt(q, t)] < MARK_RANK[markAt(q, t - 1)])
+  );
+  return [...attemptTimes(state), ...new Set(gone)].sort((a, b) => a - b);
+}
+
+const POINTS: Record<Mark, number> = { new: 0, none: 0, bronze: 1, silver: 2, gold: 3 };
+
+/** When the window had the most points (Gold 3, Silver 2, Bronze 1), in ms: the latest time, if it did more than once. Null with no grades yet. */
+export function bestWindowAt(state: ProgressState, now: number = Date.now()): number | null {
+  const changes = new Map<number, number>();
+  for (const q of Object.values(state.questions)) {
+    let had = 0;
+    const times = [...new Set(lifetimes(q).flatMap((l) => [l.at, l.until]))].filter((t) => t <= now).sort((a, b) => a - b);
+    for (const t of times) {
+      const points = POINTS[markAt(q, t)];
+      if (points !== had) changes.set(t, (changes.get(t) ?? 0) + points - had);
+      had = points;
+    }
+  }
+  let best: number | null = null;
+  let most = 1;
+  let sum = 0;
+  for (const [t, change] of [...changes].sort((a, b) => a[0] - b[0])) {
+    sum += change;
+    if (sum >= most) [best, most] = [t, sum];
+  }
+  return best;
+}
+
+/** Grades have disappeared since the window was at its best (not counting any they cleared). */
+export function belowBest(state: ProgressState): boolean {
+  const at = bestWindowAt(state);
+  return at !== null && gradesLost(state, at, Date.now()).length > 0;
+}
+
 /** How long the window's replay runs: longer with more medals, from 3 to 10 seconds. */
 export function replayMs(medals: number): number {
   return Math.min(10_000, 3_000 + medals * 70);
 }
 
 /**
- * Progress as it stood at time t (ms), for replaying the window's history.
- * Questions with every attempt kept show the best level reached by then;
+ * Progress as it stood at time t (ms), for replaying the window's history and for its best day.
+ * Questions with every attempt kept show the best level in date then;
  * older ones, with no attempts kept, show their best from their first answer.
  */
 export function progressAt(state: ProgressState, t: number): ProgressState {
   const questions: Record<number, QuestionStats> = {};
-  for (const [id, q] of Object.entries(state.questions)) {
-    const kept = q.history?.filter((h) => Date.parse(h.at) <= t);
-    if (kept?.length) {
-      const best = kept.reduce((b, h) => (LEVEL_RANK[h.level] > LEVEL_RANK[b] ? h.level : b), kept[0].level);
-      questions[Number(id)] = { ...q, best, last: kept[kept.length - 1].level, history: kept };
-    } else if (!q.history?.length && firstAnsweredAt(q) <= t) questions[Number(id)] = q;
-  }
+  for (const [id, q] of Object.entries(state.questions)) if (firstAnsweredAt(q) <= t) questions[Number(id)] = { ...q, asOf: t };
   return { ...state, questions };
 }
 
@@ -236,6 +358,7 @@ export function recordAnswer(
     lastAt: now,
     // Older data has no first attempt: its last attempt is the earliest date known.
     firstAt: prev ? prev.firstAt ?? prev.lastAt : now,
+    ...(prev?.clears && { clears: prev.clears }),
     // Every attempt's chips stay in localStorage (a few hundred bytes each, so thousands of attempts
     // fit); if storage fills, save() drops the older ones.
     history: [
@@ -251,7 +374,7 @@ export function recordAnswer(
   state.totalAttempts += 1;
   saveProgress(state);
 
-  return { before, after: best };
+  return { before, after: questionMark(state, questionId) };
 }
 
 /** Call once when a full session (every question in the set) finishes. */
