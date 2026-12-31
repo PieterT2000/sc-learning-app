@@ -19,6 +19,9 @@ export const VIEW_URL = {
 export const SETTINGS_PAGES = ['options', 'grading', 'sync', 'backup', 'faqs', 'feedback', 'mic', 'privacy', 'clear', 'reset', 'delete'] as const;
 export type SettingsPage = (typeof SETTINGS_PAGES)[number];
 
+/** The page about the app, at /#about. Nothing links to it, and it replaces the whole app (components/AboutPage.tsx). */
+export const isAboutPage = () => location.hash.toLowerCase() === '#about';
+
 export type LinkedPage =
   | { kind: 'view'; view: 'progress' | 'picker' | 'catechism' | 'settings' }
   | { kind: 'settings'; page: SettingsPage }
