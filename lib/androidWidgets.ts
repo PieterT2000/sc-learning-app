@@ -12,6 +12,8 @@ const WINDOW_PX = 720;
 const MAX_PICTURE_CHARS = 110_000;
 
 let port: MessagePort | null = null;
+/** Whether this is running in the Android app. */
+export const inAndroidApp = () => !!port;
 let sent = '';
 let latest = 0;
 

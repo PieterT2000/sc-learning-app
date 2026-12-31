@@ -1,0 +1,365 @@
+## The first day
+
+1. A quick look round
+When: On Home, straight after the opening.
+Header: A quick look round
+Highlights: Home › The window
+Details: This is your window. Each pane is a question: tap it to see your progress.
+Highlights: Home › Practise Category
+Details: Choose a subject to practise here.
+Highlights: Home › Catechism Reference
+Details: The catechism reference, with all questions and answers. 
+Highlights: Home › Settings
+Details: REMOVE THIS STEP
+Highlights: Home › Jump in
+Details: Jump in to start with questions picked for you.
+
+## Their first time
+
+2. How to answer
+When: As their first practice session starts, before the question is read.
+Header: Your first session
+Highlights: Practice › Submit
+Details: Speak your answer, then wait 10 seconds, or tap Submit.
+
+3. Reading a result, and reporting it
+When: The first result in their first session.
+Header: Your answer
+Highlights: Practice › The coloured words
+Details: Green words are right, red are wrong, and grey were missed.
+Highlights: Practice › The flag
+Details: If you think a grade is wrong, tap the flag. You can send it to us at the end of the session. This is very important as it helps us make Catechesis more accurate for everyone!
+
+4. Asking for feedback
+When: The first time they open Settings.
+Header: Settings
+Highlights: Settings › Give feedback
+Details: We want to hear from you! Tell us feature ideas, things that bug you, things you love and even how your day has been...
+
+## While practising
+
+5. Time to think
+When: The first time nothing is heard.
+Header: We didn't hear anything
+Highlights: Practice › The listening circle
+Details: Need time to think? Tap anywhere to pause.
+
+6. Try again now
+When: Their first Silver.
+Header: Silver answer THIS SHOULD HAPPEN FOR ALL NON GOLD QUESTIONS
+Highlights: Practice › Retry
+Details: If you want that perfect gold answer, tap retry to have another go, or wait for the end of the session.
+
+7. Hold a result
+When: A result with corrections moved on by itself for the first time. Shown on the next result.
+Header: The last question moved on by itself
+Highlights: Practice › The medal
+Details: Tap anywhere to pause and read your feedback.
+
+8. Cut off too soon
+When: Two answers in a row were submitted by silence with the end missing.
+Header: Your last two answers stopped before the end
+Highlights: Practice › Options (three dots)
+Details: Did we cut you off? You can have longer pauses.
+Highlights: Learning options › Listening time
+Details: Raise this to give yourself longer to think between words.
+
+9. Results are too slow
+When: They tap Next early on five results in a row.
+Header: You keep tapping Next early
+Highlights: Practice › Options (three dots)
+Details: Results can move on sooner by themselves.
+Highlights: Learning options › Feedback review time
+Details: Lower this to shorten the wait time.
+
+10. Results are too fast
+When: They pause three results in one session.
+Header: You've paused three results
+Highlights: Practice › Options (three dots)
+Details: Results can stay for longer.
+Highlights: Learning options › Feedback review time
+Details: Raise this. To remove wait time, move it right to the end.
+
+11. A grade that seems wrong
+When: The same word is marked wrong three times on one question.
+Header: The same word was marked wrong twice
+Highlights: Practice › The flag
+Details: If you did say it right, tap the flag to report it to us.
+
+12. Right idea, own words
+When: Three Bronzes in a row.
+Header: Get beyond bronze
+Highlights: Practice › The answer
+Details: For a higher grade, learn the catechism's own words. They are under every result or on the catechism reference page.
+
+13. Only seeing the grade
+When: Feedback is set to None, and two answers in a row are below Gold.
+Header: REMOVE THIS - IF A USER SETS TO NONE, THEY WANT NONE.
+Highlights: Practice › Options (three dots)
+Details: You can also see which words you missed.
+Highlights: Learning options › Feedback
+Details: Choose Limited to see your words, or Full for the whole answer too.
+
+14. Going well
+When: Five Golds in a row, with Feedback on Full.
+Header: You're on fire!
+Highlights: Practice › Options (three dots)
+Details: If you want less feedback, go to options.
+Highlights: Learning options › Feedback
+Details: Change to limited or none for less feedback.
+
+## At the end of a session
+
+15. Go over the weak ones
+When: Their first review page with an answer below Gold.
+Header: Well done!
+Highlights: End of session › Retry silver and below
+Details: Practise the ones you didn't get right.
+
+16. Carry straight on
+When: Every answer in the session was Gold.
+Header: NOT SURE IF NEEDED - IF THIS HAPPENS, THE USER WILL ALREADY KNOW THE APP
+Highlights: End of session › Next
+Details: Next takes you on to new questions.
+
+17. What improved
+When: The first session in which a grade went up.
+Header: You improved your grades
+Highlights: End of session › Improved
+Details: Tap here to see which ones.
+
+18. Send what they flagged
+When: They reach the review page with a grade flagged and not sent.
+Header: You flagged an answer
+Highlights: End of session › Send report
+Details: Send it before you leave this page, or it will be lost.
+
+## Back on Home
+
+19. Pick up again
+When: They ended a session part way, within the last three days.
+Header: You stopped part way through
+Highlights: Home › Jump in
+Details: Jump in carries on from where you left off.
+
+20. Stuck on a question
+When: No grade twice on the same question.
+Header: Stuck on Question 9?
+Highlights: Home › Catechism Reference
+Details: Study it with its scripture references.
+Highlights: Catechism Reference › Question 9
+Details: Tap twice to open a question: once to zoom in, once to select.
+
+21. Skipping
+When: They skip three questions in one session.
+Header: You skipped some
+Highlights: Home › Catechism Reference
+Details: You can read any answer here before you practise it.
+
+22. What the grades mean
+When: Home, after their first Silver or Bronze.
+Header: THIS SHOULD APPEAR AT RANDOM FOR THE USER, ONCE.
+Highlights: Home › Settings
+Details: You can see what it takes to turn it Gold.
+Highlights: Settings › How grading works
+Details: Each grade is explained here, with examples.
+
+23. A Gold slips
+When: A question that was Gold is answered less well.
+Header: Lost your gold on Question 3?
+Highlights: Home › The window
+Details: Don't worry, your window still keeps your best grades.
+
+24. Back after a break
+When: They have not practised for two weeks.
+Header: It's been two weeks
+Highlights: Home › Jump in
+Details: Jump in brings back questions you may have started to forget.
+
+25. Always uses Jump in
+When: Five sessions started from Jump in, and none from Categories.
+Header: You always use Jump in
+Highlights: Home › Practise Category
+Details: If there is a subject you want to learn, like Prayer, you can choose it here.
+
+26. Always picks a category
+When: Five sessions started from Categories, and none from Jump in.
+Header: You always choose a category
+Highlights: Home › Jump in
+Details: Not sure what to do next? Jump in finds the questions that need work.
+
+27. Sessions too long
+When: Two sessions of more than 12 questions were left unfinished.
+Header: Your last two long sessions were cut short
+Highlights: Home › Practise Category
+Details: Categories has shorter sections too. Some are only two questions.
+
+28. Practises without looking
+When: Three sessions in a row without touching the screen.
+Header: You practise without touching the screen
+Highlights: Home › Settings
+Details: You can have more read out to you after each answer.
+Highlights: Settings › Learning options
+Details: It is in Learning options.
+Highlights: Learning options › Separate visual and auditory feedback
+Details: Turn this on, then choose Full under Auditory to hear the whole answer.
+
+29. Always types
+When: Three sessions typed by choice, with a connection and a working microphone.
+Header: You have typed your last three sessions
+Highlights: Home › Settings
+Details: Try speaking your answers.
+Highlights: Settings › Learning options
+Details: It is in Learning options.
+Highlights: Learning options › Answering
+Details: Choose Speak to answer out loud.
+
+30. Microphone trouble
+When: A session switched to typing because nothing was heard, or the microphone was blocked.
+Header: We couldn't hear you last time
+Highlights: Home › Settings
+Details: You can check your microphone in Settings.
+Highlights: Settings › Microphone test
+Details: This finds out what is wrong, and takes about a minute.
+
+## Finding their way round
+
+31. The window page
+When: The first time they open it.
+Header: Your first time on this page
+Highlights: Your window › The window
+Details: Every pane is a question. Tap one to see which.
+
+32. Pick by grade
+When: They open the window with five or more questions at Silver.
+Header: You have five Silvers
+Highlights: Your window › The silver medal
+Details: Tap the silver medal to choose them all, then practise them together.
+
+33. Pick several panes
+When: They tap three panes, one after another, without starting.
+Header: Tap and drag
+Highlights: Your window › The window
+Details: To practise several, hold one and then drag across the others.
+
+34. The Categories page
+When: The first time they open it.
+Header: Your first time on this page
+Highlights: Categories › God
+Details: Choose a category to see its questions, and practise them
+
+35. Several categories
+When: They do two categories one straight after the other.
+Header: You practised two in a row
+Highlights: Categories › The Fall
+Details: To select multiple, tap and hold.
+
+36. The reference page
+When: The first time they open it.
+Header: Your first time on this page
+Highlights: Catechism Reference › Question 1
+Details: Tap twice to open a question: once to zoom in, once to select.
+
+37. Looking for a question
+When: They open and close four questions within a minute.
+Header: Looking for one in particular? MAKE THIS SHOW AS PART OF THE PAGE OPEN TUTORIAL. ALSO INCLUDE EXTRA PROMPT ONCE SOMEONE ZOOMS IN. MENTION THE CATEGORIES ARE DIFFERERNT COLOURS TOO. ALSO MENTION THE FLASHCARD FEATURE AND SCRIPTURE REFERENCES.
+Highlights: Catechism Reference › Search
+Details: Search by its number, or by any words in the question or answer.
+
+38. Testing themselves
+When: They open the same question for the third time in a day.
+Header: REMOVE THIS ONE
+Highlights: A question in Catechism Reference › The answer
+Details: Tap the answer to hide it and test yourself. Tap again to check.
+
+39. Past answers
+When: They open a question they have answered three times or more.
+Header: You have answered this before (TWICE, NOT THREE TIMES)
+Highlights: A question in Catechism Reference › See my answer history
+Details: See the answers you gave, and what you missed.
+
+## Milestones
+
+40. A category finished
+When: They answer the last question in a category.
+Header: You have finished a whole category: God
+Highlights: Home › The window
+Details: Your window is worth showing someone.
+Highlights: Your window › Share
+Details: Share from the window page using the icon in the top right
+
+41. Ten sessions
+When: Their tenth session.
+Header: You have done ten sessions
+Highlights: Home › Settings
+Details: Look back on them to see your history.
+Highlights: Settings › Session history
+Details: Open a session to see your answers, or to practise it again.
+
+42. A month of learning
+When: A month after their first answer, with 20 panes or more.
+Header: You started a month ago
+Highlights: Home › The window
+Details: You can watch your window fill up, from the first pane until today.
+Highlights: Your window › Play
+Details: Press play.
+
+43. Half the window
+When: Their 54th pane.
+Header: Half your window is filled
+Highlights: Home › The window
+Details: It is worth a closer look.
+Highlights: Your window › Full screen
+Details: See it on the full screen.
+
+44. Every question answered
+When: Their last empty pane is filled, with some still below Gold.
+Header: You have answered all 107 questions ADD A NEW ONE FOR WHEN THEY HAVE 15 UNANSWERED OR UNGRADED QUESTIONS LEFT
+Highlights: Home › The window
+Details: Next, turn the rest of your window gold.
+Highlights: Your window › The bronze medal
+Details: Start with the Bronzes: tap here to choose them all.
+
+45. The whole window gold
+When: Every question has reached Gold.
+Header: A true master
+Highlights: Home › Jump in
+Details: You are one of a kind! Share your window, and keep your memory fresh by starting with what you practised longest ago.
+
+## Keeping their progress
+
+46. Turn on sync
+When: A week of progress, with sync off.
+Header: Your progress is on device only
+Highlights: Home › Settings
+Details: You can sync your window to your other devices.
+Highlights: Settings › Sync across devices
+Details: To sync progress, get a code and use it on all your devices. Keep the code safe: we cannot replace it.
+
+47. Keep the code safe
+When: The next visit after they turn on sync.
+Header: REMOVE THIS ONE
+Highlights: Home › Settings
+Details: Have you saved your code? If you lose it, we cannot replace it.
+Highlights: Settings › Sync across devices
+Details: Your code is here. Write it down somewhere safe.
+
+48. Save a copy
+When: 50 panes, with sync still off after they were told about it.
+Header: Almost halfway
+Highlights: Home › Settings
+Details: You are learning lots: save your progress by syncing to the server.
+Highlights: Settings › Export or import progress
+Details: CHANGE THIS TO SYNC
+
+49. Add to the home screen
+When: Their third day, using the app in a browser.
+Header: Catechesis is better in the app
+Highlights: Home › Nothing
+Details: Add Catechesis to your home screen, from your browser's menu, to open it like any other app.
+
+50. Add a widget
+When: Their fifth day using the Android app.
+Header: THE WIDGET SHOULD BE PART OF THE INITIAL TUTORIAL, ONLY ON THE ANDROID APP.
+Highlights: Home › Nothing
+Details: You can put Jump in, or your window, on your phone's home screen. Hold an empty space there and choose Widgets.

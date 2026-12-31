@@ -9,24 +9,27 @@ import { checkOffline } from '@/lib/connection';
 import { transcribeAudio, TranscribeError } from '@/lib/transcribeAudio';
 import { speak, abortSpeech, setSpeechMuted, prefetchSpeech, speechLevel, unlockAfterInterruption } from '@/lib/tts';
 import { startVoiceActivityMonitor, type VoiceActivityHandle } from '@/lib/voiceActivity';
-import { HANDS_FREE_CONFIG as CFG, listenTimings, nextWaitMs } from '@/lib/handsFreeConfig';
+import { HANDS_FREE_CONFIG as CFG, listenTimings, nextWaitMs, secondsLabel } from '@/lib/handsFreeConfig';
 import { useWakeLock } from '@/lib/useWakeLock';
 import { ArrowRight, Check, ChevronsRight, Ellipsis, MicOff, RotateCcw, X } from 'lucide-react';
 
 import {
+  loadProgress,
   loadSettings,
   recordSessionComplete,
   type CatechismQuestion,
   type Settings,
 } from '@/lib/progressStore';
 import { useSessionLog, type SessionAnswer } from '@/lib/useSessionLog';
-import { logEvent } from '@/lib/sessionStore';
+import { loadSessions, logEvent } from '@/lib/sessionStore';
+import { endMissing, loadTips, markUsed, newTipSession, offerTip, resultTip, saveTips } from '@/lib/tips';
 import { isFlagged, reportKey, toggleReport, type GradeReport } from '@/lib/gradeReport';
 import { hasMouse } from '@/lib/hasMouse';
 import { WordChips } from './WordChips';
 import { Medal } from './Medal';
 import { MARK_STYLE } from './markStyles';
 import { AnswerEditor } from './AnswerEditor';
+import { DockButton } from './DockButton';
 import { SettingsSheet } from './SettingsSheet';
 
 /** A recording smaller than this holds no sound: even a second of speech is several times larger. */
@@ -58,44 +61,6 @@ type Move = 'skip' | 'restart' | 'next';
 
 const MOVE = 'duration-[600ms] ease-[cubic-bezier(.45,0,.2,1)] motion-reduce:transition-none';
 const BARS = [0, 1, 2, 3, 4, 5, 6];
-
-export function DockButton({
-  label,
-  onClick,
-  children,
-  primary,
-  disabled,
-  wide,
-}: {
-  label: React.ReactNode;
-  onClick: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  children: React.ReactNode;
-  primary?: boolean;
-  disabled?: boolean;
-  /** Room for a two-line label. */
-  wide?: boolean;
-}) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`flex ${wide ? 'w-[100px] leading-tight' : 'w-[70px]'} cursor-pointer flex-col items-center gap-1.5 border-0 bg-transparent text-[11px] disabled:cursor-default disabled:opacity-40 ${
-        primary ? 'font-semibold text-accent' : 'text-muted'
-      }`}
-    >
-      <span
-        className={`flex items-center justify-center rounded-full ${
-          primary
-            ? '-mt-2.5 h-[68px] w-[68px] bg-accent text-2xl text-white'
-            : 'h-12 w-12 border-[1.5px] border-line bg-white text-lg text-accent'
-        }`}
-      >
-        {children}
-      </span>
-      {label}
-    </button>
-  );
-}
 
 /** One segment per question in session order, coloured by the grade given this session. */
 export const GradeBar = memo(function GradeBar({
@@ -272,6 +237,9 @@ export function HandsFreeMode({
   const resultTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const resultAtRef = useRef(0); // when the result appeared
   const reportRef = useRef<Omit<GradeReport, 'at'>>(undefined); // the result on screen, as it would be reported
+  // For the pop-ups (lib/tips.ts): answers in a row a silence submitted with their end missing, whether a silence submitted
+  // this one, results paused, whether the screen has been touched, and whether hearing them was given up on.
+  const tipRef = useRef({ cutOff: 0, bySilence: false, pauses: 0, touched: false, unheard: false });
   const turnRef = useRef(0); // changes with each question, so a superseded one stops
   // Plays the animation for skipping, restarting or moving on, around the change of question (set below).
   const moveRef = useRef<(kind: Move, go: () => Promise<void>) => Promise<void>>((_, go) => go());
@@ -331,6 +299,10 @@ export function HandsFreeMode({
 
   const togglePause = useCallback(() => {
     pausedRef.current = !pausedRef.current;
+    if (pausedRef.current) {
+      tipRef.current.pauses++;
+      markUsed('pause');
+    }
     setPaused(pausedRef.current);
     setSpeechMuted(mutedRef.current || pausedRef.current);
   }, []);
@@ -389,6 +361,8 @@ export function HandsFreeMode({
   const endSession = useCallback((completed = false) => {
     if (!activeRef.current) return; // already ended (a double tap, or End during the last result)
     activeRef.current = false;
+    const { touched, unheard } = tipRef.current;
+    saveTips({ unheard, handsOff: completed && !touched ? (loadTips().handsOff ?? 0) + 1 : 0 });
     abortSpeech();
     setSpeechMuted(false);
     releaseWakeLock();
@@ -505,6 +479,7 @@ export function HandsFreeMode({
     };
     recorderRef.current = recorder;
     recorder.start();
+    tipRef.current.bySilence = false;
     setRing(0);
     setPhase('listening');
     syncHold(); // Settings may already be open
@@ -530,6 +505,7 @@ export function HandsFreeMode({
         else if (trailingSilenceMs !== null) {
           setRing(Math.min(1, (now - silenceStartRef.current) / trailingSilenceMs));
           if (now - silenceStartRef.current > trailingSilenceMs) {
+            tipRef.current.bySilence = true;
             finishCapture('answered');
             return;
           }
@@ -633,6 +609,7 @@ export function HandsFreeMode({
     // After a second miss on the same question, stop re-asking into the void -
     // offer to type it instead.
     if (noAnswerCountRef.current >= 2) {
+      tipRef.current.unheard = true;
       setTypeFallback(true);
       startTyping(false); // leaves "Try speaking again" in view
       await speak(LINES.typeInstead);
@@ -641,6 +618,7 @@ export function HandsFreeMode({
     setPhase('no-answer');
     const turn = turnRef.current;
     await speak(LINES.noAnswer);
+    await offerTip('think');
     if (!activeRef.current || turn !== turnRef.current) return; // skipped meanwhile
     await goToQuestion(currentIndexRef.current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -689,6 +667,15 @@ export function HandsFreeMode({
       // off). Any of it can be cut short by tapping Next.
       skipRequestedRef.current = false;
 
+      // A pop-up about this result, once its words are on show. The next question waits until it has gone.
+      const tips = tipRef.current;
+      tips.cutOff = tips.bySilence && !box && endMissing(scored.diffs) ? tips.cutOff + 1 : 0;
+      const tip = resultTip({ progress: loadProgress(), sessions: loadSessions(), settings, store: loadTips(), cutOff: tips.cutOff, pauses: tips.pauses });
+      const tipGone = (async () => {
+        while (tip && current() && !skipRequestedRef.current && performance.now() < settleAt - 500) await new Promise((r) => setTimeout(r, 50));
+        if (tip && current() && !skipRequestedRef.current) await offerTip(tip);
+      })();
+
       const utterances = resultUtterances(scored, q.answer, spokenParts(settings));
       // The feedback takes Google a second or two, so it is fetched while the grade is said.
       utterances.forEach((u) => prefetchSpeech(u.text, u));
@@ -701,6 +688,7 @@ export function HandsFreeMode({
       while (current() && !skipRequestedRef.current && performance.now() < settleAt) {
         await new Promise((r) => setTimeout(r, 50));
       }
+      await Promise.race([tipGone, waitForNext(null)]); // Next still moves on
       await waitForNext(nextWaitMs(settings.nextWait));
 
       if (!current()) return;
@@ -783,6 +771,15 @@ export function HandsFreeMode({
     } else if (loadSettings().answerStyle !== 'type') await checkMic(); // typed answers never open the mic
     if (!activeRef.current) return;
     void acquireWakeLock(); // keep the screen on for the whole session
+    // Someone's very first session: how to answer, before the first question is read.
+    newTipSession();
+    const all = loadSessions();
+    if (all.length <= 1 && (all[0]?.runs.length ?? 0) <= 1) {
+      const { answerStyle, listenWait } = loadSettings();
+      const typed = answerStyle === 'type' || !micAvailableRef.current || sttDownRef.current;
+      await offerTip(typed ? 'startTyped' : 'start', { wait: listenWait === 'forever' ? 'as long as you like' : secondsLabel(listenWait) });
+      if (!activeRef.current) return;
+    }
     await goToQuestion(0);
   }, [goToQuestion, acquireWakeLock, checkMic]);
 
@@ -1325,7 +1322,12 @@ export function HandsFreeMode({
 
   return (
     // On a wide screen the session's questions are listed beside it (SessionRail).
-    <div onPointerDown={unlockAfterInterruption} className="fixed inset-0 z-10 bg-page lg:flex lg:justify-center lg:gap-12 lg:px-10">
+    <div
+      onPointerDown={() => {
+        tipRef.current.touched = true;
+        unlockAfterInterruption();
+      }}
+      className="fixed inset-0 z-10 bg-page lg:flex lg:justify-center lg:gap-12 lg:px-10">
       {questions.length > 1 && <SessionRail questions={questions} given={given} current={index} />}
       <div className="relative mx-auto flex h-full max-w-[420px] flex-col lg:mx-0 lg:max-w-[640px] lg:flex-1">
         {/* Top: section, count and one bar segment per question */}
@@ -1338,6 +1340,7 @@ export function HandsFreeMode({
               </span>
               <button
                 onClick={() => setSheet(true)}
+                data-tip="options"
                 aria-label="Options"
                 className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border-[1.5px] border-line bg-white text-accent"
               >
@@ -1453,6 +1456,7 @@ export function HandsFreeMode({
           {box.w > 0 && (
             <div
               ref={orbRef}
+              data-tip="orb"
               className={`pointer-events-none absolute transition-all ${MOVE} ${phase === 'editing' ? 'opacity-0' : ''}`}
               style={{ left: orb.cx - orb.s / 2, top: orb.cy - orb.s / 2, width: orb.s, height: orb.s }}
               role={isListening || phase === 'asking' ? 'img' : undefined}
@@ -1561,9 +1565,11 @@ export function HandsFreeMode({
                       {result.feedback}
                     </p>
                   )}
+                  <div data-tip="chips">
                   <WordChips diffs={result.diffs} className="text-base leading-[1.85]" flag={{ on: flagged, onToggle: toggleFlag }} onInfo={() => !pausedRef.current && togglePause()} />
+                  </div>
                   {applied.feedbackLevel === 'full' && (
-                    <div className="mt-3 border-l-[3px] border-line py-1 pl-3">
+                    <div data-tip="answer" className="mt-3 border-l-[3px] border-line py-1 pl-3">
                       <h2 className="text-[11px] uppercase tracking-[1.2px] text-muted">Correct answer</h2>
                       <p className="mt-0.5 text-[15px] leading-relaxed text-[#444]">{question.answer}</p>
                     </div>
@@ -1588,11 +1594,12 @@ export function HandsFreeMode({
             )}
             {phase === 'result' && (
               // Asks the question again now, rather than at the end of the session.
-              <DockButton label="Retry" onClick={(e) => { spin(e, [{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], 650); retryQuestion(); }}>
+              <DockButton tip="retry" label="Retry" onClick={(e) => { spin(e, [{ transform: 'rotate(0)' }, { transform: 'rotate(-360deg)' }], 650); retryQuestion(); }}>
                 <RotateCcw size={21} {...ICON} />
               </DockButton>
             )}
             <DockButton
+              tip={phase === 'result' ? 'next' : 'submit'}
               label={phase === 'result' ? 'Next' : 'Submit'}
               onClick={primary}
               primary

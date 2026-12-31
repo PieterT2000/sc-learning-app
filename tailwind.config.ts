@@ -64,6 +64,7 @@ const config: Config = {
         regraded: 'regraded 1.2s ease-out both',
         micpulse: 'micpulse 2s infinite',
         rise: 'rise .35s .45s both',
+        come: 'rise .3s ease-out both',
         drop: 'drop .35s .45s both',
         // The app's opening: in CSS, so it plays from the first paint, before the JavaScript arrives.
         'intro-drop': 'drop 1.6s ease-out both',

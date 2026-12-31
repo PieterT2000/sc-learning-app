@@ -14,7 +14,8 @@ import {
 } from 'react';
 import { ChevronLeft, ChevronRight, Eye, EyeOff, Search, X } from 'lucide-react';
 import { Tap } from './Tap';
-import { getAllQuestions } from '@/lib/progressStore';
+import { getAllQuestions, loadProgress } from '@/lib/progressStore';
+import { canShow, loadTips, offerTip } from '@/lib/tips';
 import { QUESTION_SETS } from '@/lib/questionSets';
 import { startFromButton } from '@/lib/startFromButton';
 import { useBackLayer } from '@/lib/useBackLayer';
@@ -318,6 +319,18 @@ export function CatechismScreen({
     return () => document.removeEventListener('keydown', onKey);
   }, []);
 
+  // The pop-ups for this page: a word on zooming in once the zoom has settled, and on an open question once it has opened.
+  useEffect(() => {
+    if (!zoomed) return;
+    const timer = setTimeout(() => {
+      if (open === null) return void offerTip('near');
+      const store = loadTips();
+      if (canShow('card', store)) void offerTip('card');
+      else if ((loadProgress().questions[open]?.history?.length ?? 0) >= 2) void offerTip('past');
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [zoomed, open]);
+
   // --- fingers -------------------------------------------------------------
 
   const fingers = useRef(new Map<number, { x: number; y: number }>());
@@ -538,7 +551,7 @@ export function CatechismScreen({
                         <span />
                       )}
                       {/* Hide answer, between Previous and Next: the page works as a flash card. */}
-                      <button onClick={() => setHide(!hide)} aria-pressed={hide} className="flip">
+                      <button data-tip="hide-answer" onClick={() => setHide(!hide)} aria-pressed={hide} className="flip">
                         {hide ? <Eye size={16} aria-hidden /> : <EyeOff size={16} aria-hidden />}
                         {hide ? 'Show answer' : 'Hide answer'}
                       </button>
@@ -572,7 +585,7 @@ export function CatechismScreen({
                         </div>
                         <div className="leading-[1.55] lg:text-[clamp(26px,2.5vw,40px)] lg:leading-[1.4]">{q.answer}</div>
                         {refs.length > 0 && (
-                          <div className="mt-[1.5em] lg:mt-[1.6em] lg:grid lg:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-x-10 lg:gap-y-3 lg:border-t lg:border-black/10 lg:pt-6 lg:[&_.text-muted]:text-[#555]">
+                          <div data-tip="verses" className="mt-[1.5em] lg:mt-[1.6em] lg:grid lg:grid-cols-[repeat(auto-fill,minmax(300px,1fr))] lg:gap-x-10 lg:gap-y-3 lg:border-t lg:border-black/10 lg:pt-6 lg:[&_.text-muted]:text-[#555]">
                             {refs.map(([ref, verse]) => (
                               <div key={ref} className="py-[0.35em] text-[0.82em] lg:text-[17px] lg:font-semibold">
                                 {ref}
@@ -582,6 +595,7 @@ export function CatechismScreen({
                           </div>
                         )}
                         <button
+                          data-tip="answer-history"
                           onClick={() => onOpenDetails(q.id)}
                           className="mt-[1.2em] cursor-pointer border-0 bg-transparent p-0 text-[0.9em] text-accent underline underline-offset-[3px] lg:mt-[1.6em] lg:text-[17px]"
                         >
@@ -628,7 +642,7 @@ export function CatechismScreen({
           <ChevronLeft size={26} strokeWidth={2.25} aria-hidden />
         </button>
         <h1 className="flex-1 text-xl font-semibold text-ink">Catechism Reference</h1>
-        <button onClick={() => setSearch('')} aria-label="Search" className="press-icon flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
+        <button onClick={() => setSearch('')} aria-label="Search" data-tip="search" className="press-icon flex h-10 w-10 cursor-pointer items-center justify-center border-0 bg-transparent text-accent">
           <Search size={22} strokeWidth={2.25} aria-hidden />
         </button>
       </div>

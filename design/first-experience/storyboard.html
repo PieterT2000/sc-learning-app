@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>First experience: storyboard</title>
+<!-- Every frame is an entry in FRAMES at the bottom. w('key', 'draft') is wording that is new and can be edited on the page;
+     anything else inside a phone is already in the app. The window is drawn by ../window/render.js. -->
+<style>
+  :root { --accent: #3d5a80; --soft: #f0f4f8; --page: #f8f7f4; --card: #faf9f6; --ink: #2a2a2a; --muted: #6f6d69; --line: #d0cec8; --draft: #fff3c4; }
+  *, ::before { box-sizing: border-box; }
+  body { margin: 0; background: #ebe9e3; color: var(--ink); font: 16px/1.5 'Noto Serif', Georgia, serif; }
+  header, section { max-width: 1016px; margin: 0 auto; padding: 0 28px; }
+  header { padding-top: 40px; }
+  h1 { font-size: 34px; font-weight: 500; margin: 0 0 8px; }
+  header p { max-width: 74ch; margin: 0 0 10px; }
+  h2 { font-size: 24px; font-weight: 600; margin: 52px 0 2px; }
+  section > p { margin: 0 0 22px; max-width: 74ch; color: #4a4845; }
+  .bar { position: sticky; top: 0; z-index: 9; background: #ebe9e3; border-bottom: 1px solid var(--line); }
+  .bar div { max-width: 1016px; margin: 0 auto; padding: 10px 28px; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; font-size: 14px; }
+  .bar button { font: inherit; padding: 8px 16px; border-radius: 99px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); cursor: pointer; }
+  .bar button.main { background: var(--accent); color: #fff; }
+  .frames { display: grid; grid-template-columns: repeat(auto-fill, 300px); gap: 40px 30px; }
+  .frame h3 { font-size: 16px; margin: 0 0 10px; }
+  .frame h3 b { color: var(--accent); margin-right: 6px; }
+  .notes { font-size: 14px; margin-top: 12px; }
+  .notes p { margin: 0 0 8px; }
+
+  .phone { position: relative; width: 300px; height: 608px; border-radius: 34px; overflow: hidden; background: var(--page) center / cover; border: 7px solid #1c1d20; font-size: 14px; line-height: 1.4; }
+  .phone > * { position: absolute; }
+  .fill { inset: 0; padding: 20px 18px; display: flex; flex-direction: column; }
+  .night { color: #fff; }
+  .shade { inset: 0; }
+  .grow { flex: 1; }
+  .c { text-align: center; }
+  .muted { color: var(--muted); font-size: 13px; }
+  .q { font-size: 26px; font-weight: 600; line-height: 1.2; }
+  .btn { display: block; border-radius: 14px; border: 1.5px solid var(--accent); background: #fff; color: var(--accent); padding: 11px 12px; text-align: center; font-weight: 600; margin-top: 10px; }
+  .btn.main { background: var(--accent); color: #fff; }
+  .link { text-align: center; margin-top: 14px; text-decoration: underline; text-underline-offset: 3px; }
+  .title { font-size: 18px; font-weight: 600; margin: 0 0 8px; }
+  .win { display: block; margin: 0 auto; border-radius: 50%; }
+
+  .w { background: var(--draft); color: #2a2a2a; border-radius: 4px; padding: 1px 5px; outline: none; -webkit-box-decoration-break: clone; box-decoration-break: clone; cursor: text; }
+  .w:focus { box-shadow: 0 0 0 2px var(--accent); }
+  .w:empty::before { content: 'Your words'; opacity: .5; }
+
+  /* The answer, sitting over the bottom of a real page of the app. */
+  .answer { left: 8px; right: 8px; bottom: 8px; background: var(--page); border: 1px solid var(--line); border-radius: 22px; padding: 14px 14px 12px; box-shadow: 0 8px 30px rgba(0,0,0,.2); }
+  .answer .ask { font-weight: 600; font-size: 15px; margin-bottom: 6px; }
+  .ask-row { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--line); padding: 8.5px 0; font-size: 14px; }
+  .ask-row i { color: var(--accent); font-style: normal; }
+  .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px; }
+  .grid span { background: #e9e7e1; border-radius: 4px; font-size: 11px; text-align: center; padding: 6px 0; }
+  .grid .on { background: var(--accent); color: #fff; }
+  .toc { display: flex; align-items: baseline; gap: 5px; padding: 4px 6px; border-radius: 7px; }
+  .toc u { flex: 1; border-bottom: 1.5px dotted var(--line); text-decoration: none; }
+  .toc small { color: var(--muted); }
+  .toc.on { background: rgba(61,90,128,.15); }
+  .radios { display: flex; justify-content: space-between; padding: 6px 0; }
+  .radios span::before { content: ''; display: inline-block; width: 13px; height: 13px; border-radius: 50%; border: 1.5px solid var(--line); vertical-align: -2px; margin-right: 6px; }
+  .radios .on::before { border: 4px solid var(--accent); }
+  .cap { font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+  .chips span { display: inline-block; background: #e6f5ed; color: #1f6d49; border-radius: 6px; padding: 1px 6px; margin: 0 3px 4px 0; }
+  .medal { width: 44px; height: 44px; border-radius: 50%; flex: none; background: radial-gradient(circle at 32% 28%, rgba(255,255,255,.85) 0 8%, transparent 30%), conic-gradient(from 210deg, #b8860b, #f7d774, #fff1b8, #d4a017, #8a6410, #e9c45a, #b8860b); }
+  .orb { width: 150px; height: 150px; border-radius: 50%; border: 5px solid var(--line); border-top-color: var(--accent); margin: 0 auto; display: flex; align-items: center; justify-content: center; gap: 5px; }
+  .orb i { width: 5px; border-radius: 3px; background: var(--accent); }
+  .dock { display: flex; justify-content: space-around; font-size: 11px; color: var(--muted); }
+  .code { font: 600 15px ui-monospace, Consolas, monospace; background: #fff; border: 1px solid var(--line); border-radius: 12px; text-align: center; padding: 11px 4px; }
+  table { border-collapse: collapse; width: 100%; background: var(--card); font-size: 15px; margin-bottom: 60px; }
+  td, th { text-align: left; vertical-align: top; padding: 10px 14px; border: 1px solid var(--line); }
+  th { font-weight: 600; }
+  @media (max-width: 420px) { header, section, .bar div { padding-left: 12px; padding-right: 12px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>First experience: storyboard</h1>
+  <p>The catechism teaches by question and answer, so the app introduces itself the same way. First the app asks you Question 1, and your answer lights the first pane of your window. Then you ask the app: each question you tap takes you to the real page, and the page itself is the answer.</p>
+  <p>It opens so close to the glass that you can't tell what it is. Only after you have spoken does the view pull back and show the whole window, with one pane lit by you.</p>
+</header>
+<div class="bar"><div>
+  <span><span class="w" style="cursor:default">Yellow</span> is draft wording: click it and write your own. It is saved in this browser. Everything else in a phone is already in the app.</span>
+  <button class="main" id="copy">Copy all wording</button>
+  <button id="reset">Back to the drafts</button>
+</div></div>
+<main id="main"></main>
+<section>
+  <h2>When it doesn't go to plan</h2>
+  <p>None of these stops anyone reaching Home.</p>
+  <table>
+    <tr><th>What happens</th><th>What they see</th></tr>
+    <tr><td>The microphone is refused, or there isn't one</td><td>Frame 4 becomes the typing box the app already has. A typed answer lights the pane just the same.</td></tr>
+    <tr><td>No connection</td><td>The browser's voice reads the question, and the answer is typed.</td></tr>
+    <tr><td>The answer gets Silver or Bronze</td><td>The pane lights in that colour. Nothing else changes.</td></tr>
+    <tr><td>The answer gets no grade</td><td>The pane stays clear. The app's own Retry is offered beside a way to carry on, and the view still pulls back.</td></tr>
+    <tr><td>They leave part way</td><td>Before answering, it starts again next time. After answering, they go straight to Home, with their pane lit.</td></tr>
+    <tr><td>They open a link to one question, or start from the Android widget</td><td>They get what they tapped. The first experience waits until they next open Home with nothing answered.</td></tr>
+    <tr><td>They already have progress</td><td>They never see it. The questions are still in Settings.</td></tr>
+    <tr><td>Their device is set to reduce motion</td><td>The view fades from the pane to the whole window instead of pulling back.</td></tr>
+  </table>
+</section>
+
+<script src="../window/art/art.js"></script>
+<script src="../window/render.js"></script>
+<script>
+/* ---------- pictures of the window ---------- */
+const IMG = (() => {
+  const size = 2400, cv = document.createElement('canvas');
+  cv.width = cv.height = size;
+  const look = { ...STYLES.find((s) => s.key === 'paleantique'), medals: STYLES.find((s) => s.key === 'pale').medals };
+  const r = makeRenderer(cv, look);
+  const first = Array(107).fill(null); first[0] = 'g';
+  const out = (w, h, paint) => { const c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); return c.toDataURL('image/jpeg', .88); };
+  const shot = (prog, time) => { r.setState({ prog, sky: skyUniforms(time, 'sun') }); r.draw(3, RAIN.cv); };
+  // The whole window on the page's colour.
+  const whole = (bg) => out(560, 560, (g) => { g.fillStyle = bg; g.fillRect(0, 0, 560, 560); g.drawImage(cv, 0, 0, 560, 560); });
+  // Close on Question 1's pane, turned upright in the middle of the phone.
+  const close = () => out(572, 1188, (g) => {
+    const k = 1188 / (.36 * size / 2);          // the phone's height covers .36 of the window's radius
+    g.translate(286, 594); g.scale(k, k); g.rotate(-Math.PI / 107);
+    const a = Math.PI / 107, d = .776 * size / 2; // the middle of the pane
+    g.translate(-(size / 2 + d * Math.sin(a)), -(size / 2 - d * Math.cos(a)));
+    g.drawImage(cv, 0, 0);
+  });
+  const res = {};
+  shot(Array(107).fill(null), 'night'); res.closeNight = close();
+  shot(Array(107).fill(null), 'dawn'); res.closeDawn = close();
+  shot(first, 'day'); res.closeLit = close(); res.one = whole('#f8f7f4');
+  shot(progress('some'), 'day'); res.some = whole('#f8f7f4');
+  return res;
+})();
+
+/* ---------- wording ---------- */
+const KEY = 'first-experience-wording', saved = JSON.parse(localStorage.getItem(KEY) || '{}'), drafts = {};
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const w = (key, draft) => { drafts[key] = draft; return `<span class="w" contenteditable="plaintext-only" spellcheck="true" data-w="${key}">${esc(saved[key] ?? draft)}</span>`; };
+
+/* ---------- pieces used in more than one frame ---------- */
+const win = (img, size) => `<img class="win" alt="The window" src="${IMG[img]}" width="${size}" height="${size}">`;
+const bg = (img) => `background-image:url(${IMG[img]})`;
+const ASK = {
+  read: 'Where can I read the whole catechism?',
+  choose: 'How do I choose what to learn?',
+  change: 'Can I change how I am taught?',
+  show: 'How do I show someone my window?',
+  carry: 'How do I keep my window on every device?',
+  voice: 'What happens to my voice?',
+};
+const answer = (key, draft) => `<div class="answer"><div class="ask" data-same="ask-${key}"></div>${w('answer-' + key, draft)}<div class="btn main" data-same="ask-another"></div></div>`;
+const toc = (name, range, on) => `<div class="toc ${on ? 'on' : ''}">${name}<u></u><small>${range}</small></div>`;
+
+/* ---------- the storyboard ---------- */
+const ACTS = [
+  ['1. The app asks you', 'One question, one answer, one pane of glass.', [
+    ['The dark glass', bg('closeNight'), `
+      <div class="shade" style="background:radial-gradient(ellipse 34% 60% at 50% 50%, rgba(255,214,140,.22), rgba(5,8,20,.6))"></div>
+      <div class="fill night c"><div class="grow"></div><div>${w('begin', 'Tap the glass')}</div><div class="link">${w('have-window', 'I already have a window')}</div></div>`,
+      'Night, close against one pane. No name, no welcome, no list of features. A faint light moves behind the glass.',
+      'The tap is needed anyway: browsers only allow sound after one.'],
+    ['It speaks first', bg('closeDawn'), `
+      <div class="shade" style="background:rgba(248,247,244,.8)"></div>
+      <div class="fill"><div class="muted" style="margin-top:30px">Question 1</div><div class="q">What is the chief end of man?</div>
+      <div style="font-size:19px;margin-top:22px">Man's chief end is to glorify God, <span style="opacity:.3">and to enjoy him for ever.</span></div>
+      <div class="grow"></div><div class="c">${w('listen', 'Listen. You will say it back.')}</div></div>`,
+      'Dawn comes up behind the glass. The voice asks Question 1, then gives the answer, each word darkening as it is said.',
+      'Nobody is tested on something they have not been taught.'],
+    ['Before the microphone', bg('closeDawn'), `
+      <div class="shade" style="background:rgba(248,247,244,.88)"></div>
+      <div class="fill"><div class="grow"></div><div class="q c">${w('your-turn', 'Now you say it.')}</div>
+      <div class="c" style="margin-top:18px">${w('voice-note', 'Your voice is sent to OpenAI to be turned into text. This app does not keep the recording.')}</div>
+      <div class="link" style="color:var(--accent)">Privacy policy</div>
+      <div class="grow"></div><div class="btn main">${w('use-mic', 'Use my voice')}</div><div class="btn">${w('type-instead', 'Type it instead')}</div>
+      <div class="muted c" style="margin-top:8px">${w('type-note', 'Typing sends no audio anywhere.')}</div></div>`,
+      'The phone\'s own microphone request appears only after "Use my voice" is tapped.',
+      'Privacy is mentioned at the moment it matters, before anything is recorded.'],
+    ['You answer', '', `
+      <div class="fill"><div class="muted" style="margin-top:30px">Question 1</div><div class="q">What is the chief end of man?</div><div class="grow"></div>
+      <div class="orb">${[18, 34, 52, 40, 60, 30, 16].map((h) => `<i style="height:${h}px"></i>`).join('')}</div>
+      <div class="grow"></div><div class="dock"><span>Restart</span><b style="color:var(--accent)">Submit</b><span>Skip</span></div></div>`,
+      'The app\'s own listening screen, with no added words. The ring shows it is waiting for them to finish.',
+      'They learn the main screen by using it. This is a real answer, saved as their Question 1.'],
+    ['The pane lights', bg('closeLit'), `
+      <div class="shade" style="background:linear-gradient(transparent 60%, rgba(20,20,25,.65))"></div>
+      <div class="fill night c"><div class="grow"></div><div style="font-size:32px;font-weight:700">Gold</div></div>`,
+      'Back at the glass, now in daylight. The medal sinks into the pane and its colour spreads from the middle to the lead.',
+      'Hold here for a breath. Only the grade is on screen.'],
+    ['The view pulls back', '', `
+      <div class="fill c"><div class="grow"></div>${win('one', 262)}<div style="font-size:21px;font-weight:600;margin-top:26px">${w('first-pane', 'That one is yours.')}</div>
+      <div style="margin-top:8px">${w('remaining', '107 questions. 107 panes. 106 to go.')}</div><div class="grow"></div><div class="btn main">${w('carry-on', 'Carry on')}</div></div>`,
+      'One slow movement from the single pane to the whole window. This is the first time they see what they were looking at.',
+      'It explains the window without a diagram: they made a piece of it.'],
+  ]],
+  ['2. You ask the app', 'The roles swap. They ask as many or as few as they like, in any order, and can leave at any time.', [
+    ['Now you ask', '', `
+      <div class="fill">${win('one', 128)}<div class="c" style="font-size:20px;font-weight:600;margin:10px 0 6px">${w('now-you-ask', 'Now you ask.')}</div>
+      ${Object.entries(ASK).map(([k, q]) => `<div class="ask-row">${w('ask-' + k, q)}<i>›</i></div>`).join('')}
+      <div class="grow"></div><div class="btn main" style="margin:0">${w('start-learning', 'Start learning')}</div></div>`,
+      'A question they have asked gets a ✓ and stays, so it can be asked again.',
+      'There is no Next and no "3 of 6". Nobody is marched through settings they don\'t care about yet.'],
+    ['Catechism Reference', '', `
+      <div class="fill"><div class="title">‹ Catechism</div><div class="grid">${Array.from({ length: 107 }, (_, i) => `<span class="${i === 0 ? 'on' : ''}">${i + 1}</span>`).join('')}</div></div>
+      ${answer('read', 'Here. Tap a number, then tap again to open it, with the scriptures behind the answer.')}`,
+      'The real page. Question 1 is picked out, and their tap really opens it: question, answer, then the verses.',
+      'The answer card moves aside while they try it.'],
+    ['Categories', '', `
+      <div class="fill"><div class="title">‹ Categories</div>
+      ${toc('God', 'Q1–12', true)}${toc('The Fall', 'Q13–19')}${toc('Salvation', 'Q20–31')}${toc('Benefits of Salvation', 'Q32–38')}${toc('Moral Law', 'Q39–44')}${toc('Ten Commandments', 'Q45–81')}${toc('Keeping the law', 'Q82–88')}${toc('Word and Sacraments', 'Q89–97')}${toc('Prayer', 'Q98–107')}</div>
+      ${answer('choose', 'Tap a category to practise it. Or use Jump in, and the app will choose for you.')}`,
+      'The real page (shortened here). Choosing one raises the app\'s Start button, and starting ends the introduction there and then.',
+      ''],
+    ['Learning options', '', `
+      <div class="fill"><div style="display:flex;gap:10px;align-items:center;margin-bottom:10px"><div class="medal"></div><b style="font-size:20px;color:#8a6900">Gold</b></div>
+      <div class="chips">${"Man's chief end is to glorify God, and to enjoy him for ever.".split(' ').map((x) => `<span>${x}</span>`).join('')}</div>
+      <div class="cap" style="margin-top:14px">Feedback</div><div class="radios"><span>Full</span><span class="on">Limited</span><span>None</span></div><div class="muted">Grade and graded answer</div>
+      <div class="cap" style="margin-top:12px">Answering</div><div class="radios" style="font-size:13px"><span class="on">Speak</span><span>Speak and edit</span><span>Type</span></div></div>
+      ${answer('change', 'Yes. Choose how much it tells you, how you answer, and how long it waits. Change it any time in Settings.')}`,
+      'The answer they just gave sits above the real options. Tap Full, Limited or None and it changes in front of them.',
+      'They see what a setting does, not a description of it.'],
+    ['Share your window', '', `
+      <div class="fill"><div class="title">Share your window</div><div style="background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 0 12px" class="c">${win('one', 190)}<div style="font-size:19px;margin-top:8px">Catechesis</div><div class="muted">1 of 107 · 1 gold</div></div></div>
+      ${answer('show', 'Tap your window, then the share button. It sends a picture like this one.')}`,
+      'Starts on Home: the window is tapped, its page opens, and the share button is pressed, so they see the way there.',
+      'The picture is their own, with the pane they lit a minute ago.'],
+    ['Sync across devices', '', `
+      <div class="fill"><div class="title">Sync across devices</div><div style="display:flex;justify-content:center;align-items:center;gap:12px;margin:14px 0">${win('one', 104)}<span style="font-size:22px;color:var(--accent)">⇄</span>${win('one', 104)}</div>
+      <div class="code">XXXX-XXXX-XXXX-XXXX</div><div class="btn">Turn on sync</div></div>
+      ${answer('carry', 'Turn on sync and you get a code. Enter it on your other devices and they share one window. No account. Keep the code safe: we cannot replace it.')}`,
+      'Two windows, one pane lit in each. The code stays as X\'s until they turn sync on themselves.',
+      'Sync is off by default, so this shows it and never switches it on.'],
+    ['Privacy', '', `
+      <div class="fill"><div class="title">Privacy policy</div><div class="cap" style="margin-top:8px">Sent externally</div><p style="margin:6px 0 0">The <b>audio</b> of your spoken answer is sent to OpenAI to be turned into text.</p><p style="margin:10px 0 0"><b>If you type your answers, no audio is recorded or sent anywhere.</b></p>
+      <div class="cap" style="margin-top:16px">Kept on device</div><p style="margin:6px 0 0">Your progress, session history and settings are stored in your browser…</p></div>
+      ${answer('voice', 'It is turned into text by OpenAI, then graded. This app keeps no recordings. The full policy is always in Settings.')}`,
+      'Opens the real policy, which scrolls behind the card.',
+      'The second mention of privacy, for anyone who wants more than the line in frame 3.'],
+  ]],
+  ['3. The window is yours', 'No closing screen: the introduction ends by becoming the app.', [
+    ['Home', '', `
+      <div class="fill c"><div style="font-size:30px;font-weight:500">Catechesis</div><div class="muted" style="margin-bottom:12px">Learn the Westminster Shorter Catechism</div>${win('one', 210)}
+      <div class="muted" style="margin:8px 0 4px">Tap the window to view your progress</div><div class="btn main">Jump in · Q2–7 →<div style="font-size:12px;font-weight:400">6 new</div></div><div class="btn main">Practise Category →</div>
+      <div style="margin-top:14px;color:var(--muted)">Catechism Reference</div><div style="margin-top:8px;color:var(--muted)">Settings</div></div>`,
+      'The window from "Now you ask" grows into its place and Home\'s buttons rise round it. Jump in already offers Question 2 onwards.',
+      ''],
+    ['Still there later', '', `
+      <div class="fill"><div class="title">‹ Settings</div>${['Learning options', 'How grading works', 'Session history', 'Sync across devices', 'Microphone test', 'Privacy policy'].map((r) => `<div class="ask-row" style="padding:12px 0;font-size:15px">${r}<i>›</i></div>`).join('')}
+      <div class="ask-row" style="padding:12px 0;font-size:15px">${w('settings-row', 'Ask the app')}<i>›</i></div></div>`,
+      'One new row in Settings opens the same list of questions, for anything they didn\'t ask the first time.',
+      ''],
+  ]],
+  ['The other way in: someone with a window already', 'From "I already have a window" on the first frame.', [
+    ['Bring your window', bg('closeNight'), `
+      <div class="shade" style="background:rgba(5,8,20,.62)"></div>
+      <div class="fill night"><div class="grow"></div><div class="c" style="font-size:20px">${w('enter-code', 'Enter the sync code from your other device.')}</div><div class="code" style="color:var(--ink);margin-top:18px">XXXX-XXXX-XXXX-XXXX</div><div class="btn main">Use this code</div>
+      <div class="c" style="margin-top:14px">${w('find-code', 'It is in Settings on that device, under Sync across devices.')}</div><div class="grow"></div><div class="link">${w('no-code', 'Start a new window')}</div></div>`,
+      'Uses the app\'s existing sync code box.',
+      'Without this, someone on a second device would have to sit through the introduction before finding sync.'],
+    ['It fills', '', `
+      <div class="fill c"><div class="grow"></div>${win('some', 262)}<div style="font-size:21px;font-weight:600;margin-top:26px">${w('welcome-back', 'Here it is.')}</div><div class="grow"></div></div>`,
+      'The view pulls back as their panes light one after another, in the order they learned them. Then Home.',
+      'The same movement as frame 6, with everything they have done.'],
+  ]],
+];
+
+let n = 0;
+document.getElementById('main').innerHTML = ACTS.map(([title, intro, frames]) => `<section><h2>${title}</h2><p>${intro}</p><div class="frames">${frames.map(([name, style, html, what, why]) =>
+  `<article class="frame"><h3><b>${++n}</b>${name}</h3><div class="phone" style="${style}">${html}</div><div class="notes"><p>${what}</p>${why ? `<p class="muted">${why}</p>` : ''}</div></article>`).join('')}</div></section>`).join('');
+
+// The button on every answer card is one piece of wording, edited on the first card; a card's question is edited in the list.
+const another = document.querySelector('[data-same="ask-another"]');
+another.removeAttribute('data-same');
+another.innerHTML = w('ask-another', 'Ask another');
+const words = [...document.querySelectorAll('[data-w]')];
+const mirror = () => document.querySelectorAll('[data-same]').forEach((el) => { el.textContent = words.find((x) => x.dataset.w === el.dataset.same).textContent; });
+mirror();
+document.addEventListener('input', (e) => {
+  const key = e.target.dataset?.w;
+  if (!key) return;
+  saved[key] = e.target.textContent;
+  localStorage.setItem(KEY, JSON.stringify(saved));
+  mirror();
+});
+const copy = document.getElementById('copy');
+copy.onclick = async () => {
+  const text = words.map((el) => `${el.closest('.frame').querySelector('h3').textContent.replace(/^(\d+)/, '$1. ')} [${el.dataset.w}]\n${el.textContent}`).join('\n\n');
+  try { await navigator.clipboard.writeText(text); copy.textContent = 'Copied'; } catch { copy.textContent = 'Could not copy'; }
+  setTimeout(() => (copy.textContent = 'Copy all wording'), 1500);
+};
+document.getElementById('reset').onclick = () => {
+  if (!confirm('Replace all your wording with the drafts?')) return;
+  localStorage.removeItem(KEY);
+  location.reload();
+};
+</script>
+</body>
+</html>

@@ -21,7 +21,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function PrivacyPolicy() {
   return (
     <>
-      <p className="mt-1 text-[13px] text-muted">Last updated 29 December 2026</p>
+      <p className="mt-1 text-[13px] text-muted">Last updated 30 December 2026</p>
 
       <Section title="Sent externally">
         <ul className="list-disc space-y-2 pl-5">
@@ -41,6 +41,11 @@ export function PrivacyPolicy() {
             <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. No audio or progress is included, and nothing is sent
             until you tap Send.
           </li>
+          <li>
+            If you <strong className="font-semibold text-ink">give feedback</strong> in Settings and tap Send, your message is emailed to {SUPPORT_EMAIL}{' '}
+            through <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. Nothing about you is added to it, so include your
+            contact details if you would like a reply.
+          </li>
         </ul>
         <p>
           The app does not save any audio. Each service&rsquo;s own policy says how long it keeps what it receives.
@@ -52,7 +57,7 @@ export function PrivacyPolicy() {
 
       <Section title="Kept on device">
         <p>
-          Your progress, session history and settings are stored in your browser, and stay on your device unless you turn on sync. Reset progress in
+          Your progress, session history, settings and which tips you have seen are stored in your browser, and stay on your device unless you turn on sync. Reset progress in
           Settings, or clear this site&rsquo;s data in your browser to delete everything.
         </p>
         <p>
