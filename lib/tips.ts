@@ -12,7 +12,7 @@
  */
 import { recommendJumpIn } from './jumpIn';
 import { LEVEL_RANK } from './levels';
-import { attemptTimes, getMarkCounts, lowestMedal, type ProgressState, type Settings } from './progressStore';
+import { attemptTimes, getMarkCounts, lowestMedal, questionMark, type ProgressState, type Settings } from './progressStore';
 import { idsForQuestionSet, QUESTION_SETS } from './questionSets';
 import type { SessionRecord } from './sessionStore';
 
@@ -43,6 +43,8 @@ export const TOUR: Tip = {
   why: 'A quick look round',
   steps: [
     s('home', 'window', 'This is your window. Each pane is a question: tap it to see your progress.'),
+    s('home', 'window', 'Your window loses progress over time. Keep practising to stay on top of it!'),
+    s('home', 'window', "Don't worry, grades take a long time to go: gold takes 3 months, silver takes 6 months and bronze takes 1 year."),
     s('home', 'categories', 'Choose a subject to practise here.'),
     s('home', 'reference', 'The catechism reference, with all questions and answers.'),
     s('home', null, "You can put Jump in, or your window, on your phone's home screen. Hold an empty space there and choose Widgets."),
@@ -139,6 +141,10 @@ export const TIPS = {
     why: "We couldn't hear you last time",
     steps: [s('home', 'settings', 'You can check your microphone in Settings.'), s('settings', 'mic', 'This finds out what is wrong, and takes about a minute.')],
   },
+
+  // Grades disappearing (docs/deteriorating-window.md). Home shows `gone` itself, once the panes have gone clear.
+  gone: { why: '{what}', steps: [s('home', 'window', 'Jump back in!')] },
+  best: { why: 'A grade disappeared', steps: [s('window', 'best', 'You can always see your best ever window here.')] },
 
   // Finding their way round
   window: { why: 'Your first time on this page', steps: [s('window', 'panes', 'Every pane is a question. Tap one to see which.')] },
@@ -372,7 +378,7 @@ export function homeTip(f: HomeFacts): [TipKey, TipWords] | null {
     const h = progress.questions[q]?.history ?? [];
     return h.length > 1 && h.slice(-2).every((a) => a.level === 'none');
   });
-  const slipped = [...lastAnswered].find((q) => progress.questions[q]?.best === 'gold' && progress.questions[q].last !== 'gold');
+  const slipped = [...lastAnswered].find((q) => questionMark(progress, q) === 'gold' && progress.questions[q].last !== 'gold');
   // Finished in the last session: every question in it answered, one of them for the first time.
   const finished = CATEGORIES.find((c) => {
     const ids = ALL.filter((id) => id >= c.from && id <= c.to);

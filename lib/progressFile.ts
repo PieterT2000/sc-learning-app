@@ -57,6 +57,7 @@ function mergeQuestion(a: QuestionStats, b: QuestionStats): QuestionStats {
   // Attempts from before history was kept can't be matched up, so the larger count of them is taken.
   const unkept = Math.max(a.attempts - (a.history?.length ?? 0), b.attempts - (b.history?.length ?? 0), 0);
   const newer = later(a.lastAt, b.lastAt) === a.lastAt ? a : b;
+  const clears = [...new Set([...(a.clears ?? []), ...(b.clears ?? [])])].sort();
   return {
     attempts: unkept + history.length,
     best: LEVEL_RANK[a.best] >= LEVEL_RANK[b.best] ? a.best : b.best,
@@ -64,6 +65,7 @@ function mergeQuestion(a: QuestionStats, b: QuestionStats): QuestionStats {
     lastAt: newer.lastAt,
     firstAt: earlier(a.firstAt ?? a.lastAt, b.firstAt ?? b.lastAt) ?? null,
     ...(history.length && { history }),
+    ...(clears.length && { clears }),
   };
 }
 

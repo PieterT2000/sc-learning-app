@@ -5,6 +5,9 @@
  *   npm run test:progress
  */
 import {
+  belowBest,
+  clearWindow,
+  resetProgress,
   getMarkCounts,
   getSessionQuestions,
   isSlipping,
@@ -12,12 +15,20 @@ import {
   loadSettings,
   lowestMedal,
   attemptTimes,
+  bestWindowAt,
+  CLOCKS_START,
+  goesAt,
+  goingSoon,
+  gradesLost,
+  windowTimes,
   dropOldChips,
   progressAt,
   replayMs,
   questionMark,
   recordAnswer,
   recordSessionComplete,
+  type Attempt,
+  type ProgressState,
   type Settings,
 } from './progressStore';
 import { resultUtterances, spokenParts } from './resultSpeech';
@@ -32,6 +43,7 @@ const store = new Map<string, string>();
 (globalThis as unknown as { window: unknown }).window = {
   localStorage: {
     getItem: (k: string) => store.get(k) ?? null,
+    removeItem: (k: string) => void store.delete(k),
     setItem: (k: string, v: string) => void store.set(k, v),
   },
 };
@@ -89,12 +101,12 @@ console.log('attempts and replay');
     { level: 'silver', at: '2026-03-01T00:00:00Z' },
   ];
   s.questions[2] = { attempts: 1, best: 'silver', last: 'silver', lastAt: '2026-01-15T00:00:00Z' };
-  const at = (d: string) => progressAt(s, Date.parse(d)).questions;
-  check('before any attempt nothing shows', Object.keys(at('2025-12-31')).length === 0);
-  check('the replay shows the level reached by then', at('2026-01-20')[1]?.best === 'bronze' && at('2026-01-20')[2]?.best === 'silver');
+  const at = (d: string, id: number) => questionMark(progressAt(s, Date.parse(d)), id);
+  check('before any attempt nothing shows', Object.keys(progressAt(s, Date.parse('2025-12-31')).questions).length === 0);
+  check('the replay shows the level reached by then', at('2026-01-20', 1) === 'bronze' && at('2026-01-20', 2) === 'silver');
   check('attempts replay in date order', attemptTimes(s).join() === ['2026-01-01', '2026-01-15', '2026-02-01', '2026-03-01'].map((d) => Date.parse(d + 'T00:00:00Z')).join(), attemptTimes(s));
   check('a replay lasts 3 to 10 seconds', replayMs(0) === 3000 && replayMs(50) > 3000 && replayMs(50) < 10000 && replayMs(107) === 10000);
-  check('...and keeps the best after a weaker attempt', at('2026-03-02')[1]?.best === 'gold' && at('2026-03-02')[1]?.last === 'silver');
+  check('...and keeps the best after a weaker attempt', at('2026-03-02', 1) === 'gold');
 
   // Storage full: the older half of the attempts lose their chips, the medals stay.
   s.questions[1].history!.forEach((h) => (h.chips = [[0, 'word']]));
@@ -104,6 +116,87 @@ console.log('attempts and replay');
   check('...then the next oldest', dropOldChips(s) && chipsLeft() === '001 0', chipsLeft());
   check('...until none are left', dropOldChips(s) && !dropOldChips(s) && chipsLeft() === '000 0', chipsLeft());
   delete s.questions[2].history;
+}
+
+console.log('grades running out');
+{
+  const T = (d: string) => new Date(`${d}T12:00:00`).getTime();
+  const state = (...questions: Array<Array<[Attempt['level'], string]>>): ProgressState => {
+    const s = loadProgress();
+    s.questions = {};
+    questions.forEach((answers, i) => {
+      const history = answers.map(([level, d]) => ({ level, at: new Date(T(d)).toISOString() }));
+      const best = (['gold', 'silver', 'bronze', 'none'] as const).find((l) => history.some((h) => h.level === l))!;
+      const last = history[history.length - 1];
+      s.questions[i + 1] = { attempts: history.length, best, last: last.level, lastAt: last.at, firstAt: history[0].at, history };
+    });
+    return s;
+  };
+  const on = (s: ProgressState, d: string, id = 1) => questionMark(progressAt(s, T(d)), id);
+
+  const each = state([['gold', '2028-01-10']], [['silver', '2028-01-10']], [['bronze', '2028-01-10']]);
+  check('Gold lasts 3 months, then goes completely', on(each, '2028-04-09') === 'gold' && on(each, '2028-04-11') === 'new');
+  check('Silver lasts 6', on(each, '2028-07-09', 2) === 'silver' && on(each, '2028-07-11', 2) === 'new');
+  check('Bronze lasts 12', on(each, '2029-01-09', 3) === 'bronze' && on(each, '2029-01-11', 3) === 'new');
+
+  const worse = state([['gold', '2028-01-10'], ['bronze', '2028-02-10']]);
+  check('a worse answer keeps Gold on its old clock', on(worse, '2028-04-09') === 'gold');
+  check('...then shows until its own time is up', on(worse, '2028-04-11') === 'bronze' && on(worse, '2029-02-11') === 'new');
+  check('another Gold renews it', on(state([['gold', '2028-01-10'], ['gold', '2028-03-10']]), '2028-06-09') === 'gold');
+  check('a miss after a Gold shows once the Gold goes', on(state([['gold', '2028-01-10'], ['none', '2028-02-10']]), '2028-04-11') === 'none');
+  check('a miss before it does not', on(state([['none', '2028-01-01'], ['gold', '2028-01-10']]), '2028-04-11') === 'new');
+  check('a miss alone never goes', on(state([['none', '2028-01-01']]), '2035-01-01') === 'none');
+
+  const old = state([['gold', '2026-05-01']]);
+  const start = new Date(CLOCKS_START);
+  start.setMonth(start.getMonth() + 3);
+  check('a grade from before the release is timed from the release', goesAt(old.questions[1], CLOCKS_START) === start.getTime());
+  const undated = state([['bronze', '2028-01-10']]);
+  undated.questions[1] = { ...undated.questions[1], best: 'gold', firstAt: '2026-01-01T00:00:00Z' };
+  check('so is one from before every attempt was kept', goesAt(undated.questions[1], CLOCKS_START) === start.getTime() && on(undated, '2028-02-01') === 'bronze');
+
+  check('grades about to go are found a week ahead', goingSoon(each, T('2028-04-05')).join() === '1' && goingSoon(each, T('2028-04-01')).length === 0);
+  check('grades lost between two dates', gradesLost(each, T('2028-04-01'), T('2028-08-01')).join() === '1,2' && gradesLost(worse, T('2028-04-01'), T('2028-05-01')).join() === '1');
+  check('nothing is lost by answering', gradesLost(worse, T('2028-01-01'), T('2028-03-01')).length === 0);
+
+  const times = windowTimes(each, T('2028-08-01'));
+  check('the replay stops at each loss', times.length === 5 && times[3] === goesAt(each.questions[1], T('2028-02-01')), times);
+
+  const best = state([['gold', '2028-01-10']], [['gold', '2028-02-10']], [['bronze', '2028-06-10']]);
+  check('the best window is the day with the most points', bestWindowAt(best, T('2028-12-01')) === T('2028-02-10'));
+  check('...and is drawn with the grades held then', on(best, '2028-02-10', 1) === 'gold' && on(best, '2028-02-10', 2) === 'gold');
+  check('...not one still to come', bestWindowAt(best, T('2028-01-20')) === T('2028-01-10'));
+  check('...and there is none without a grade', bestWindowAt(state([['none', '2028-01-10']]), T('2028-12-01')) === null);
+
+  // A Gold long gone, then a new answer: what the review page says it went from and to.
+  store.clear();
+  store.set('catechesis-progress-v4', JSON.stringify(state([['gold', '2020-01-10']])));
+  const real = Date.now;
+  Date.now = () => T('2027-06-01');
+  check('a lost grade starts again', getSessionQuestions()[0].id === 1 && recordAnswer(1, 'bronze').before === 'new');
+
+  check('a grade running out puts the window below its best', belowBest(state([['gold', '2020-01-10']])));
+  Date.now = real;
+  // Clear window: empty, with every answer and the best window kept.
+  store.set('catechesis-progress-v4', JSON.stringify(state([['gold', '2026-05-01']], [['none', '2026-05-02']], [['silver', '2026-05-03']])));
+  const copy = exportProgress();
+  clearWindow(new Date(T('2026-05-20')));
+  const cleared = loadProgress();
+  check('clearing empties the window', [1, 2, 3].every((id) => questionMark(cleared, id) === 'new'));
+  check('...and does not say a grade disappeared', !belowBest(cleared));
+  check('...and keeps every answer', [1, 2, 3].every((id) => cleared.questions[id].history!.length === 1));
+  check('...and the best window', on(progressAt(cleared, bestWindowAt(cleared)!), '2026-05-03') === 'gold' && bestWindowAt(cleared) === T('2026-05-03'));
+  check('...and is not counted as grades disappearing', gradesLost(cleared, T('2026-05-10'), T('2026-06-01')).length === 0);
+  check('...and is one moment in the replay', windowTimes(cleared).length === 4, windowTimes(cleared));
+  recordAnswer(1, 'bronze');
+  check('an answer after it shows by itself', questionMark(loadProgress(), 1) === 'bronze' && questionMark(loadProgress(), 3) === 'new');
+  clearWindow();
+  check('a second clear keeps the first', loadProgress().questions[1].clears!.length === 2 && loadProgress().questions[3].clears!.length === 1);
+  importProgress(copy, 'merge');
+  check('merging a copy from before the clear leaves it cleared', questionMark(loadProgress(), 1) === 'new' && questionMark(loadProgress(), 3) === 'new');
+  resetProgress();
+  check('reset deletes everything, the best window too', bestWindowAt(loadProgress()) === null);
+  Date.now = real;
 }
 
 console.log('sessions');

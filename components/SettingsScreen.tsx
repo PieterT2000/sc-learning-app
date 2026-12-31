@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWide } from '@/lib/useWide';
-import { ArrowDownUp, ChevronLeft, ChevronRight, CircleHelp, History, Lightbulb, Medal, MessageSquare, Mic, MoreHorizontal, RefreshCw, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, ChevronRight, CircleHelp, Eraser, History, Lightbulb, Medal, MessageSquare, Mic, MoreHorizontal, RefreshCw, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
 import { SETTINGS_PAGES, type SettingsPage } from '@/lib/pageUrl';
-import { MARK_LABELS, MARK_BLURBS, resetProgress, todayKey } from '@/lib/progressStore';
+import { clearWindow, MARK_LABELS, MARK_BLURBS, resetProgress, todayKey } from '@/lib/progressStore';
 import { clearSessions } from '@/lib/sessionStore';
 import { clearReports } from '@/lib/gradeReport';
 import { exportProgress, importProgress, parseProgressFile } from '@/lib/progressFile';
@@ -31,6 +31,7 @@ const TITLES: Record<SettingsPage, string> = {
   privacy: 'Privacy policy',
   faqs: 'FAQs',
   feedback: 'Give feedback',
+  clear: 'Clear window',
   reset: 'Reset progress',
 };
 
@@ -90,7 +91,10 @@ const GROUPS: [string, Row[]][] = [
       { id: 'privacy', label: 'Privacy policy', icon: ShieldCheck },
     ],
   ],
-  ['Danger zone', [{ id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true }]],
+  ['Danger zone', [
+    { id: 'clear', label: 'Clear window', icon: Eraser },
+    { id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true },
+  ]],
 ];
 
 /**
@@ -117,7 +121,7 @@ export function SettingsScreen({
   // On a wide screen, the row shown beside the list.
   const side = page ?? 'options';
   const [tips, setTips] = useState(() => !loadTips().off);
-  const [armed, setArmed] = useState(false); // Reset needs a second tap
+  const [armed, setArmed] = useState(false); // Clear window and Reset need a second tap
   // Import: replacing needs a second tap too; `importMsg` says how the last import went.
   const [replaceArmed, setReplaceArmed] = useState(false);
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -137,6 +141,11 @@ export function SettingsScreen({
     onPage(id);
   };
 
+  const clear = () => {
+    if (!armed) return setArmed(true);
+    clearWindow();
+    onBack(); // Home shows the empty window
+  };
   const reset = () => {
     if (!armed) return setArmed(true);
     void deleteSyncedCopy(); // first, so a sync under way can't bring the progress back
@@ -198,7 +207,7 @@ export function SettingsScreen({
               ))}
             </div>
             <p className="mt-4 border-t border-line pt-3 text-[13px] text-muted">
-              Chips: green is correct, red is incorrect, grey is missing. Your window keeps the best medal each question has reached.
+              Chips: green is correct, red is incorrect, grey is missing.
             </p>
           </>
         );
@@ -259,17 +268,31 @@ export function SettingsScreen({
         );
       case 'feedback':
         return <FeedbackForm />;
+      case 'clear':
+        return (
+          <>
+            <p className="mt-3 text-[15px] text-ink">Make your window clear again, while keeping all your past history. You can always see your best ever window on your window page.</p>
+            <button
+              onClick={clear}
+              className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-accent text-base font-medium lg:max-w-[320px] ${
+                armed ? 'bg-accent text-white' : 'bg-white text-accent'
+              }`}
+            >
+              {armed ? <><Tap /> again to clear your window</> : 'Clear window'}
+            </button>
+          </>
+        );
       case 'reset':
         return (
           <>
-            <p className="mt-3 text-[15px] text-ink">Clears every pane of your window, and your session history.{syncState() && ' The synced copy is deleted too; your other devices keep their own progress.'}</p>
+            <p className="mt-3 text-[15px] text-ink">Deletes everything: your window, your best window, your past answers and your session history. This can&rsquo;t be undone.{syncState() && ' The synced copy is deleted too; your other devices keep their own progress.'}</p>
             <button
               onClick={reset}
               className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-diff-bad text-base font-medium lg:max-w-[320px] ${
                 armed ? 'bg-diff-bad text-white' : 'bg-white text-diff-bad'
               }`}
             >
-              {armed ? <><Tap /> again to clear your window</> : 'Reset progress'}
+              {armed ? <><Tap /> again to delete everything</> : 'Reset progress'}
             </button>
           </>
         );
