@@ -31,7 +31,9 @@ export const LIMITS = {
   lab: { perMinute: 10, perDay: 200 },
   // A sync is two or three calls, as the app opens and as each session ends.
   sync: { perMinute: 90, perDay: 3000 },
-  // Each call is one email to support, out of an allowance of about 100 a day for everyone.
+  // Usernames, the leaderboard and the review page: one or two calls after each sync, and one each time the leaderboard opens.
+  profile: { perMinute: 90, perDay: 3000 },
+  // Grade reports, and reporting a name. Each call can send an email to support, out of an allowance of about 100 a day for everyone.
   report: { perMinute: 5, perDay: 30 },
 } satisfies Record<string, Limit>;
 

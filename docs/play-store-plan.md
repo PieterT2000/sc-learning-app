@@ -93,7 +93,7 @@ The app already targets Android 16 (API 36), which Play requires. It will have t
 - [ ] **Access:** nothing is behind a sign-in
 - [ ] **Ads:** none
 - [ ] **Target audience:** the ages chosen in step 1
-- [ ] **Content rating:** a questionnaire
+- [ ] **Content rating:** a questionnaire. Usernames and figures can be seen by other users, so answer yes to questions about that; names can be reported and hidden
 - [ ] **Data safety:** the site counts, because the app opens it and we control it. Suggested answers, to confirm against the form's wording:
 
 | Data | Suggested answer |
@@ -104,7 +104,8 @@ The app already targets Android 16 (API 36), which Play requires. It will have t
 | IP address | Used to limit misuse, and in Cloudflare's logs. Check how the form treats it |
 | Shared with others | No. Google and Cloudflare process data for us, which Google doesn't count as sharing |
 | Encrypted on the way | Yes |
-| Can be deleted | Yes for synced progress, in Settings. Reports are emails, so on request |
+| Username and leaderboard | Only for people who choose them. The username, and for people on the leaderboard the week's points and profile figures, are collected and shown to other users. They are kept until deleted, or for 12 months without a sync |
+| Can be deleted | Yes for synced progress, usernames and leaderboard figures, in the app. Reports are emails, so on request |
 
 **Main risk in review:** Google rejects apps that only show a website without its owner's permission. We own the site, `assetlinks.json` proves it, and the widgets add something the site can't do. Show the widgets in the screenshots and mention them in the description.
 

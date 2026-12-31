@@ -8,6 +8,7 @@ import { clearSessions } from '@/lib/sessionStore';
 import { clearReports } from '@/lib/gradeReport';
 import { exportProgress, importProgress, parseProgressFile } from '@/lib/progressFile';
 import { saveFile } from '@/lib/saveFile';
+import { myProfile } from '@/lib/myProfile';
 import { deleteSyncedCopy, syncState, turnOffSync } from '@/lib/sync';
 import { gradeAnswer } from '@/lib/scoring';
 import { MARK_STYLE } from './markStyles';
@@ -231,7 +232,7 @@ export function SettingsScreen({
       case 'reset':
         return (
           <>
-            <p className="mt-3 text-[15px] text-ink">Clears every pane of your window, and your session history.{syncState() && ' The synced copy is deleted too; your other devices keep their own progress.'}</p>
+            <p className="mt-3 text-[15px] text-ink">Clears every pane of your window, and your session history.{syncState() && ' The synced copy is deleted too; your other devices keep their own progress.'}{myProfile()?.username && ' Your username and anything on the leaderboard are deleted.'}</p>
             <button
               onClick={reset}
               className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-diff-bad text-base font-medium lg:max-w-[320px] ${

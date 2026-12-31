@@ -1,6 +1,6 @@
 # Usernames, profile and leaderboard plan
 
-**Status:** the Profile tab is built. Usernames, the review page and the leaderboard are not.
+**Status:** built. The leaderboard must not go live until the [checks below](#before-the-leaderboard-goes-live) are done.
 
 ## Summary
 
@@ -15,7 +15,7 @@ This replaces two earlier decisions: that leaderboards would exist only inside g
 | Where it lives | Tabs under the window on the window's page: Questions, Profile, Leaderboard |
 | Profile | For everyone, worked out on the device, no sync needed |
 | Username | A display name only. Choosing one turns sync on. The sync code is still the only way in |
-| Name rules | Unique whatever the capitals; 3 to 20 letters, numbers or underscores; checked against a blocked-word list; can be changed once a week |
+| Name rules | Unique whatever the capitals; 3 to 20 letters, numbers or underscores; checked against a blocked-word list; can be changed once a week, and the first change can be made at any time, to fix a slip |
 | Going public | A separate switch, off until the person turns it on |
 | Who can join | 13 and over, asked not to use their real name |
 | Who can look | Anyone in the app |
@@ -61,14 +61,14 @@ Turning it off removes them from the board and deletes their public figures at o
 
 ## Reviewing names
 
-- Each name that becomes public, or changes while public, is emailed to the support address with a link to the review page.
+- New public names are not emailed, so look at the review page regularly.
 - The review page lists every name, newest first, with reported ones at the top. Each has **Remove** and **Ban**. A second tab lists banned people, each with **Unban**. It works on a phone.
 - **Remove** takes the name off the board at once and blocks it for everyone. At their next sync the person is asked to choose another. Progress and sync are untouched.
 - **Ban** also stops that sync code from having a username or joining again, and the app tells the person so. Someone could start a new code, so it slows people down rather than stopping them.
 - **Unban** lets that sync code choose a new username and join again. The old name stays blocked.
 - A ban outlasts Reset progress, Delete synced copy and the 12-month limit, or deleting would lift it. Only the profile id, the banned name and the date are kept.
-- **Report** emails the support address and moves the name to the top of the review page. **Hide** removes someone from your own view, on that device.
-- If an email fails, the name is still on the review page.
+- **Report** emails the support address (for the first three reports of a name) and moves the name to the top of the review page. **Hide** removes someone from your own view, on that device.
+- If a report's email fails, the name is still at the top of the review page.
 
 The review page is not open to the public. Anyone can type its address, but they reach a Cloudflare Access sign-in, and only John's and David's email addresses are let through. Access covers both `/admin` and `/api/admin`, and nothing in the app links to them. The server also checks Access's signed token itself, and refuses everyone if Access isn't set up.
 
@@ -91,7 +91,7 @@ The review page is not open to the public. Anyone can type its address, but they
 
 | Route | Does |
 | --- | --- |
-| `/api/profile` | Read, save and delete your own name and figures |
+| `/api/profile` | Read, save and delete your own name and figures (`lib/myProfile.ts` calls it) |
 | `/api/leaderboard` | The top 50 with their figures, and your own rank |
 | `/api/leaderboard/report` | Reports a name |
 | `/admin` and `/api/admin` | The review page, behind Cloudflare Access |
@@ -107,7 +107,7 @@ Merging to `main` puts a change live, so the tools for removing names go in befo
 | 1 | Mockups | The three tabs, choosing a name, joining, someone else's figures and the review page, on a phone and a wide screen. Approved before building |
 | 2 | Profile tab | The tabs and the private figures, with a self-test. No server work |
 | 3 | Usernames | The tables, `/api/profile`, choosing and changing a name, deletion, and the share picture |
-| 4 | Review page | Cloudflare Access, Remove, Ban, Unban and the emails |
+| 4 | Review page | Cloudflare Access, Remove, Ban and Unban |
 | 5 | Leaderboard | Joining, points, the board, Report and Hide, and deleting unused names |
 
 Pull requests 3 to 5 each update the privacy policy for what they add. Pull request 5 also updates `scope.md`, `roadmap.md` and the Data safety answers in the [Play Store plan](play-store-plan.md).
@@ -119,15 +119,15 @@ Pull requests 3 to 5 each update the privacy policy for what they add. Pull requ
 - [ ] **Data protection impact assessment.** The ICO's Children's Code requires one for a service children are likely to use. Religion is specially protected data, so the assessment must cover publishing it with explicit consent.
 - [ ] **Google Play forms.** Names and figures seen by others change the Data safety and content rating answers.
 - [ ] **Google Play's rules on content from users.** They ask for accepted terms, moderation, and reporting and blocking in the app. They don't mention usernames, but the definition appears to cover them.
-- [ ] **Cloudflare Access** set up for John and David. Check its current price.
+- [ ] **Cloudflare Access** set up for John and David ([steps](deployment.md#reviewing-names)). Check its current price.
 - [ ] **Wording** of the joining screen, the rules on names and the privacy policy, written or approved by John.
 
 ## Risks
 
 | Risk | Answer |
 | --- | --- |
-| A rude name is public until someone sees the email | The blocked-word list catches common ones. If it becomes a problem, switch to approving names first |
-| Many sign-ups use up the day's email allowance, which grade reports share | Names still reach the review page. Switch to one summary email a day if it happens |
+| A rude name is public until someone reports it or looks at the review page | The blocked-word list catches common ones, and a report is emailed. If it becomes a problem, switch to approving names first |
+| Reports of names use up the day's email allowance, which grade reports share | Only the first three reports of a name are emailed, and each caller can send five a minute |
 | A leaderboard encourages rushing or competing over scripture teaching | It is off by default, resets weekly, and nothing prompts people to join or return |
 | The Larger Catechism branch rewrites much of `lib/sync.ts`, and is staying on its branch for a while | Build this on `main` without waiting. Put new code in its own files, with as few changes to `lib/sync.ts` as possible, so that branch can take them in later |
 | The deterioration work changes progress too | The profile's sums go in their own file |

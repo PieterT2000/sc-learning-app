@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from 'react';
+import { myProfile } from '@/lib/myProfile';
 import { deleteSyncedCopy, joinSync, onSyncChange, showCode, syncEnded, syncNow, syncSnapshot, syncState, turnOffSync, turnOnSync } from '@/lib/sync';
 import { Tap } from './Tap';
 
@@ -89,7 +90,7 @@ export function SyncPanel({ shown }: { shown: boolean }) {
           >
             {armed ? <><Tap /> again to delete it</> : 'Delete synced copy'}
           </button>
-          <p className="mt-2 text-[13px] text-muted">Deleting it turns sync off everywhere. Each device keeps its own progress.</p>
+          <p className="mt-2 text-[13px] text-muted">Deleting it turns sync off everywhere. Each device keeps its own progress.{myProfile()?.username && ' It also deletes your username and anything on the leaderboard. Turning sync off on this device keeps them.'}</p>
         </div>
       </>
     );
@@ -105,7 +106,7 @@ export function SyncPanel({ shown }: { shown: boolean }) {
       <p className="mt-3 text-[15px] text-ink">
         Keep your window and session history the same on your phone, tablet and computer. There is no account: you get a code to enter on each one.
       </p>
-      <button disabled={busy} onClick={() => run(turnOnSync)} className={`${button} border-accent bg-accent text-white`}>
+      <button disabled={busy} onClick={() => run(() => turnOnSync())} className={`${button} border-accent bg-accent text-white`}>
         Turn on sync
       </button>
       <form onSubmit={join} className="mt-5 border-t border-line pt-3">

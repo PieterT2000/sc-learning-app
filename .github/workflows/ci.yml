@@ -49,6 +49,9 @@ jobs:
       - name: Sync self-tests
         run: npm run test:sync
 
+      - name: Username self-tests
+        run: npm run test:usernames
+
       - name: Recorded voice self-tests
         run: npm run test:voice
 

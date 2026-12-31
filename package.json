@@ -16,6 +16,7 @@
     "test:guard": "ts-node --project lib/tsconfig.selftest.json lib/apiGuard.selftest.ts",
     "test:report": "ts-node --project lib/tsconfig.selftest.json lib/gradeReport.selftest.ts",
     "test:sync": "ts-node --project lib/tsconfig.selftest.json lib/sync.selftest.ts",
+    "test:usernames": "ts-node --project lib/tsconfig.selftest.json lib/usernames.selftest.ts",
     "test:voice": "ts-node --project lib/tsconfig.selftest.json lib/recordedSpeech.selftest.ts",
     "record-voice": "ts-node --project lib/tsconfig.selftest.json scripts/record-voice.ts"
   },

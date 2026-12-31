@@ -1,13 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { guard, tooLarge } from '@/lib/apiGuard';
 import { parseReports, reportEmail } from '@/lib/gradeReport';
-import { SUPPORT_EMAIL } from '@/lib/support';
-import { bindings, onCloudflare } from '@/lib/cloudflare';
-import { SITE_HOST } from '@/lib/site';
+import { onCloudflare } from '@/lib/cloudflare';
+import { emailSupport } from '@/lib/supportEmail';
 
 export const runtime = 'nodejs';
-
-type Email = { send(m: { from: { email: string; name: string }; to: string; subject: string; text: string }): Promise<unknown> };
 
 /**
  * Emails flagged grades to support through Cloudflare (`send_email` in wrangler.jsonc), which is free to a verified
@@ -29,8 +26,7 @@ export async function POST(req: NextRequest) {
 
   const version = process.env.COMMIT_SHA?.slice(0, 7) ?? 'local';
   try {
-    const { EMAIL } = await bindings<{ EMAIL: Email }>();
-    await EMAIL.send({ from: { email: `reports@${SITE_HOST}`, name: 'Catechesis' }, to: SUPPORT_EMAIL, ...reportEmail(reports, version) });
+    await emailSupport(reportEmail(reports, version));
     return NextResponse.json({ ok: true });
   } catch (err) {
     console.error('report: sending failed:', err);

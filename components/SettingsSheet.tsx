@@ -27,7 +27,7 @@ const ANSWER_STYLES: ReadonlyArray<{ id: AnswerStyle; label: string }> = [
   { id: 'type', label: 'Type' },
 ];
 
-function Toggle({ label, on, onChange, last }: { label: string; on: boolean; onChange: (on: boolean) => void; last?: boolean }) {
+export function Toggle({ label, on, onChange, last }: { label: string; on: boolean; onChange: (on: boolean) => void; last?: boolean }) {
   return (
     <button
       type="button"

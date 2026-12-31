@@ -29,7 +29,7 @@ Still to build:
 
 ### Streaks, badges, groups and leaderboards
 
-- [ ] Usernames, a leaderboard and the page for reviewing names ([plan](usernames-plan.md)). The Profile tab, which shows the daily streak, is built.
+- [ ] Before the leaderboard goes live: the [checks in its plan](usernames-plan.md#before-the-leaderboard-goes-live). Usernames, the leaderboard and the page for reviewing names are built.
 - [ ] Badges ([idea](ideas.md))
 - [ ] Groups joined by invite code
 - [ ] Leaderboards per group

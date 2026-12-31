@@ -23,6 +23,17 @@ CI signs in to Cloudflare with two secrets, in the repo's Settings → Secrets a
 1. `CLOUDFLARE_API_TOKEN`: in Cloudflare, create an API token with the "Edit Cloudflare Workers" template, add D1 edit permission to it, and limit it to this account and the catechesis.co.uk zone.
 2. `CLOUDFLARE_ACCOUNT_ID`: the account ID, shown on the Workers page in Cloudflare.
 
+## Reviewing names
+
+`/admin` lists the usernames on the leaderboard, with Remove, Ban and Unban. Cloudflare Access decides who can open it, and until it is set up the page refuses everyone. Set it up before the leaderboard goes live:
+
+1. In Cloudflare, open Zero Trust and choose a team name if asked. The team's address is `https://<team name>.cloudflareaccess.com`.
+2. Under Access → Applications, add a self-hosted application with two addresses: `catechesis.co.uk/admin` and `catechesis.co.uk/api/admin`.
+3. Give it one Allow policy that includes only John's and David's email addresses.
+4. Copy the application's Audience (AUD) tag.
+5. On the `catechesis` Worker, under Settings → Variables, add `ACCESS_TEAM` (the team's address, with no slash at the end) and `ACCESS_AUD` (the tag). Deploys keep them.
+6. Open <https://catechesis.co.uk/admin>. It should ask you to sign in, then list the names. In a private window, check that an address not on the list is refused.
+
 ## Deploying by hand
 
 Only if GitHub Actions is down. Deploy only what is merged to `main`, so the live site always matches the repo:
