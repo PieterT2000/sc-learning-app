@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Profile and leaderboard · mockups</title>
+<style>
+  :root { --ink:#1f1f1f; --mid:#6b6b6b; --soft:#a3a3a3; --line:#d9d9d9; --fill:#f1f1f1; --fill2:#e4e4e4; --gold:#e0ac10; --silver:#a9bfd3; --bronze:#a45d2b; --none:#55524d; --bad:#c0392b; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",sans-serif; background:#e9e9e7; color:var(--ink); padding:28px 24px 64px; }
+  button,input { font:inherit; color:inherit; } button { cursor:pointer; background:none; border:0; text-align:left; }
+  button:focus-visible,input:focus-visible { outline:2px solid var(--ink); outline-offset:2px; }
+  .page { max-width:1200px; margin:0 auto; }
+  .page > h1 { font-size:20px; font-weight:600; } .page > h2 { font-size:18px; font-weight:600; margin:52px 0 6px; }
+  .lead { font-size:14px; color:var(--mid); margin-top:6px; line-height:1.5; max-width:760px; }
+  .controls { position:sticky; top:0; z-index:50; background:#e9e9e7f2; padding:12px 0; margin:12px 0 18px; border-bottom:1px solid #d4d4d0; display:flex; flex-wrap:wrap; gap:12px 28px; }
+  .controls b { display:block; font-size:12px; color:var(--mid); margin-bottom:6px; font-weight:600; }
+  .seg { display:inline-flex; flex-wrap:wrap; background:#fff; border:1px solid var(--line); border-radius:12px; padding:3px; }
+  .seg button { font-size:14px; padding:8px 12px; border-radius:9px; color:var(--mid); } .seg .on { background:var(--ink); color:#fff; }
+  .row { display:flex; gap:32px 24px; flex-wrap:wrap; justify-content:center; }
+  .cell { width:375px; max-width:100%; } .cell h3 { font-size:15px; font-weight:600; } .cell > p { font-size:13px; color:#555; line-height:1.5; margin:4px 0 12px; min-height:58px; }
+
+  .phone { width:375px; height:760px; border-radius:42px; background:#fff; border:1px solid #cfcfcb; box-shadow:0 18px 50px #0002; position:relative; overflow:hidden; }
+  .scroll { position:absolute; inset:0; overflow-y:auto; padding:18px 0 40px; scrollbar-width:none; } .scroll::-webkit-scrollbar { display:none; }
+  .head { display:flex; align-items:center; height:40px; padding:0 18px; font-size:20px; font-weight:600; gap:8px; } .head .icons { margin-left:auto; display:flex; gap:16px; color:var(--mid); font-size:17px; font-weight:400; }
+  .win { display:block; margin:8px auto 4px; } .win path,.win circle { stroke:#3a3a3a; stroke-width:.6; }
+  .tabs { position:sticky; top:-18px; z-index:3; display:flex; background:#fff; border-bottom:1px solid var(--line); margin:8px 0 0; padding:0 14px; }
+  .tabs button { flex:1; text-align:center; padding:13px 0 11px; font-size:15px; color:var(--mid); border-bottom:2.5px solid transparent; margin-bottom:-1px; } .tabs .on { color:var(--ink); font-weight:600; border-color:var(--ink); }
+  .body { padding:16px 20px 24px; }
+  .name { font-size:22px; font-weight:600; } .sub { font-size:13px; color:var(--mid); line-height:1.45; }
+  .top { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+  .pill { border:1.5px solid var(--ink); border-radius:999px; padding:10px 16px; font-size:14px; font-weight:500; white-space:nowrap; text-align:center; } .solid { background:var(--ink); color:#fff; } .wide-btn { width:100%; height:48px; margin-top:14px; font-size:16px; } .bad { color:var(--bad); border-color:var(--bad); } .pill:disabled { opacity:.4; cursor:default; }
+  .link { font-size:14px; color:var(--mid); text-decoration:underline; text-underline-offset:3px; padding:10px 0; }
+  .card { background:var(--fill); border-radius:14px; padding:14px 16px; } .alert { background:#fdecea; margin-bottom:14px; font-size:14px; line-height:1.45; }
+  .kv { display:flex; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--fill2); font-size:15px; } .kv span { color:var(--mid); } .kv b { font-weight:600; text-align:right; }
+  .tiles { display:grid; grid-template-columns:1fr 1fr; gap:10px; } .tile b { display:block; font-size:24px; font-weight:600; } .tile { min-height:88px; } .tile.full { grid-column:1/-1; min-height:0; }
+  .big { font-size:52px; font-weight:600; line-height:1; } .big small { font-size:18px; font-weight:400; color:var(--mid); }
+  .bar { display:flex; height:10px; border-radius:5px; overflow:hidden; background:var(--fill2); margin:12px 0 6px; } .bar i { display:block; }
+  .days { display:flex; justify-content:space-between; margin:10px 0 4px; } .days span { width:34px; text-align:center; font-size:12px; color:var(--mid); } .days i { display:block; width:26px; height:26px; border-radius:50%; border:1.5px solid var(--line); margin:0 auto 4px; } .days .did i { background:var(--ink); border-color:var(--ink); } .days .today { color:var(--ink); font-weight:600; }
+  .sec { border-top:1px solid var(--fill2); margin-top:18px; padding-top:16px; } .sec h4 { font-size:15px; margin-bottom:4px; } .sec p { font-size:15px; line-height:1.55; }
+  .switch { display:flex; width:100%; justify-content:space-between; align-items:center; gap:12px; margin-top:16px; padding:14px 0; border-top:1px solid var(--fill2); font-size:15px; } .knob { width:46px; height:28px; border-radius:14px; background:var(--line); position:relative; flex:none; } .knob::after { content:""; position:absolute; width:22px; height:22px; border-radius:50%; background:#fff; top:3px; left:3px; } .knob.on { background:var(--ink); } .knob.on::after { left:21px; }
+  .br { display:flex; width:100%; align-items:center; gap:12px; padding:12px 8px; border-bottom:1px solid var(--fill2); font-size:15px; font-variant-numeric:tabular-nums; } .br .n { width:26px; color:var(--mid); text-align:right; } .br .u { flex:1; overflow:hidden; text-overflow:ellipsis; } .br .p { font-weight:600; } .br.me { background:var(--fill); border-radius:10px; border-color:transparent; font-weight:600; }
+  .pin { position:absolute; left:12px; right:12px; bottom:14px; z-index:4; background:#fff; border-radius:14px; box-shadow:0 4px 20px #0003; padding:4px; } .pin .br { padding:14px 8px; }
+  .meter { flex:1; } .meter i { display:block; height:6px; border-radius:3px; background:var(--soft); margin-top:5px; } .me .meter i { background:var(--ink); }
+  .q { display:flex; flex-wrap:wrap; gap:3px; margin:8px 0 18px; } .q i { width:30px; height:30px; border-radius:4px; font:11px/30px system-ui; text-align:center; font-style:normal; }
+  .scrim { position:absolute; inset:0; z-index:10; background:#fff9; backdrop-filter:blur(8px); }
+  .sheet { position:absolute; left:10px; right:10px; bottom:10px; z-index:11; background:#fff; border:1px solid var(--line); border-radius:26px; box-shadow:0 12px 40px #0003; padding:18px 22px 22px; max-height:calc(100% - 40px); overflow-y:auto; } .sheet h4 { font-size:18px; padding-right:40px; margin-bottom:8px; } .sheet p,.sheet li { font-size:14px; line-height:1.5; color:#444; } .sheet ul { padding-left:18px; margin:6px 0 10px; } .x { position:absolute; right:14px; top:12px; width:36px; height:36px; border-radius:50%; border:1px solid var(--line); text-align:center; }
+  .sheet input[type=text] { width:100%; height:50px; border:1.5px solid var(--line); border-radius:14px; padding:0 14px; font-size:17px; margin:12px 0 6px; } .chk { display:flex; gap:10px; font-size:14px; line-height:1.45; padding:9px 0; cursor:pointer; } .chk input { width:20px; height:20px; flex:none; }
+  .two { display:flex; gap:10px; } .two > * { flex:1; }
+  .desk { width:1200px; height:720px; background:#fff; border:1px solid #cfcfcb; border-radius:14px; box-shadow:0 18px 50px #0002; position:relative; overflow:hidden; display:grid; grid-template-columns:560px 1fr; } .deskwrap { overflow-x:auto; padding-bottom:24px; margin-top:12px; }
+  .desk .left { padding:18px 10px; } .desk .scroll { position:relative; padding:0 0 30px; inset:auto; height:720px; } .desk .tabs { top:0; margin:0; padding:8px 20px 0; } .desk .body { max-width:540px; margin:0 auto; } .desk .sheet { left:auto; right:60px; bottom:60px; width:420px; } .desk .pin { left:620px; right:60px; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>Profile and leaderboard</h1>
+  <p class="lead">Three versions of the same tabs under the window. Everything can be tapped: the tabs, Add a username, the leaderboard switch, and any name on the board. The people, figures and wording are made up.</p>
+  <div class="controls" id="controls"></div>
+  <div class="row" id="phones"></div>
+  <h2>On a wide screen</h2>
+  <p class="lead">The window stays on the left. The tabs take the space of the question list and the picked questions.</p>
+  <div class="deskwrap"><div id="desk"></div></div>
+  <h2>Reviewing names</h2>
+  <p class="lead">Only you and David see this page. Reported names come first, then the newest. Remove makes the person choose another name; Ban also stops them joining again.</p>
+  <div class="row" style="margin-top:14px"><div id="admin"></div></div>
+</div>
+<script>
+const C = { g:'var(--gold)', s:'var(--silver)', b:'var(--bronze)', x:'var(--none)', n:'#ececec' };
+const CATS = [['God',1,12],['The Fall',13,19],['Salvation',20,31],['Benefits of Salvation',32,38],['Moral Law',39,44],['Ten Commandments',45,81],['Keeping the law',82,88],['Word and Sacraments',89,97],['Prayer',98,107]];
+// 64 gold, 16 silver, 8 bronze, 4 no grade, 15 not tried: the figures below use the same counts.
+const G = Array.from({length:107}, (_,i) => i>=92 ? 'n' : i<48 ? 'g' : i<64 ? (i%4===3?'s':'g') : i<72 ? (i%2?'s':'g') : i<80 ? 's' : 'b');
+(() => { let g=G.filter(x=>x==='g').length; for (let i=80;i<92&&g<64;i++) if(i%3!==0){G[i]='g';g++;} let b=0; for(let i=0;i<92;i++) if(G[i]==='b'&&++b>8) G[i]='x'; })();
+const count = k => G.filter(x=>x===k).length;
+const ME = { u:'SteadyLamp', p:184, since:'14 March 2026', month:'March 2026', answers:1284, tried:92, goldA:412, st:6, best:23, run:17, time:'31 hours', top:'Question 38', topN:41 };
+const NAMES = ['Lydia_R','oldpaths','Berea17','MrsTeviot','quietwaters','Tyndale_fan','Ebenezer9','northwind','KirkMouse','FirstLight','plainsong','Barnabas_2','rowanberry','Heidelburger','slowandsure','Priscilla','ansdell','GreenPew','wee_free','tentmaker'];
+const board = NAMES.map((u,i) => ({ u, p:Math.round(287-i*11.3), month:['January 2026','June 2026','October 2026'][i%3], answers:2100-i*83, tried:107-i, goldA:900-i*37, golds:98-i*3, st:12-(i%9), best:40-i, run:31-i, time:(52-i*2)+' hours', top:'Question '+(i*5+4), topN:60-i*2 }));
+const LOW = 63; // your rank when you are below the top 50
+
+const S = { me:'none', win:'big', rank:'in', desk:'B' };
+const V = { A:{tab:'profile'}, B:{tab:'profile'}, C:{tab:'profile'}, D:{tab:'board'} };
+const hidden = new Set();
+const seg = (key, title, opts) => `<div><b>${title}</b><div class="seg">${opts.map(([v,l]) => `<button data-set="${key}:${v}" class="${S[key]===v?'on':''}" aria-pressed="${S[key]===v}">${l}</button>`).join('')}</div></div>`;
+
+function win(size) {
+  const pt = (r,a) => [50+r*Math.sin(a), 50-r*Math.cos(a)].map(n=>n.toFixed(2)).join(' ');
+  const arc = (r1,r2,a,b,f) => { const l=b-a>Math.PI?1:0; return `<path d="M${pt(r1,a)}L${pt(r2,a)}A${r2} ${r2} 0 ${l} 1 ${pt(r2,b)}L${pt(r1,b)}A${r1} ${r1} 0 ${l} 0 ${pt(r1,a)}Z" fill="${f}"/>`; };
+  const t = 2*Math.PI/107, low = (a,b) => { const q=G.slice(a-1,b); return /[nx]/.test(q.join(''))?'n':q.includes('b')?'b':q.includes('s')?'s':'g'; };
+  return `<svg class="win" width="${size}" height="${size}" viewBox="0 0 100 100" role="img" aria-label="Your window">${G.map((g,i)=>arc(31,47,i*t,(i+1)*t,C[g])).join('')}${CATS.map(([,a,b])=>arc(9,29.5,(a-1)*t,b*t,C[low(a,b)])).join('')}<circle cx="50" cy="50" r="9" fill="#ececec"/><circle cx="50" cy="50" r="48" fill="none" style="stroke-width:2.5"/></svg>`;
+}
+const kv = (k,v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+const list = (p, date, golds) => kv('Date joined',date)+kv('Answers',p.answers.toLocaleString())+kv('Questions tried',p.tried+' of 107')+kv('Questions at Gold',golds+' of 107')+kv('Gold answers',p.goldA)+kv('Daily streak',`${p.st} days · best ${p.best}`)+kv('Longest Gold run',p.run+' in a row')+kv('Time practising',p.time)+kv('Most practised',`${p.top} · ${p.topN} times`);
+const named = () => S.me==='name' || S.me==='board';
+
+function who() {
+  const removed = S.me==='removed' ? `<div class="card alert">Your username was removed because it broke the rules on names. Your progress is not affected.<br><button class="link" data-act="sheet:name">Choose another username</button></div>` : '';
+  return removed + (named()
+    ? `<div class="top"><div class="name">${ME.u}</div><button class="link" data-act="sheet:name">Change</button></div>`
+    : S.me==='none' ? `<div class="top"><div class="sub">No username yet</div><button class="pill" data-act="sheet:name">Add a username</button></div>` : '');
+}
+const toggle = () => named() ? `<button class="switch" role="switch" aria-checked="${S.me==='board'}" data-act="${S.me==='board'?'leave':'sheet:join'}"><span>Show me on the leaderboard</span><span class="knob ${S.me==='board'?'on':''}"></span></button>` : '';
+
+function profile(v) {
+  const g = count('g');
+  if (v==='A') return who()+list(ME,ME.since,g)+toggle();
+  if (v==='B') { const t=(b,s,c='')=>`<div class="card tile ${c}"><b>${b}</b><span class="sub">${s}</span></div>`;
+    return who()+`<div class="tiles">${t(g+' <span class="sub">of 107</span>','questions at Gold')+t(ME.goldA,'Gold answers')+t(ME.answers.toLocaleString(),'answers')+t(ME.tried+' <span class="sub">of 107</span>','questions tried')+t(ME.st+' days',`streak · best ${ME.best}`)+t(ME.run,'Golds in a row, at best')+t(ME.time,'practising')+t('Q38',`most practised · ${ME.topN} times`)}</div><p class="sub" style="margin-top:14px">Joined ${ME.since}</p>`+toggle(); }
+  const d=['S','M','T','W','T','F','S'];
+  return who()+`<div class="big">${g} <small>of 107 at Gold</small></div><div class="bar">${['g','s','b','x'].map(k=>`<i style="width:${count(k)/1.07}%;background:${C[k]}"></i>`).join('')}</div><p class="sub">${count('s')} Silver · ${count('b')} Bronze · ${count('x')} no grade · ${count('n')} not tried</p>
+   <div class="sec"><h4>${ME.st}-day streak</h4><div class="days">${d.map((x,i)=>`<span class="${i<=3?'did':''} ${i===3?'today':''}"><i></i>${x}</span>`).join('')}</div><p class="sub">Your longest is ${ME.best} days.</p></div>
+   <div class="sec"><h4>Since ${ME.since}</h4><p>${ME.answers.toLocaleString()} answers over ${ME.time}, ${ME.goldA} of them Gold. Your longest run of Golds is ${ME.run}. You have practised ${ME.top} most, ${ME.topN} times.</p></div>`+toggle();
+}
+
+function people() {
+  let l = board.filter(p=>!hidden.has(p.u)).map(p=>({...p}));
+  if (S.me==='board' && S.rank==='in') l.push({ ...ME, me:true });
+  return l.sort((a,b)=>b.p-a.p).map((p,i)=>({...p,n:i+1}));
+}
+const low = () => S.me==='board' && S.rank==='low';
+const mine = () => ({ ...ME, p:21, me:true, n:LOW });
+const br = (p,m) => `<button class="br ${p.me?'me':''}" data-act="${p.me?'tab:profile':'sheet:person:'+p.u}"><span class="n">${p.n}</span>${m?`<span class="meter">${p.me?'You':p.u}<i style="width:${p.p/3.21}%"></i></span>`:`<span class="u">${p.me?p.u+' (you)':p.u}</span>`}<span class="p">${p.p}</span></button>`;
+function leaderboard(v) {
+  const l = people(), me = low()?mine():l.find(p=>p.me);
+  const join = S.me==='board' ? '' : `<div class="card" style="margin-bottom:12px"><div class="sub">${named()?'You are not on the leaderboard.':'Add a username to join the leaderboard.'}</div><button class="link" data-act="sheet:${named()?'join':'name'}">${named()?'Join the leaderboard':'Add a username'}</button></div>`;
+  const how = `<p class="sub" style="margin:0 0 12px">Points this week for your best answer to each question: Gold 3, Silver 2, Bronze 1. Starts again on Sunday.</p>`;
+  const more = `<p class="sub" style="text-align:center;padding:14px 0 ${v==='A'&&low()?'60px':'0'}">The top 50 continue here</p>`;
+  if (v==='B' && me) return `<div class="card" style="margin-bottom:14px;display:flex;justify-content:space-between;align-items:center"><div><div class="name">${me.n}${me.n%10===1&&me.n!==11?'st':me.n%10===2&&me.n!==12?'nd':me.n%10===3&&me.n!==13?'rd':'th'}</div><div class="sub">${ME.u}</div></div><div style="text-align:right"><div class="name">${me.p}</div><div class="sub">points this week</div></div></div>`+how+l.map(p=>br(p)).join('')+more;
+  return join+how+l.map(p=>br(p,v==='C')).join('')+more+(v==='C'&&low()?br(mine(),true):'');
+}
+const questions = () => `<p class="sub" style="text-align:center;margin-bottom:8px">Tap on the window to choose a question or category, or select below.</p>`+CATS.map(([c,a,b])=>`<b style="font-size:14px">${c}</b><div class="q">${G.slice(a-1,b).map((g,i)=>`<i style="background:${C[g]};color:${g==='x'||g==='b'?'#fff':g==='n'?'#888':'#1f1f1f'}">${a+i}</i>`).join('')}</div>`).join('');
+
+function sheet(id) {
+  const st = V[id], [k,u] = (st.sheet||'').split(':'); if (!k) return '';
+  const wrap = (t,b) => `<div class="scrim" data-act="close"></div><div class="sheet" role="dialog" aria-label="${t}"><button class="x" data-act="close" aria-label="Close">✕</button><h4>${t}</h4>${b}</div>`;
+  if (k==='name') return wrap(named()?'Change your username':'Add a username', `<p>3 to 20 letters, numbers or underscores. Please don't use your real name.</p><input type="text" maxlength="20" aria-label="Username" autocomplete="off" spellcheck="false" data-name placeholder="Username"><p class="sub" data-msg role="status">${named()?'You can change it once a week.':'Try Lydia_R to see a name that is taken.'}</p>${named()?'':'<p style="margin-top:8px">This also turns on sync, because your username belongs to your sync code. Nobody else sees it unless you join the leaderboard.</p>'}<button class="pill solid wide-btn" data-act="savename" disabled>Save username</button>`);
+  if (k==='join') return wrap('Join the leaderboard', `<p>Anyone using the app will be able to see:</p><ul><li>your username, ${ME.u}</li><li>your points this week</li><li>everything on your Profile tab</li></ul><p>This shows strangers that you practise a catechism. You can leave at any time, and your figures are deleted.</p><label class="chk"><input type="checkbox" data-need>I am 13 or over</label><label class="chk"><input type="checkbox" data-need>My username is not my real name, and is not rude or misleading</label><label class="chk"><input type="checkbox" data-need>I agree to these details being public</label><button class="pill solid wide-btn" data-act="join" disabled>Join</button>`);
+  if (k==='person') { const p=board.find(x=>x.u===u); return wrap(u, list(p,p.month,p.golds)+`<div class="two" style="margin-top:14px"><button class="pill" data-act="hide:${u}">Hide from me</button><button class="pill bad" data-act="sheet:reported:${u}">Report name</button></div>`); }
+  return wrap('Report sent', `<p>Thank you. We will look at the name ${u}.</p><button class="pill wide-btn" data-act="hide:${u}">Hide it from me as well</button>`);
+}
+const LABEL = { questions:'Questions', profile:'Profile', board:'Leaderboard' };
+const tabs = st => `<div class="tabs" role="tablist">${Object.entries(LABEL).map(([t,l])=>`<button role="tab" aria-selected="${st.tab===t}" class="${st.tab===t?'on':''}" data-act="tab:${t}">${l}</button>`).join('')}</div>`;
+const content = (st,v) => `<div class="body">${st.tab==='questions'?questions():st.tab==='profile'?profile(v):leaderboard(v)}</div>`;
+const pin = (st,v) => v==='A'&&st.tab==='board'&&low() ? `<div class="pin">${br(mine())}</div>` : '';
+const headBar = `<div class="head"><span>‹</span>Your window<span class="icons" aria-hidden="true"><span>▶</span><span>↗</span><span>⛶</span></span></div>`;
+const phone = (id) => { const st=V[id]; return `<div class="phone" data-id="${id}"><div class="scroll">${headBar}${win(st.tab==='questions'||S.win==='big'?340:170)}${tabs(st)}${content(st,id)}</div>${pin(st,id)}${sheet(id)}</div>`; };
+
+const ABOUT = {
+  A:['A · Plain list','Every figure on its own line, in the same style as Settings. If you are below the top 50, your row stays at the bottom of the screen.'],
+  B:['B · Tiles','Figures as large numbers in pairs, quick to read at a glance. Your place this week is at the top of the leaderboard.'],
+  C:['C · A story','Leads with your Golds and this week, then the rest as sentences. The leaderboard shows points as bars, so you can see how close people are.'],
+};
+const names = [ {u:'xX_rude_Xx',d:'Today, 09:12',r:3}, {u:'RevJohnSmith',d:'Yesterday, 21:40',r:1}, {u:'plainsong',d:'Today, 10:05',r:0}, {u:'rowanberry',d:'Today, 08:31',r:0}, {u:'KirkMouse',d:'Yesterday, 19:02',r:0}, {u:'tentmaker',d:'28 December',r:0}, {u:'GreenPew',d:'27 December',r:0} ];
+let armed = '';
+const admin = () => `<div class="phone"><div class="scroll"><div class="head">Names</div><div class="body"><p class="sub">${names.filter(n=>!n.s).length} public names · ${names.filter(n=>n.r&&!n.s).length} reported</p>${names.map((n,i)=>`<div style="padding:14px 0;border-bottom:1px solid var(--fill2)"><div class="top" style="margin:0"><b style="${n.s?'text-decoration:line-through;color:var(--soft)':''}">${n.u}</b>${n.r&&!n.s?`<span style="color:var(--bad);font-size:13px">Reported ${n.r===1?'once':n.r+' times'}</span>`:''}</div><p class="sub">${n.s||n.d}</p>${n.s?'':`<div class="two" style="margin-top:10px">${['Remove','Ban'].map(a=>`<button class="pill ${a==='Ban'?'bad':''}" data-admin="${a}:${i}">${armed===a+':'+i?'Tap again':a}</button>`).join('')}</div>`}</div>`).join('')}</div></div></div>`;
+
+const $ = s => document.querySelector(s);
+function draw() {
+  const at = {}; document.querySelectorAll('[data-id] .scroll').forEach(e=>at[e.closest('[data-id]').dataset.id]=e.scrollTop);
+  $('#controls').innerHTML = seg('me','You have',[['none','No username'],['name','A username'],['board','Joined the leaderboard'],['removed','Had your name removed']])+seg('win','Window on Profile and Leaderboard',[['big','Full size'],['small','Half size']])+seg('rank','Your place',[['in','In the top 50'],['low','Below it']])+seg('desk','Wide screen shows',[['A','A'],['B','B'],['C','C']]);
+  $('#phones').innerHTML = ['A','B','C'].map(id=>`<div class="cell"><h3>${ABOUT[id][0]}</h3><p>${ABOUT[id][1]}</p>${phone(id)}</div>`).join('');
+  $('#desk').innerHTML = `<div class="desk" data-id="D"><div class="left">${headBar}${win(520)}</div><div class="scroll">${tabs(V.D)}${content(V.D,S.desk)}</div>${pin(V.D,S.desk)}${sheet('D')}</div>`;
+  $('#admin').innerHTML = admin();
+  document.querySelectorAll('[data-id] .scroll').forEach(e=>e.scrollTop=at[e.closest('[data-id]').dataset.id]||0);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-set],[data-act],[data-admin]'); if (!b) return;
+  if (b.dataset.set) { const [k,v]=b.dataset.set.split(':'); S[k]=v; }
+  else if (b.dataset.admin) { const a=b.dataset.admin; if (armed!==a) armed=a; else { const [w,i]=a.split(':'); names[i].s=w==='Ban'?'Banned just now':'Removed just now'; armed=''; } }
+  else {
+    const [a,...r] = b.dataset.act.split(':'), st = V[b.closest('[data-id]').dataset.id];
+    if (a==='tab') st.tab=r[0]; if (a==='sheet') st.sheet=r.join(':'); if (a==='close') st.sheet='';
+    if (a==='savename') { ME.u=b.closest('.sheet').querySelector('[data-name]').value; if(!named()) S.me='name'; st.sheet=''; }
+    if (a==='join') { S.me='board'; st.sheet=''; st.tab='board'; } if (a==='leave') S.me='name'; if (a==='hide') { hidden.add(r[0]); st.sheet=''; }
+  }
+  draw();
+});
+document.addEventListener('input', e => {
+  const s = e.target.closest('.sheet'); if (!s) return; const go = s.querySelector('.solid');
+  if (e.target.dataset.need!==undefined) go.disabled = [...s.querySelectorAll('[data-need]')].some(c=>!c.checked);
+  if (e.target.dataset.name!==undefined) { const v=e.target.value, taken=NAMES.some(n=>n.toLowerCase()===v.toLowerCase()); const bad=/\W/.test(v)?'Use only letters, numbers and underscores.':v.length<3?'At least 3 characters.':taken?'That username is taken.':''; s.querySelector('[data-msg]').textContent=bad||'That username is free.'; go.disabled=!!bad; }
+});
+draw();
+</script>
+</body>
+</html>

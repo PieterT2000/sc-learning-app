@@ -34,6 +34,7 @@ import {
 import { resultUtterances, spokenParts } from './resultSpeech';
 import { gradeAnswer } from './scoring';
 import { pageInUrl } from './pageUrl';
+import { profileFigures } from './profile';
 import { nextSession, setsCovering } from './questionSets';
 import { exportProgress, importProgress, parseProgressFile } from './progressFile';
 import { activeSessionId, beginRun, beginSession, endRun, endSession, lastAnswers, loadSessions, logEvent, unreached } from './sessionStore';
@@ -359,6 +360,49 @@ console.log('export and import');
   check('merge joins session history', loadSessions().map((s) => s.from).join() === 'jump-in,window');
   importProgress(other, 'merge');
   check('merging the same file again changes nothing', loadProgress().totalAttempts === 4 && loadSessions().length === 2);
+}
+
+console.log('\nprofile figures (profile.ts)');
+{
+  const base = { version: 4 as const, streak: 0, longestStreak: 0, lastCompletedDate: null, sessionsCompleted: 0, totalAttempts: 0 };
+  // Local times, so the days are the same wherever this runs.
+  const at = (day: number, h = 12, m = 0, month = 2) => new Date(2026, month, day, h, m).toISOString();
+  const now = new Date(2026, 2, 30, 9);
+  const run = (day: number, completed = true, month = 2) => ({
+    via: 'start' as const, title: '', ids: [1], startedAt: at(day, 12, 0, month), endedAt: at(day, 12, 4, month), completed, handsFree: true, editBeforeSubmit: false, events: [],
+  });
+  const session = (...runs: ReturnType<typeof run>[]) => ({ id: runs[0].startedAt, from: 'window' as const, startedAt: runs[0].startedAt, runs });
+
+  const none = profileFigures({ ...base, questions: {} }, [], now);
+  check('nothing answered gives zeros and no dates', none.joined === null && none.top === null && none.answers + none.tried + none.goldAnswers + none.goldRun + none.streak + none.bestStreak + none.practisedMs === 0, none);
+
+  const h = (level: 'gold' | 'silver', m: number) => ({ level, at: at(5, 12, m) });
+  const f = profileFigures({ ...base, questions: {
+    1: { attempts: 3, best: 'gold', last: 'gold', lastAt: at(5, 12, 4), history: [h('gold', 1), h('silver', 3), h('gold', 4)] },
+    2: { attempts: 3, best: 'gold', last: 'gold', lastAt: at(5, 12, 5), firstAt: at(1), history: [h('gold', 2), h('gold', 5)] },
+    3: { attempts: 1, best: 'gold', last: 'gold', lastAt: null },
+  } }, [], now);
+  check('answers count repeats; tried counts questions', f.answers === 7 && f.tried === 3, f);
+  check('a Gold from before attempts were kept counts once', f.goldAnswers === 5, f);
+  check('the Gold run goes across questions and a Silver ends it', f.goldRun === 2, f);
+  check('joined is the first answer, even one from before attempts were kept', f.joined === Date.parse(at(1)), f);
+  check('a tie for most practised goes to the earlier question', f.top?.id === 1 && f.top.times === 3, f);
+
+  const streak = (sessions: ReturnType<typeof session>[], saved = {}, when = now) => {
+    const s = profileFigures({ ...base, ...saved, questions: {} }, sessions, when);
+    return `${s.streak}/${s.bestStreak}`;
+  };
+  // 29 March 2026 is when UK clocks go forward.
+  check('days in a row count, across a clock change', streak([session(run(28)), session(run(29), run(29)), session(run(30))]) === '3/3');
+  check('yesterday keeps the streak going', streak([session(run(28)), session(run(29))]) === '2/2');
+  check('a missed day ends it but keeps the best', streak([session(run(27)), session(run(28))]) === '0/2');
+  check('a session not finished does not count', streak([session(run(29)), session(run(30, false))]) === '1/1');
+  check('a streak from before sessions were kept counts', streak([], { streak: 6, longestStreak: 9, lastCompletedDate: '2026-03-29' }) === '6/9');
+  check('an old saved streak is over', streak([], { streak: 6, longestStreak: 9, lastCompletedDate: '2026-03-27' }) === '0/9');
+
+  const open = { ...run(5), endedAt: undefined, completed: undefined, events: [{ kind: 'skip' as const, q: 1, at: at(5, 12, 2) }, { kind: 'skip' as const, q: 1, at: at(5, 20) }] };
+  const practised = profileFigures({ ...base, questions: {} }, [{ ...session(run(5)), runs: [open] }], now).practisedMs;
+  check('a long gap counts as 5 minutes, in a session cut off too', practised === 7 * 60_000, practised);
 }
 
 void (async () => {

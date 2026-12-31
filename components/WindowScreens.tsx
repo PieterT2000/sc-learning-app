@@ -25,6 +25,7 @@ import { endDrag, moveDrag, startDrag } from '@/lib/windowGlass';
 import { MARK_ORDER, MARK_STYLE } from './markStyles';
 import { Tap } from './Tap';
 import { BUILD_DELAY_MS, BUILD_MS, RoseWindow } from './RoseWindow';
+import { ProfileTab } from './ProfileTab';
 import { ShareSheet } from './ShareSheet';
 import { WindowFullScreen } from './WindowFullScreen';
 import { StartBar } from './StartBar';
@@ -42,6 +43,8 @@ import { keepAbovePopup, POPUP_ROOM, QuestionPlaceholder, QuestionPopup } from '
  * passes. Start rises while anything is picked. ▶ replays
  * the window's history, grades won and gone; the trophy swaps the window for the best it has ever been; and the last button
  * shows the window full screen (WindowFullScreen.tsx). A medal in the small panel picks (or unpicks) every question with that medal.
+ * Under the window are two tabs: Questions (the medals and the list) and Profile (ProfileTab.tsx); picking anything on the
+ * window goes to Questions, where what is picked shows.
  *
  * Grades go with time (lib/progressStore.ts). When the app is opened, Home shows the window as it was last seen here and
  * then lets the panes whose grades have gone since go clear, one by one.
@@ -250,6 +253,7 @@ export function WindowScreens({
   // The medal last tapped in the medal panel: only it says its word, so the panel stays narrow.
   const [lastMark, setLastMark] = useState<Mark | null>(null);
   const closeShare = useCallback(() => setSharing(false), []);
+  const [tab, setTab] = useState<'questions' | 'profile'>('questions');
   const [full, setFull] = useState(false);
   const closeFull = useCallback(() => setFull(false), []);
   // The first Home after the app opens: the title and the sky fade in, the window builds itself over the sky, then the rest fades in.
@@ -588,6 +592,7 @@ export function WindowScreens({
 
   useEffect(() => {
     if (sel.size === 0) setPicking(false);
+    else setTab('questions');
   }, [sel]);
 
   // Something is picked: a word on Start, once it has risen.
@@ -620,6 +625,7 @@ export function WindowScreens({
       stopReplay();
       setBestOn(false);
       clear();
+      setTab('questions');
       setRot(0);
       onBack();
     });
@@ -828,7 +834,7 @@ export function WindowScreens({
       onOpen={onOpenQuestion}
       onClear={clear}
       // In its own column it can be as tall as the screen.
-      maxHeight={inline ? 'calc(100dvh - 32px)' : POPUP_MAX_HEIGHT}
+      maxHeight={inline ? 'calc(100dvh - 76px)' : POPUP_MAX_HEIGHT}
       hidden={selecting}
       inline={inline}
     />
@@ -933,9 +939,34 @@ export function WindowScreens({
         </div>
       )}
 
+      {!home && (
+        <div
+          key="window-tabs"
+          role="group"
+          aria-label="Under the window"
+          className={`sticky top-0 z-10 -mx-6 mt-2 flex border-b border-line bg-page px-5 lg:z-20 lg:col-span-2 lg:col-start-2 lg:row-start-1 lg:mx-0 lg:mt-0 lg:px-0 ${fade}`}
+        >
+          {(['questions', 'profile'] as const).map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                if (t === 'profile') clear();
+                setTab(t);
+              }}
+              aria-pressed={tab === t}
+              className={`-mb-px h-11 flex-1 cursor-pointer border-0 border-b-[2.5px] border-solid bg-transparent text-[15px] ${
+                tab === t ? 'border-ink font-semibold text-ink' : 'border-transparent text-muted mouse:hover:text-ink'
+              }`}
+            >
+              {t === 'questions' ? 'Questions' : 'Profile'}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* On a wide screen the picked questions have their own column, as on Categories. Its clicks stay here: a click on the page's empty space clears what is picked. */}
-      {!home && wide && (
-        <div key="window-panel" onClick={(e) => e.stopPropagation()} className={`lg:sticky lg:top-4 lg:col-start-3 lg:row-span-3 lg:row-start-1 ${fade}`}>
+      {!home && wide && tab === 'questions' && (
+        <div key="window-panel" onClick={(e) => e.stopPropagation()} className={`lg:sticky lg:top-[60px] lg:col-start-3 lg:row-span-2 lg:row-start-2 lg:mt-3 ${fade}`}>
           {ids.length === 0 ? (
             <QuestionPlaceholder>
               <Tap /> on the window or the list to choose a question or category; Ctrl-<Tap lower /> or Shift-<Tap lower /> to choose several.
@@ -956,14 +987,19 @@ export function WindowScreens({
           onOpenCatechism={onOpenCatechism}
           onOpenSettings={onOpenSettings}
         />
+      ) : tab === 'profile' ? (
+        <div key="window-profile" className="lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:mx-auto lg:w-full lg:max-w-[540px]">
+          {caption && <p className="mt-2.5 text-center text-[13px] leading-snug text-muted lg:hidden">{caption}</p>}
+          <ProfileTab progress={progress} />
+        </div>
       ) : (
-        <div key="window-body" className={`lg:col-start-2 lg:row-span-3 lg:row-start-1 ${fade}`}>
+        <div key="window-body" className={`lg:col-start-2 lg:row-span-2 lg:row-start-2 ${fade}`}>
           {note && <p className="mt-2.5 text-center lg:hidden">{note}</p>}
           <p className="mx-auto mb-1 mt-2.5 min-h-[36px] max-w-[300px] text-center text-[13px] leading-snug text-muted lg:hidden">
             {caption || <><Tap /> on the window to choose a question or category, or select below.</>}
           </p>
           {/* On a wide screen the medals stay at the top of the list as it scrolls. */}
-          <div className="lg:sticky lg:top-0 lg:z-10 lg:bg-page lg:py-3">
+          <div className="lg:sticky lg:top-11 lg:z-10 lg:bg-page lg:py-3">
           <div role="group" aria-label="Pick by medal" className="relative left-1/2 mt-2 flex w-max -translate-x-1/2 gap-0.5 rounded-full border border-line bg-card p-1 lg:mt-0">
             {MARK_ORDER.map((m) => {
               const qs = byMark(m);

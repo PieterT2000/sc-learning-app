@@ -25,3 +25,11 @@ On the Catechism page, tap a phrase of an answer to see the questions Fisher's C
 ## About Catechesis page
 
 A page in Settings that explains a little about the catechism, who made the app, how they made it and why.
+
+## Badges
+
+Awards shown on the profile, such as a first Gold, a whole category at Gold, or all Ten Commandments in one session.
+
+## Last week's winners
+
+The previous week's top three, shown at the head of the leaderboard ([plan](usernames-plan.md)).
