@@ -83,6 +83,7 @@ export function WordChips({
         {flag && (
           <button
             type="button"
+            data-tip="flag"
             onClick={(e) => {
               e.stopPropagation(); // on a result, a tap elsewhere pauses the countdown
               flag.onToggle();

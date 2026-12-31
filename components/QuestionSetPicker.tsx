@@ -7,6 +7,7 @@ import { loadProgress, questionMark, type ProgressState } from '@/lib/progressSt
 import { keepAbovePopup, POPUP_ROOM, QuestionPlaceholder, QuestionPopup } from './QuestionPopup';
 import { Tap } from './Tap';
 import { StartBar } from './StartBar';
+import { markUsed } from '@/lib/tips';
 import { useWide } from '@/lib/useWide';
 import { HOLD_MS } from './WindowScreens';
 
@@ -131,6 +132,7 @@ export function QuestionSetPicker({
         return (
           <button
             key={s.id}
+            data-tip={s.id === 'c1' ? 'category' : undefined}
             onPointerDown={(e) => {
               const line = e.currentTarget;
               clearTimeout(hold.current.timer);
@@ -142,6 +144,7 @@ export function QuestionSetPicker({
                   setPicking(true);
                   navigator.vibrate?.(10);
                   pick(s);
+                  markUsed('several-categories');
                   keepAbovePopup(line);
                 }, HOLD_MS),
               };

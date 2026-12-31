@@ -14,7 +14,9 @@ import { GradeReports, type SendState } from './GradeReports';
 import { WordChips } from './WordChips';
 import { Tap } from './Tap';
 import { Medal } from './Medal';
-import { DockButton, GradeBar, SessionRail } from './HandsFreeMode';
+import { canShow, loadTips, offerTip } from '@/lib/tips';
+import { DockButton } from './DockButton';
+import { GradeBar, SessionRail } from './HandsFreeMode';
 
 const LEVELS: readonly Level[] = ['gold', 'silver', 'bronze', 'none'];
 type Filter = Level | 'up' | null;
@@ -93,6 +95,16 @@ export function SessionSummary({
     // Read out when every question in the session was answered.
     speak(LINES.sessionDone);
     return abortSpeech;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // The most useful pop-up for this page, once the medals have moved up and made room for it.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const below = answers.some((a) => a.result.level !== 'gold');
+      const key = loadReports().length && !pendingSend() ? 'send' : below && canShow('again', loadTips()) ? 'again' : answers.some(isUp) ? 'better' : null;
+      if (key) void offerTip(key);
+    }, 1600);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const time = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
@@ -388,6 +400,7 @@ export function SessionSummary({
                 </div>
               ))}
               <button
+                data-tip="improved"
                 onClick={() => choose('up')}
                 aria-pressed={filter === 'up'}
                 disabled={improved.length === 0}
@@ -485,7 +498,7 @@ export function SessionSummary({
           <DockButton label="Exit" onClick={() => leave(onDone)}>
             <X size={22} strokeWidth={2.25} aria-hidden />
           </DockButton>
-          <DockButton label="Retry silver and below" primary wide disabled={!belowGoldIds.length} onClick={retry(belowGoldIds, 'retry-below-gold')}>
+          <DockButton tip="retry-below" label="Retry silver and below" primary wide disabled={!belowGoldIds.length} onClick={retry(belowGoldIds, 'retry-below-gold')}>
             <span className="flex">
               {(['silver', 'bronze', 'none'] as const).map((l, i) => (
                 <span

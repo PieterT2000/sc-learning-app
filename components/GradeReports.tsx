@@ -107,6 +107,7 @@ export function GradeReports({
       )}
       <button
         type="button"
+        data-tip="send"
         onClick={onSend}
         disabled={state === 'sending'}
         className="mt-3 flex h-[44px] w-full cursor-pointer items-center justify-center rounded-[14px] border-0 bg-accent text-base font-medium text-white disabled:opacity-60"
