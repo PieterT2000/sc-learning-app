@@ -33,7 +33,7 @@ export const LIMITS = {
   sync: { perMinute: 90, perDay: 3000 },
   // Usernames, the leaderboard and the review page: one or two calls after each sync, and one each time the leaderboard opens.
   profile: { perMinute: 90, perDay: 3000 },
-  // Grade reports, and reporting a name. Each call can send an email to support, out of an allowance of about 100 a day for everyone.
+  // Grade reports, feedback and reporting a name. Each call can send an email to support, out of an allowance of about 100 a day for everyone.
   report: { perMinute: 5, perDay: 30 },
 } satisfies Record<string, Limit>;
 

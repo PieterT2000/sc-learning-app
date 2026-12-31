@@ -43,6 +43,9 @@ uniform vec2 res, tilt; uniform float t, anySel, build;
 uniform sampler2D prog, emblem;
 uniform float cb[${CATEGORIES.length + 1}], sb[${SECTIONS.length + 1}];
 uniform vec3 mB, mS, mG;
+// The view of the window (see GlassView): the point looked at and how much of it fits each way; where on the canvas that
+// point goes, and the turn; how dark the sky is, how far the first pane is lit up white, and how solid the drawing is.
+uniform vec4 cam; uniform vec3 aim; uniform float night, glow, over;
 
 const float TAU = 6.2831853;
 const float FI = ${RADII.panesOut}, RI0 = ${RADII.petalsOut}, RI1 = ${RADII.panesIn}, BOSS = ${RADII.centre};
@@ -83,7 +86,7 @@ vec3 sky(vec2 q){
   float cl = fbm(cq*1.7);
   float cv = smoothstep(.62 - cover*.42, .80 - cover*.42, cl);
   float shade = smoothstep(.35, .85, fbm(cq*1.7 + vec2(.0, .22)));
-  return mix(c, mix(cloudL, cloudD, shade), cv*min(1., .55 + cover));
+  return mix(c, mix(cloudL, cloudD, shade), cv*min(1., .55 + cover))*mix(vec3(1.), vec3(.2, .28, .45), night);
 }
 
 // What a point is: broad lead (metal = 1) or glass with its nearest thin lead, solder joint, piece id and whether it is picked.
@@ -226,8 +229,10 @@ vec2 assemble(vec2 p, out float fade, out float flash){
 
 void main(){
   LD2 = normalize(vec2(-.55, .83) + tilt*.9);
-  vec2 p = vUv*2. - 1., gp = p;
-  float px = 2./res.x, fade = 1., flash = 0.;
+  vec2 p = (vUv*2. - 1. - aim.xy)*cam.zw;
+  p = vec2(p.x*cos(aim.z) + p.y*sin(aim.z), p.y*cos(aim.z) - p.x*sin(aim.z)) + cam.xy;
+  vec2 gp = p;
+  float px = 2./res.x*cam.z, fade = 1., flash = 0.;
   if (build < 1.) {
     gp = assemble(p, fade, flash);
     // the open sky shows through the empty opening before the glass arrives
@@ -319,13 +324,19 @@ void main(){
   }
   col *= mix(.6, 1., smoothstep(1., .985, r));
   col += flash;
+  if (glow > 0.) {   // the first pane flashes white, inside its lead, with a soft glow round it
+    float a = atan(gp.x, gp.y), s = TAU/107.;
+    float d = length(max(vec2(max(-a, a - s)*r, max(RI1 - r, r - FI)), 0.));
+    col = mix(col, vec3(1., .99, .95), .9*glow*(1. - step(1e-5, d))*smoothstep(lw*.8, lw*2., h.lead));
+    col += vec3(1., .97, .9)*glow*.4*exp(-d*40.);
+  }
   float alpha = smoothstep(1., 1. - px*1.5, r)*fade;
   if (build < 1.) {   // a piece still fading in lies over the open sky
     float skyA = smoothstep(1., 1. - px*1.5, length(p))*(1. - alpha);
     gl_FragColor = vec4(col*alpha + sky(p)*skyA, alpha + skyA);
     return;
   }
-  gl_FragColor = vec4(col*alpha, alpha);
+  gl_FragColor = vec4(col*alpha, alpha)*over;
 }`;
 
 // Coin artwork, black raised on transparent (sources and licences in design/window/art/README.md).
@@ -362,11 +373,27 @@ function emblemCanvas(im: HTMLImageElement | null) {
 const CODE: Record<Mark, number> = { new: 0, none: 1, bronze: 2, silver: 3, gold: 4 };
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 
+/** Looking at part of the window, for the opening (components/Opening.tsx). Distances are in window radii, y up. */
+export interface GlassView {
+  /** The point looked at, and half the width and height of what fits on the canvas. */
+  at: [number, number];
+  fits: [number, number];
+  /** Where on the canvas that point goes, from -1 to 1 each way, and how far the view is turned (radians, clockwise). */
+  to: [number, number];
+  turn: number;
+  /** 0 by day, 1 at night. */
+  night: number;
+  /** How far question 1's pane is lit up white, 0 to 1. */
+  glow: number;
+  /** Below 1, drawn see-through over what is already on the canvas. */
+  over?: number;
+}
+
 export interface Glass {
   /** What to draw: the progress, and any questions picked. */
   set(progress: ProgressState, selected?: ReadonlySet<number>): void;
   /** Draws one frame. t in seconds; tilt each way from -1 to 1; build from 0 (nothing) to 1 (the whole window). */
-  draw(t: number, tilt?: [number, number], build?: number): void;
+  draw(t: number, tilt?: [number, number], build?: number, view?: GlassView): void;
 }
 
 /** A WebGL window on this canvas, or null where WebGL isn't available. */
@@ -411,6 +438,7 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
   gl.uniform3fv(U('mS'), MEDALS.silver);
   gl.uniform3fv(U('mG'), MEDALS.gold);
   let coinShown: Mark | null | undefined;
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
   return {
     set(progress, selected) {
@@ -442,14 +470,24 @@ export function createGlass(canvas: HTMLCanvasElement, opts: { keep?: boolean } 
         });
       }
     },
-    draw(t, tilt = [0, 0], build = 1) {
+    draw(t, tilt = [0, 0], build = 1, view) {
       gl.viewport(0, 0, canvas.width, canvas.height);
       gl.uniform2f(U('res'), canvas.width, canvas.height);
       gl.uniform1f(U('t'), t);
       gl.uniform2f(U('tilt'), tilt[0], tilt[1]);
       gl.uniform1f(U('build'), build);
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+      const { at, fits, to, turn, night, glow, over = 1 } = view ?? { at: [0, 0], fits: [1, 1], to: [0, 0], turn: 0, night: 0, glow: 0 };
+      gl.uniform4f(U('cam'), at[0], at[1], fits[0], fits[1]);
+      gl.uniform3f(U('aim'), to[0], to[1], turn);
+      gl.uniform1f(U('night'), night);
+      gl.uniform1f(U('glow'), glow);
+      gl.uniform1f(U('over'), over);
+      if (over < 1) gl.enable(gl.BLEND);
+      else {
+        gl.disable(gl.BLEND);
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
+      }
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
   };

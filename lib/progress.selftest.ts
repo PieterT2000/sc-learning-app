@@ -337,7 +337,8 @@ void (async () => {
   check('#q107 opens question 107', page('#q107') === '{"kind":"question","id":107}');
   check('#q5-history opens its answer history', page('#q5-history') === '{"kind":"details","id":5}');
   check('#window opens the window', page('#window') === '{"kind":"view","view":"progress"}');
-  check('no page for a session, an unknown question or nothing', ['#session', '#review', '#q0', '#q108', '#q5x', '#', ''].every((h) => pageInUrl(h) === null));
+  check('#settings-mic opens the microphone test', page('#settings-mic') === '{"kind":"settings","page":"mic"}');
+  check('no page for a session, an unknown question or nothing', ['#session', '#review', '#q0', '#q108', '#q5x', '#settings-x', '#', ''].every((h) => pageInUrl(h) === null));
 
   console.log(failures === 0 ? '\nall progress checks passed' : `\n${failures} progress check(s) FAILED`);
   process.exit(failures === 0 ? 0 : 1);

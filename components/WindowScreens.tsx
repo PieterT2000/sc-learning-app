@@ -27,6 +27,7 @@ import { ProfileTab } from './ProfileTab';
 import { ShareSheet } from './ShareSheet';
 import { WindowFullScreen } from './WindowFullScreen';
 import { StartBar } from './StartBar';
+import { markUsed, offerTip } from '@/lib/tips';
 import { useWide } from '@/lib/useWide';
 import { keepAbovePopup, POPUP_ROOM, QuestionPlaceholder, QuestionPopup } from './QuestionPopup';
 
@@ -164,11 +165,14 @@ export function WindowScreens({
   onOpenCatechism,
   onOpenSettings,
   glint,
+  landing = false,
   onOpenQuestion,
 }: {
   mode: 'home' | 'window';
   /** Back from the review page: Home builds in and lights up these questions' panes. */
   glint?: number[] | null;
+  /** The opening's window is on its way here (components/Opening.tsx): Home comes in round it, and its own stays hidden until then. */
+  landing?: boolean;
   onOpenWindow: () => void;
   onBack: () => void;
   /** Home's Jump in, given what it recommended and where its button shrank to (not given with reduced motion). */
@@ -193,6 +197,7 @@ export function WindowScreens({
   const [hist, setHist] = useState('');
   // The pause before a replay, then its steps (clearInterval clears either).
   const playTimer = useRef<ReturnType<typeof setInterval>>(undefined);
+  const taps = useRef(0);
   const drag = useRef<Drag | null>(null);
   // A press on a question already picked it; the click that follows must not clear it.
   const pressed = useRef(false);
@@ -217,7 +222,7 @@ export function WindowScreens({
   const [full, setFull] = useState(false);
   const closeFull = useCallback(() => setFull(false), []);
   // The first Home after the app opens: the title and the sky fade in, the window builds itself over the sky, then the rest fades in.
-  const [intro] = useState(() => home && !introPlayed && !glint);
+  const [intro] = useState(() => home && !introPlayed && !glint && !landing);
   useEffect(() => {
     introPlayed = true;
   }, []);
@@ -248,6 +253,17 @@ export function WindowScreens({
       ),
     ];
     return () => made.forEach((a) => a.cancel());
+    // Only on the first frame Home is drawn.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [progress === null]);
+
+  // From the opening: the title comes down and the rest rises as the window glides in between them.
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (!landing || !progress || !root || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    [...root.children].forEach((el, i) => {
+      if (i !== 1) el.animate([{ opacity: 0, transform: `translateY(${i ? 24 : -20}px)` }, {}], { duration: 450, delay: 80 + i * 60, easing: 'cubic-bezier(.2,.7,.2,1)', fill: 'backwards' });
+    });
     // Only on the first frame Home is drawn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [progress === null]);
@@ -437,7 +453,11 @@ export function WindowScreens({
       if (!tapped || d.multi || d.petal) return;
       setSet(null);
       if (pickingRef.current) setSel(rangeOf(d));
-      else setSel(d.only ? new Set() : new Set([d.a.from]));
+      else {
+        setSel(d.only ? new Set() : new Set([d.a.from]));
+        // Panes tapped one at a time, without starting: they may want several.
+        if (++taps.current === 3) void offerTip('several');
+      }
     };
     const up = () => end(true);
     const cancel = () => end(false);
@@ -455,6 +475,13 @@ export function WindowScreens({
     if (sel.size === 0) setPicking(false);
     else setTab('questions');
   }, [sel]);
+
+  // Something is picked: a word on Start, once it has risen.
+  useEffect(() => {
+    if (home || !sel.size || selecting) return;
+    const timer = setTimeout(() => void offerTip('begin', { it: sel.size > 1 ? 'these questions' : 'this question' }), 350);
+    return () => clearTimeout(timer);
+  }, [home, sel, selecting]);
 
   const clear = () => {
     setSet(null);
@@ -551,6 +578,7 @@ export function WindowScreens({
     d.hold = setTimeout(() => {
       if (drag.current !== d || d.multi) return;
       d.multi = true;
+      markUsed('several');
       setPicking(true);
       setSelecting(true);
       navigator.vibrate?.(10);
@@ -691,7 +719,7 @@ export function WindowScreens({
       ) : (
         <div key="window-head" className={`flex h-11 items-center justify-between lg:pointer-events-none lg:sticky lg:top-4 lg:z-20 lg:col-start-1 lg:row-start-1 lg:[&_button]:pointer-events-auto ${fade}`}>
           <div className="flex items-center gap-1">
-            <button onClick={back} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
+            <button data-tip="window-back" onClick={back} aria-label="Back" className="press-icon -ml-2 cursor-pointer border-0 bg-transparent p-1 text-ink">
               <ChevronLeft size={26} />
             </button>
             <h1 className="text-xl font-semibold text-ink">Your window</h1>
@@ -699,6 +727,7 @@ export function WindowScreens({
           <div className="-mr-2 flex items-center">
             <button
               onClick={play}
+              data-tip="play"
               aria-label={replay ? 'Stop' : 'Play your history'}
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
@@ -706,6 +735,7 @@ export function WindowScreens({
             </button>
             <button
               onClick={() => setSharing(true)}
+              data-tip="share"
               aria-label="Share your window"
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
@@ -713,6 +743,7 @@ export function WindowScreens({
             </button>
             <button
               onClick={() => setFull(true)}
+              data-tip="full-screen"
               aria-label="Show full screen"
               className="press-icon cursor-pointer border-0 bg-transparent p-2 text-ink opacity-75"
             >
@@ -727,7 +758,7 @@ export function WindowScreens({
         className={home ? HOME_WINDOW_BOX : 'flex justify-center pt-2 lg:sticky lg:top-[50px] lg:col-start-1 lg:row-start-2 lg:-mt-2.5 lg:pt-0 xl:top-11 xl:-mt-4'}
       >
         {/* Hidden while full screen, where its copy grows out of and back into this spot. */}
-        <div ref={winRef} className={introSky} style={full && !home ? { visibility: 'hidden' } : undefined}>
+        <div ref={winRef} data-tip={home ? 'window' : 'panes'} className={`rounded-full ${introSky}`} style={landing || (full && !home) ? { visibility: 'hidden' } : undefined}>
           <RoseWindow
             progress={shown}
             size={home ? HOME_SIZE : OPEN_SIZE}
@@ -820,6 +851,7 @@ export function WindowScreens({
               return (
                 <button
                   key={m}
+                  data-tip={`medal-${m}`}
                   onClick={() => pickMark(m)}
                   disabled={!qs.length}
                   aria-pressed={on}
@@ -948,6 +980,7 @@ function HomeLinks({
       <p className={`mb-6 mt-3 text-sm text-muted ${HOME_RIGHT} lg:row-start-5 lg:mb-0 lg:mt-8 lg:text-center ${fade}`}><Tap /> the window to view your progress</p>
       <div className={`flex w-full flex-col gap-3 ${HOME_RIGHT} lg:row-start-3 ${fade}`}>
         <button
+          data-tip="jump-in"
           onClick={go}
           className={homeButton}
           aria-label={jump ? `Jump in: ${jump.title}. ${jump.reason}` : undefined}
@@ -963,15 +996,15 @@ function HomeLinks({
           )}
           <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
-        <button onClick={onOpenCategories} className={homeButton}>
+        <button data-tip="categories" onClick={onOpenCategories} className={homeButton}>
           Practise Category <ArrowRight size={20} strokeWidth={2.25} aria-hidden />
         </button>
       </div>
       <nav className={`mt-6 flex flex-col items-center gap-[18px] ${HOME_RIGHT} lg:row-start-4 ${fade}`}>
-        <button onClick={onOpenCatechism} className={link}>
+        <button data-tip="reference" onClick={onOpenCatechism} className={link}>
           Catechism Reference
         </button>
-        <button onClick={onOpenSettings} className={link}>
+        <button data-tip="settings" onClick={onOpenSettings} className={link}>
           Settings
         </button>
       </nav>

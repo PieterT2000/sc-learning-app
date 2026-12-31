@@ -23,10 +23,11 @@ export async function POST(req: NextRequest) {
     const { DB } = await bindings<{ DB: Db }>();
     const reports = await report(DB, body.publicId, body.username);
     if (reports && reports <= MAX_EMAILS) {
-      await emailSupport({
+      // If the email fails, the name is still at the top of the review page.
+      await emailSupport('leaderboard report', {
         subject: `Name reported: ${body.username}`,
         text: `"${body.username}" on the leaderboard has been reported (${reports} in all).\n\nReview names: ${SITE_URL}/admin`,
-      }).catch((err) => console.error('leaderboard report: email failed:', err));
+      });
     }
     return NextResponse.json({ ok: true });
   } catch (err) {

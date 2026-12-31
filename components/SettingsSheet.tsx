@@ -27,9 +27,10 @@ const ANSWER_STYLES: ReadonlyArray<{ id: AnswerStyle; label: string }> = [
   { id: 'type', label: 'Type' },
 ];
 
-export function Toggle({ label, on, onChange, last }: { label: string; on: boolean; onChange: (on: boolean) => void; last?: boolean }) {
+export function Toggle({ label, on, onChange, last, tip }: { label: string; on: boolean; onChange: (on: boolean) => void; last?: boolean; /** Its name for the pop-ups. */ tip?: string }) {
   return (
     <button
+      data-tip={tip}
       type="button"
       role="switch"
       aria-checked={on}
@@ -54,7 +55,10 @@ function Radios<T extends string>({
   value,
   onChange,
   last,
+  tip,
 }: {
+  /** Its name for the pop-ups. */
+  tip?: string;
   name: string;
   /** id of the heading that names the group */
   labelledBy: string;
@@ -64,7 +68,7 @@ function Radios<T extends string>({
   last?: boolean;
 }) {
   return (
-    <div role="radiogroup" aria-labelledby={labelledBy} className={`${row} lg:justify-start lg:gap-10 ${last ? 'border-b-0' : ''}`}>
+    <div role="radiogroup" data-tip={tip} aria-labelledby={labelledBy} className={`${row} lg:justify-start lg:gap-10 ${last ? 'border-b-0' : ''}`}>
       {options.map((o) => (
         <label key={o.id} title={o.blurb} className="flex cursor-pointer items-center gap-[7px] transition-transform duration-150 active:scale-95 motion-reduce:active:scale-100">
           <input
@@ -190,6 +194,7 @@ export function LearningOptions({
       {s.separateFeedback && <div id="opt-visual" className={subgroup}>Visual</div>}
       <Radios
         name="feedback"
+        tip="opt-feedback"
         labelledBy={s.separateFeedback ? 'opt-feedback opt-visual' : 'opt-feedback'}
         options={FEEDBACK_LEVELS}
         value={s.feedbackLevel}
@@ -213,6 +218,7 @@ export function LearningOptions({
       )}
       <Toggle
         label="Separate visual and auditory feedback"
+        tip="opt-separate"
         on={s.separateFeedback}
         // Turned on, the heard choice starts as a copy of the one level.
         onChange={(separateFeedback) => set(separateFeedback ? { separateFeedback, heardLevel: s.feedbackLevel } : { separateFeedback })}
@@ -225,6 +231,7 @@ export function LearningOptions({
       </div>
       <input
         id="opt-next"
+        data-tip="opt-next"
         type="range"
         min={0}
         max={NEVER_STEP}
@@ -248,6 +255,7 @@ export function LearningOptions({
       {brief ? (
         <button
           type="button"
+          data-tip="all-options"
           onClick={onAll}
           className="press-tint mt-1 w-full cursor-pointer rounded-xl border-0 bg-transparent py-3 text-sm font-semibold text-accent"
         >
@@ -258,6 +266,7 @@ export function LearningOptions({
           <div ref={answeringRef} tabIndex={-1} id="opt-answering" className={`${group} outline-none`}>Answering</div>
           <Radios
             name="answer"
+            tip="opt-answering"
             labelledBy="opt-answering"
             options={ANSWER_STYLES}
             value={s.answerStyle}
@@ -271,6 +280,7 @@ export function LearningOptions({
           </div>
           <input
             id="opt-listen"
+            data-tip="opt-listen"
             type="range"
             min={1}
             max={FOREVER_STEP}

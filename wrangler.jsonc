@@ -12,9 +12,9 @@
   "preview_urls": false,
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "catechesis" }],
-  // Grade reports, and reported names (lib/supportEmail.ts). It can write to the support address only, which must be a verified destination address in Email Routing.
+  // Grade reports, feedback and reported names (lib/supportEmail.ts). It can write to the support address only, which must be a verified destination address in Email Routing.
   "send_email": [{ "name": "EMAIL", "destination_address": "catechesis.support@gmail.com" }],
-  // The reading voice's monthly count (lib/voiceAllowance.ts) synced progress (lib/syncStore.ts), and usernames (lib/profileStore.ts). Its tables are in migrations/.
+  // The reading voice's monthly count (lib/voiceAllowance.ts), synced progress (lib/syncStore.ts) and usernames (lib/profileStore.ts). Its tables are in migrations/.
   "d1_databases": [{ "binding": "DB", "database_name": "catechesis", "database_id": "69fee3cd-b9ec-41bd-9397-f6d54136ee5a" }],
   // Speech-to-text by Whisper (lib/stt/providers.ts), so far only for the /dev/stt page.
   "ai": { "binding": "AI", "remote": true },

@@ -61,10 +61,19 @@ export const metadata: Metadata = {
 // env(safe-area-inset-bottom).
 export const viewport: Viewport = { themeColor: '#f8f7f4', viewportFit: 'cover' };
 
+/**
+ * Marks a new user's page (html[data-first]) before anything is drawn, so Home doesn't show for a moment before the
+ * opening. New: nothing answered, no sync, not been through the opening, and not sent here by a link to a page or by
+ * the Android app's Jump in widget. The keys are those of lib/progressStore.ts, sessionStore.ts, sync.ts and tips.ts.
+ */
+const MARK_NEW_USER = `try{var s=localStorage;if(location.pathname=='/'&&!location.hash&&!/start=jump-in/.test(location.search)&&!s['catechesis-progress-v4']&&!s['catechesis-sessions-v1']&&!s['catechesis-sync-v1']&&!/"tour"/.test(s['catechesis-tips-v1']||''))document.documentElement.dataset.first=''}catch(e){}`;
+
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={notoSerif.variable}>
+    // The script below marks the page before React runs, so React must not mind the difference.
+    <html lang="en" className={notoSerif.variable} suppressHydrationWarning>
       <body className="m-0 bg-page font-serif text-ink">
+        <script dangerouslySetInnerHTML={{ __html: MARK_NEW_USER }} />
         {children}
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ABOUT) }} />
         <noscript>{ABOUT.description} It needs JavaScript to run.</noscript>

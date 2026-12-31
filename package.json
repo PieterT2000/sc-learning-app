@@ -18,6 +18,7 @@
     "test:sync": "ts-node --project lib/tsconfig.selftest.json lib/sync.selftest.ts",
     "test:usernames": "ts-node --project lib/tsconfig.selftest.json lib/usernames.selftest.ts",
     "test:voice": "ts-node --project lib/tsconfig.selftest.json lib/recordedSpeech.selftest.ts",
+    "test:tips": "ts-node --project lib/tsconfig.selftest.json lib/tips.selftest.ts",
     "record-voice": "ts-node --project lib/tsconfig.selftest.json scripts/record-voice.ts"
   },
   "dependencies": {
