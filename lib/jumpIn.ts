@@ -5,12 +5,13 @@
  *
  * In order, the first that applies:
  *
- *  1. Nothing answered yet: the first SESSION_SIZE questions (Q1–6).
+ *  1. An empty window (nothing answered yet, or it was cleared, or every grade has gone): the first SESSION_SIZE questions (Q1–6).
  *  2. The last session was left unfinished, in the last few days: the questions it never reached.
  *  3. Otherwise the run of SESSION_SIZE questions that need the most work. Each question scores
  *     for what it needs (see NEED): a question never tried, one with no grade or only Bronze,
- *     one that slipped from its best grade, one not practised for a while. Fixing weak questions comes
- *     before new ones, which is why a new question scores less than a Bronze one. A question practised
+ *     one that slipped from its best grade, one not practised for a while. Grades about to go
+ *     (progressStore.ts) come before anything else, then weak questions, which come
+ *     before new ones: that is why a new question scores less than a Bronze one. A question practised
  *     in the last few hours scores little, so finishing a session doesn't send you straight back
  *     over it. New questions only count up to one session past the furthest one answered, so
  *     someone on Q10 isn't sent to Q100. Ties go to the run nearest after the question practised last,
@@ -21,7 +22,7 @@
  */
 import { LEVEL_RANK, type Level } from './levels';
 import { QUESTION_SETS } from './questionSets';
-import type { ProgressState } from './progressStore';
+import { GOING_SOON_DAYS, markAt, type ProgressState } from './progressStore';
 import { unreached, type SessionRecord } from './sessionStore';
 
 /** How many questions a recommended session covers. */
@@ -34,12 +35,14 @@ export const RESUME_WITHIN_DAYS = 3;
 export const STALE_AFTER_DAYS = 14;
 /** A question practised more recently than this needs little more for now. */
 export const JUST_PRACTISED_HOURS = 12;
-/** What a question needs, by the best grade it has reached ('new': never answered). */
+/** What a question needs, by the grade it shows ('new': never answered, or its grade has gone). */
 export const NEED: Record<'new' | Level, number> = { new: 1.5, none: 4, bronze: 3, silver: 1.5, gold: 0 };
 /** Added when the latest answer fell short of the best one. */
 export const SLIPPING_EXTRA = 1;
 /** Added for a graded question not practised for STALE_AFTER_DAYS. */
 export const STALE_EXTRA = 1;
+/** Added for a grade that goes in the next GOING_SOON_DAYS: more than a whole run of anything else scores. */
+export const GOING_EXTRA = 40;
 /** What a question just practised needs, as a share of the above. */
 export const JUST_PRACTISED_SHARE = 0.25;
 
@@ -87,17 +90,20 @@ export function titleFor(ids: number[]): string {
 
 const made = (kind: JumpInKind, ids: number[], reason: string): JumpIn => ({ kind, ids, title: titleFor(ids), range: rangeLabel(ids), reason });
 
-type Need = { score: number; tag: 'new' | 'strengthen' | 'refresh' | 'none' };
+type Need = { score: number; tag: 'new' | 'strengthen' | 'refresh' | 'going' | 'none' };
 
 function needOf(state: ProgressState, id: number, frontier: number, now: number): Need {
   const stats = state.questions[id];
   if (!stats) return id <= frontier + SESSION_SIZE ? { score: NEED.new, tag: 'new' } : { score: 0, tag: 'none' };
-  let score = NEED[stats.best];
-  if (LEVEL_RANK[stats.last] < LEVEL_RANK[stats.best]) score += SLIPPING_EXTRA;
+  const mark = markAt(stats, now);
+  if (mark === 'new') return { score: NEED.new, tag: 'refresh' }; // learned once, and its grade has gone
+  let score = NEED[mark];
+  if (LEVEL_RANK[stats.last] < LEVEL_RANK[mark]) score += SLIPPING_EXTRA;
   const age = stats.lastAt ? now - Date.parse(stats.lastAt) : null;
   if (age !== null && age < JUST_PRACTISED_HOURS * HOUR) return { score: score * JUST_PRACTISED_SHARE, tag: score ? 'strengthen' : 'none' };
-  if (age !== null && age > STALE_AFTER_DAYS * DAY && stats.best !== 'none') {
-    return { score: score + STALE_EXTRA, tag: stats.best === 'gold' ? 'refresh' : 'strengthen' };
+  if (mark !== 'none' && markAt(stats, now + GOING_SOON_DAYS * DAY) !== mark) return { score: score + GOING_EXTRA, tag: 'going' };
+  if (age !== null && age > STALE_AFTER_DAYS * DAY && mark !== 'none') {
+    return { score: score + STALE_EXTRA, tag: mark === 'gold' ? 'refresh' : 'strengthen' };
   }
   return { score, tag: score ? 'strengthen' : 'none' };
 }
@@ -119,6 +125,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 function describe(needs: Need[]): string {
   const count = (tag: Need['tag']) => needs.filter((n) => n.tag === tag).length;
   const parts = [
+    count('going') ? `${count('going')} about to disappear` : '',
     count('new') ? `${count('new')} new` : '',
     count('strengthen') ? `${count('strengthen')} to strengthen` : '',
     count('refresh') ? `${count('refresh')} to refresh` : '',
@@ -130,8 +137,8 @@ export function recommendJumpIn(state: ProgressState, sessions: SessionRecord[],
   const now = date.getTime();
   const tried = Object.entries(state.questions).map(([id, s]) => ({ id: Number(id), at: s.lastAt ? Date.parse(s.lastAt) : 0 }));
 
-  // 1. Nothing answered yet.
-  if (!tried.length) {
+  // 1. An empty window.
+  if (Object.values(state.questions).every((s) => markAt(s, now) === 'new')) {
     return made('start', Array.from({ length: SESSION_SIZE }, (_, i) => i + 1), 'Start at the beginning');
   }
 

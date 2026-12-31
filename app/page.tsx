@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { OfflineBar } from '@/components/OfflineBar';
 import { Opening } from '@/components/Opening';
 import { Tips } from '@/components/Tips';
-import { WindowScreens } from '@/components/WindowScreens';
+import { panesGoing, WindowScreens } from '@/components/WindowScreens';
 import { inAndroidApp, openedByJumpIn, releaseMic, updateAndroidWidgets } from '@/lib/androidWidgets';
 import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
@@ -12,7 +12,7 @@ import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
 import { pageInUrl, VIEW_URL, type SettingsPage } from '@/lib/pageUrl';
 import { useBackLayer } from '@/lib/useBackLayer';
-import { getMarkCounts, getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
+import { belowBest, getMarkCounts, getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
 import { clearReports } from '@/lib/gradeReport';
 import { SYNCED_EVENT, syncNow, syncState } from '@/lib/sync';
@@ -170,7 +170,7 @@ export default function Home() {
       if (page === 'home') {
         const store = loadTips();
         if (store.tour === 'due') return showTour(inAndroidApp());
-        if (from !== null && from !== 'summary') return;
+        if ((from !== null && from !== 'summary') || panesGoing()) return;
         const mic = await navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => p.state, () => 'prompt');
         const found = homeTip({
           progress: loadProgress(),
@@ -188,7 +188,8 @@ export default function Home() {
       else if (page === 'catechism') void offerTip('reference');
       else if (page === 'progress') {
         const { silver } = getMarkCounts(loadProgress());
-        if (canShow('window', loadTips())) void offerTip('window');
+        if (canShow('best', loadTips()) && belowBest(loadProgress())) void offerTip('best');
+        else if (canShow('window', loadTips())) void offerTip('window');
         else if (silver >= 5) void offerTip('medals', { n: inWords(silver) });
       } else if (page === 'picker') {
         const last = loadSessions().slice(-2);

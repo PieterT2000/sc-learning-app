@@ -134,6 +134,22 @@ console.log('all Gold');
   check('keeps the oldest fresh', r.kind === 'refresh' && r.ids.length === SESSION_SIZE && r.ids[0] >= 51, r);
 }
 
+console.log('grades running out');
+{
+  const LATER = new Date('2028-06-20T12:00:00Z');
+  const since = (days: number) => new Date(LATER.getTime() - days * 86_400_000).toISOString();
+  const state = progress([range(1, 107), 'gold', 0]);
+  for (const id of range(1, 107)) state.questions[id].lastAt = since(20);
+  for (const id of range(20, 25)) state.questions[id] = { attempts: 1, best: 'none', last: 'none', lastAt: since(20) };
+  for (const id of [61, 62, 63]) state.questions[id].lastAt = since(88);
+  const going = recommendJumpIn(state, [], LATER);
+  check('grades about to go come first', [61, 62, 63].every((id) => going.ids.includes(id)) && going.reason.startsWith('3 about to disappear'), going);
+  for (const id of range(1, 107)) state.questions[id] = { attempts: 1, best: 'gold', last: 'gold', lastAt: since(2) };
+  for (const id of range(80, 85)) state.questions[id].lastAt = since(200);
+  const gone = recommendJumpIn(state, [], LATER);
+  check('grades that have gone are to refresh', gone.range === 'Q80–85' && gone.reason === '6 to refresh', gone);
+}
+
 console.log('ahead, for the Android widget');
 {
   const state = progress([range(12, 18), 'gold', 0.1]);
