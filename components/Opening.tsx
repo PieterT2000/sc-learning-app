@@ -42,6 +42,7 @@ const LIGHT: Record<Level, string> = { gold: '#ffdf80', silver: '#e6eef6', bronz
 const smooth = (p: number) => p * p * (3 - 2 * p);
 const mix = (a: number, b: number, p: number) => a + (b - a) * p;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const micPermission = async () => (await navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => p.state, () => null)) ?? 'prompt';
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Words that come in one after another. */
@@ -228,6 +229,13 @@ export function Opening({
   // --- the microphone ------------------------------------------------------------
   const mic = useRef<{ turn: number; stream?: MediaStream; recorder?: MediaRecorder; ears?: VoiceActivityHandle; chunks: Blob[]; since: number }>({ turn: 0, chunks: [], since: 0 });
 
+  /** Kept open from the first screen on, in a browser that would otherwise ask again each time. */
+  const held = useRef<MediaStream | null>(null);
+  const letGo = useCallback(() => {
+    held.current?.getTracks().forEach((t) => t.stop());
+    held.current = null;
+  }, []);
+
   const hush = useCallback(() => {
     const m = mic.current;
     m.turn++;
@@ -236,7 +244,7 @@ export function Opening({
       m.recorder.onstop = null;
       m.recorder.stop();
     }
-    m.stream?.getTracks().forEach((t) => t.stop());
+    if (m.stream !== held.current) m.stream?.getTracks().forEach((t) => t.stop());
     m.ears = m.recorder = m.stream = undefined;
     setRecording(false);
     setLevel(0);
@@ -253,8 +261,8 @@ export function Opening({
     hush();
     const m = mic.current;
     const turn = m.turn;
-    const stream = await navigator.mediaDevices?.getUserMedia({ audio: true }).catch(() => null);
-    if (turn !== m.turn || !alive.current) return stream?.getTracks().forEach((t) => t.stop());
+    const stream = held.current ?? (await navigator.mediaDevices?.getUserMedia({ audio: true }).catch(() => null));
+    if (turn !== m.turn || !alive.current) return stream !== held.current ? stream?.getTracks().forEach((t) => t.stop()) : undefined;
     if (!stream) return typeInstead();
     const mimeType = getSupportedMimeType();
     const recorder = new MediaRecorder(stream, { ...(mimeType && { mimeType }), audioBitsPerSecond: CFG.audioBitsPerSecond });
@@ -358,6 +366,7 @@ export function Opening({
   const finish = async (result?: Grade) => {
     if (ended.current) return;
     ended.current = true;
+    letGo();
     const s = scene.current;
     if (result) recordAnswer(FIRST.id, result.level, result.diffs);
     saveTips({ tour: 'due' }); // at once, so a reload from here still shows them round
@@ -451,7 +460,7 @@ export function Opening({
     void import('@/lib/scoring'); // ready by the time they have answered
     prefetchSpeech(FIRST.question);
     void (async () => {
-      const permission = await (navigator.permissions?.query({ name: 'microphone' as PermissionName }).then((p) => p.state, () => 'prompt') ?? 'prompt');
+      const permission = await micPermission();
       if (!alive.current) return;
       // Only when the browser is sure it is offline: asking the server would keep them waiting, and a recording that can't be sent offers typing anyway.
       const cannot = !navigator.onLine || !navigator.mediaDevices;
@@ -461,15 +470,19 @@ export function Opening({
     return () => {
       alive.current = false;
       hush();
+      letGo();
     };
-  }, [hush]);
+  }, [hush, letGo]);
 
   const allow = async () => {
     if (changing.current) return;
     changing.current = true;
     primeVoices(); // from this tap, so the question can be read aloud
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true }).catch(() => null);
-    stream?.getTracks().forEach((t) => t.stop());
+    // Allowed for this once only: this one is kept, or the browser would ask again before they answer. Not on an iPhone, which
+    // asks once a page, and where a microphone left open while the question is read records silence.
+    if (stream && (await micPermission()) !== 'granted' && !('ongesturestart' in window)) held.current = stream;
+    else stream?.getTracks().forEach((t) => t.stop());
     setTold(true);
     await swap(() => {
       if (!stream) typeInstead(); // nothing is said about it: they type
