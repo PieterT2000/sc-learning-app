@@ -21,7 +21,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export function PrivacyPolicy() {
   return (
     <>
-      <p className="mt-1 text-[13px] text-muted">Last updated 30 December 2026</p>
+      <p className="mt-1 text-[13px] text-muted">Last updated 31 December 2026</p>
 
       <Section title="Sent externally">
         <ul className="list-disc space-y-2 pl-5">
@@ -39,7 +39,7 @@ export function PrivacyPolicy() {
             If you <strong className="font-semibold text-ink">report a grade</strong> and tap Send, the question number, what you said or typed
             for it, the grade given and the grade you expected are emailed to {SUPPORT_EMAIL} through{' '}
             <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. No audio or progress is included, and nothing is sent
-            until you tap Send.
+            until you tap Send. To have a report deleted, write to that address with the question number and roughly when you sent it.
           </li>
           <li>
             If you <strong className="font-semibold text-ink">give feedback</strong> in Settings and tap Send, your message is emailed to {SUPPORT_EMAIL}{' '}
