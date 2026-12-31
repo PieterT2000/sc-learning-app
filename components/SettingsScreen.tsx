@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWide } from '@/lib/useWide';
-import { ArrowDownUp, ChevronLeft, ChevronRight, CircleHelp, Eraser, History, Lightbulb, Medal, MessageSquare, Mic, MoreHorizontal, RefreshCw, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { ArrowDownUp, ChevronLeft, ChevronRight, CircleHelp, Eraser, History, Lightbulb, Medal, MessageSquare, Mic, MoreHorizontal, RefreshCw, RotateCcw, ShieldCheck, Trash2, type LucideIcon } from 'lucide-react';
 import { SETTINGS_PAGES, type SettingsPage } from '@/lib/pageUrl';
 import { clearWindow, MARK_LABELS, MARK_BLURBS, resetProgress, todayKey } from '@/lib/progressStore';
 import { clearSessions } from '@/lib/sessionStore';
@@ -14,6 +14,7 @@ import { gradeAnswer } from '@/lib/scoring';
 import { MARK_STYLE } from './markStyles';
 import { Tap } from './Tap';
 import { LearningOptions, Sheet, Toggle } from './SettingsSheet';
+import { DeleteData } from './DeleteData';
 import { Faqs } from './Faqs';
 import { FeedbackForm } from './FeedbackForm';
 import { loadTips, saveTips } from '@/lib/tips';
@@ -33,6 +34,7 @@ const TITLES: Record<SettingsPage, string> = {
   feedback: 'Give feedback',
   clear: 'Clear window',
   reset: 'Reset progress',
+  delete: 'Request data deletion',
 };
 
 // The grading guide's examples, Gold to no grade, all answers to Q1 ("Man's chief end is to glorify God, and to enjoy
@@ -94,6 +96,7 @@ const GROUPS: [string, Row[]][] = [
   ['Danger zone', [
     { id: 'clear', label: 'Clear window', icon: Eraser },
     { id: 'reset', label: 'Reset progress', icon: RotateCcw, danger: true },
+    { id: 'delete', label: 'Request data deletion', icon: Trash2, danger: true },
   ]],
 ];
 
@@ -154,6 +157,21 @@ export function SettingsScreen({
     clearReports(); // they hold what was said
     onBack(); // Home shows the cleared window
   };
+
+  // What reset clears, and its button. Shown by Reset progress and Request data deletion.
+  const resetControl = (
+    <>
+      <p className="mt-3 text-[15px] text-ink">Deletes everything: your window, your best window, your past answers and your session history. This can&rsquo;t be undone.{syncState() && ' The synced copy is deleted too; your other devices keep their own progress.'}</p>
+      <button
+        onClick={reset}
+        className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-diff-bad text-base font-medium lg:max-w-[320px] ${
+          armed ? 'bg-diff-bad text-white' : 'bg-white text-diff-bad'
+        }`}
+      >
+        {armed ? <><Tap /> again to delete everything</> : 'Reset progress'}
+      </button>
+    </>
+  );
 
   const chooseFile = (mode: 'replace' | 'merge') => {
     setImportMsg(null);
@@ -283,23 +301,13 @@ export function SettingsScreen({
           </>
         );
       case 'reset':
-        return (
-          <>
-            <p className="mt-3 text-[15px] text-ink">Deletes everything: your window, your best window, your past answers and your session history. This can&rsquo;t be undone.{syncState() && ' The synced copy is deleted too; your other devices keep their own progress.'}</p>
-            <button
-              onClick={reset}
-              className={`mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] border-diff-bad text-base font-medium lg:max-w-[320px] ${
-                armed ? 'bg-diff-bad text-white' : 'bg-white text-diff-bad'
-              }`}
-            >
-              {armed ? <><Tap /> again to delete everything</> : 'Reset progress'}
-            </button>
-          </>
-        );
+        return resetControl;
+      case 'delete':
+        return <DeleteData reset={resetControl} />;
     }
   };
   // Long ones scroll inside their sheet.
-  const scrolls = (id: SettingsPage) => id === 'grading' || id === 'privacy' || id === 'faqs';
+  const scrolls = (id: SettingsPage) => id === 'grading' || id === 'privacy' || id === 'faqs' || id === 'delete';
 
   return (
     <div className="flex flex-col lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-x-16">
