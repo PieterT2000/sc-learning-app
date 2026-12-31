@@ -39,7 +39,7 @@ export function PrivacyPolicy() {
             If you <strong className="font-semibold text-ink">report a grade</strong> and tap Send, the question number, what you said or typed
             for it, the grade given and the grade you expected are emailed to {SUPPORT_EMAIL} through{' '}
             <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a>. No audio or progress is included, and nothing is sent
-            until you tap Send.
+            until you tap Send. To have a report deleted, write to that address with the question number and roughly when you sent it.
           </li>
           <li>
             If you <strong className="font-semibold text-ink">give feedback</strong> in Settings and tap Send, your message is emailed to {SUPPORT_EMAIL}{' '}

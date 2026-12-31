@@ -73,10 +73,14 @@ export default function Home() {
   // Opens the page in the address, over Home. After a reload, first steps back to Home's own history entry,
   // so Back works from there as it did before.
   const opened = useRef(false);
+  // Opened by a link to the privacy policy or data deletion, which people may follow from outside the app (Google Play
+  // links to them): the microphone isn't asked for, and Settings shows no pop-up.
+  const justReading = useRef(false);
   useEffect(() => {
     if (opened.current) return; // React runs effects twice in development
     opened.current = true;
     const page = pageInUrl(location.hash);
+    justReading.current = page?.kind === 'settings' && (page.page === 'privacy' || page.page === 'delete');
     const openPage = () => {
       if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
       if (page?.kind === 'view') setView(page.view);
@@ -136,11 +140,11 @@ export default function Home() {
   useEffect(() => void checkOffline(), []);
 
   // Every permission is asked for up front: the microphone as the app opens (unless answers are
-  // typed, or the opening asks in its own time), and the phone's motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
+  // typed, the opening asks in its own time, or a link opened a page just to be read), and the phone's motion (for the window's tilt) on the first tap, as an iPhone allows it no sooner.
   const isNew = opening !== null;
   useEffect(() => {
     if (isNew) return;
-    if (loadSettings().answerStyle !== 'type' && !wasNew.current)
+    if (loadSettings().answerStyle !== 'type' && !wasNew.current && !justReading.current)
       navigator.mediaDevices
         ?.getUserMedia({ audio: true })
         .then((s) => s.getTracks().forEach((t) => t.stop()))
@@ -184,7 +188,9 @@ export default function Home() {
           chance: Math.random(),
         });
         if (found) void offerTip(...found);
-      } else if (page === 'settings') void offerTip('feedback');
+      } else if (page === 'settings') {
+        if (!justReading.current) void offerTip('feedback');
+      }
       else if (page === 'catechism') void offerTip('reference');
       else if (page === 'progress') {
         const { silver } = getMarkCounts(loadProgress());
