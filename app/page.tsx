@@ -10,7 +10,7 @@ import { checkOffline } from '@/lib/connection';
 import { primeVoices } from '@/lib/tts';
 import { askForTilt } from '@/lib/windowGlass';
 import { goTo } from '@/lib/pageTransition';
-import { pageInUrl, VIEW_URL } from '@/lib/pageUrl';
+import { pageInUrl, VIEW_URL, type SettingsPage } from '@/lib/pageUrl';
 import { useBackLayer } from '@/lib/useBackLayer';
 import { getMarkCounts, getSessionQuestions, loadProgress, loadSettings, type CatechismQuestion } from '@/lib/progressStore';
 import type { SessionAnswer } from '@/lib/useSessionLog';
@@ -64,6 +64,8 @@ export default function Home() {
   const [layers, setLayers] = useState<Layer[]>([]);
   // Areas chosen as Categories opens, from a session's link.
   const [pickerChosen, setPickerChosen] = useState<string[]>([]);
+  // The page open in Settings; null for its list.
+  const [settingsPage, setSettingsPage] = useState<SettingsPage | null>(null);
   // The question a link opened the app at (/#q1).
   const [linked, setLinked] = useState<number | null>(null);
   // Opens the page in the address, over Home. After a reload, first steps back to Home's own history entry,
@@ -76,7 +78,10 @@ export default function Home() {
     const openPage = () => {
       if (location.hash) history.replaceState(history.state, '', location.pathname + location.search);
       if (page?.kind === 'view') setView(page.view);
-      else if (page?.kind === 'question') {
+      else if (page?.kind === 'settings') {
+        setSettingsPage(page.page);
+        setView('settings');
+      } else if (page?.kind === 'question') {
         setLinked(page.id);
         setView('catechism');
       } else if (page) setLayers([page]);
@@ -196,7 +201,7 @@ export default function Home() {
 
   // The phone's back gesture closes the top one of these, instead of leaving the app.
   // Escape leaves a session alone: a stray key press shouldn't end it.
-  useBackLayer(view !== 'home', () => (view === 'summary' ? doneReviewing() : backHome()), view !== 'session', VIEW_URL[view]);
+  useBackLayer(view !== 'home', () => (view === 'summary' ? doneReviewing() : backHome()), view !== 'session', view === 'settings' && settingsPage ? `settings-${settingsPage}` : VIEW_URL[view]);
   // A session lasts until the practice screens are left for Home.
   useEffect(() => {
     if (view === 'home') closeSessionRecord();
@@ -325,13 +330,18 @@ export default function Home() {
             setLinked(null);
             setView('catechism');
           }, 'forward')}
-          onOpenSettings={() => goTo(() => setView('settings'), 'forward')}
+          onOpenSettings={() => goTo(() => {
+            setSettingsPage(null);
+            setView('settings');
+          }, 'forward')}
           onOpenQuestion={openCatechismAt}
         />
       )}
 
       {view === 'settings' && SettingsScreen && (
         <SettingsScreen
+          page={settingsPage}
+          onPage={setSettingsPage}
           onBack={backHome}
           onOpenHistory={() => openHistory()}
         />

@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWide } from '@/lib/useWide';
 import { ArrowDownUp, ChevronLeft, ChevronRight, CircleHelp, History, Lightbulb, Medal, MessageSquare, Mic, MoreHorizontal, RefreshCw, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { SETTINGS_PAGES, type SettingsPage } from '@/lib/pageUrl';
 import { MARK_LABELS, MARK_BLURBS, resetProgress, todayKey } from '@/lib/progressStore';
 import { clearSessions } from '@/lib/sessionStore';
 import { clearReports } from '@/lib/gradeReport';
@@ -21,10 +22,7 @@ import { MicTest } from './MicTest';
 import { PrivacyPolicy } from './PrivacyPolicy';
 import { SyncPanel } from './SyncPanel';
 
-type Open = 'faqs' | 'feedback' | 'options' | 'grading' | 'sync' | 'backup' | 'mic' | 'privacy' | 'reset' | null;
-type Panel = Exclude<Open, null>;
-
-const TITLES: Record<Panel, string> = {
+const TITLES: Record<SettingsPage, string> = {
   options: 'Learning options',
   grading: 'How grading works',
   sync: 'Sync across devices',
@@ -63,7 +61,7 @@ const GRADING_EXAMPLES = [
 // Groups of rows, as in design/home/home-v2.html.
 // A row with `page` opens a page drawn over Settings instead of a sheet.
 type Row =
-  | { id: Exclude<Open, null>; label: string; icon: LucideIcon; danger?: boolean }
+  | { id: SettingsPage; label: string; icon: LucideIcon; danger?: boolean }
   | { page: 'history'; label: string; icon: LucideIcon }
   | { tips: true; label: string; icon: LucideIcon }; // a switch
 const GROUPS: [string, Row[]][] = [
@@ -97,19 +95,27 @@ const GROUPS: [string, Row[]][] = [
 
 /**
  * The Settings page: a list of rows. On a phone each opens a sheet; on a wide screen the list is on the left
- * and the row picked shows beside it. Session history opens its own page.
+ * and the row picked shows beside it. Session history opens its own page. `page` is the row picked, kept in
+ * app/page.tsx as it sets the address (/#settings-mic).
  */
 export function SettingsScreen({
+  page,
+  onPage,
   onBack,
   onOpenHistory,
 }: {
+  page: SettingsPage | null;
+  onPage: (page: SettingsPage | null) => void;
   onBack: () => void;
   onOpenHistory: () => void;
 }) {
   const wide = useWide();
-  const [open, setOpen] = useState<Open>(null);
+  // On a phone, a sheet opened by a link waits for the page itself, so its step in the back gesture comes after the page's.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const open = ready ? page : null;
   // On a wide screen, the row shown beside the list.
-  const [side, setSide] = useState<Panel>('options');
+  const side = page ?? 'options';
   const [tips, setTips] = useState(() => !loadTips().off);
   const [armed, setArmed] = useState(false); // Reset needs a second tap
   // Import: replacing needs a second tap too; `importMsg` says how the last import went.
@@ -123,13 +129,12 @@ export function SettingsScreen({
     setImportMsg(null);
   };
   const close = () => {
-    setOpen(null);
+    onPage(null);
     disarm();
   };
-  const pick = (id: Panel) => {
+  const pick = (id: SettingsPage) => {
     disarm();
-    if (wide) setSide(id);
-    else setOpen(id);
+    onPage(id);
   };
 
   const reset = () => {
@@ -167,7 +172,7 @@ export function SettingsScreen({
   const backupButton = 'mt-3 h-[50px] w-full cursor-pointer rounded-[14px] border-[1.5px] text-base font-medium lg:max-w-[320px]';
 
   // What each row shows, in its sheet or beside the list. `shown` is false while it's out of sight.
-  const panel = (id: Panel, shown: boolean): ReactNode => {
+  const panel = (id: SettingsPage, shown: boolean): ReactNode => {
     switch (id) {
       case 'options':
         return <LearningOptions reload={shown} />;
@@ -271,7 +276,7 @@ export function SettingsScreen({
     }
   };
   // Long ones scroll inside their sheet.
-  const scrolls = (id: Panel) => id === 'grading' || id === 'privacy' || id === 'faqs';
+  const scrolls = (id: SettingsPage) => id === 'grading' || id === 'privacy' || id === 'faqs';
 
   return (
     <div className="flex flex-col lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start lg:gap-x-16">
@@ -344,7 +349,7 @@ export function SettingsScreen({
       {/* On a phone: a sheet for each row, placed against the screen, not the page, which may be scrolled. */}
       {!wide && (
         <div className={`fixed inset-0 mx-auto max-w-[420px] ${open ? '' : 'pointer-events-none'}`}>
-          {(Object.keys(TITLES) as Panel[]).map((id) => (
+          {SETTINGS_PAGES.map((id) => (
             <Sheet key={id} open={open === id} onClose={close} title={TITLES[id]}>
               {scrolls(id) ? <div className="-mx-[22px] max-h-[70dvh] overflow-y-auto overscroll-contain px-[22px]">{panel(id, open === id)}</div> : panel(id, open === id)}
             </Sheet>
