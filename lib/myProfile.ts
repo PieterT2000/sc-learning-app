@@ -7,7 +7,7 @@ import { POINTS, ukWeek, type Board, type Me, type Score } from './leaderboard';
 import { profileFigures } from './profile';
 import { getMarkCounts, loadProgress, type ProgressState } from './progressStore';
 import { loadSessions } from './sessionStore';
-import { newCode, onSyncChange, profileId, syncState, turnOnSync } from './sync';
+import { onSyncChange, profileId, syncState } from './sync';
 import { SUPPORT_EMAIL } from './support';
 
 const STORAGE_KEY = 'catechesis-username-v1';
@@ -92,12 +92,13 @@ export function myScore(now = new Date()): Score {
 
 // --- the server -------------------------------------------------------------------
 
+export const NEEDS_SYNC = 'You can’t do this until you turn on account sync.';
+
 const WORDS: Record<string, string> = {
   invalid: 'Use 3 to 20 letters, numbers or underscores.',
   'not-allowed': 'That username isn’t allowed. Choose another.',
   taken: 'That username is taken.',
-  'too-soon': 'You can change your username once a week.',
-  banned: `You can’t have a username. If you think this is a mistake, write to ${SUPPORT_EMAIL}.`,
+  banned: `You can’t have a username at the moment. If you think this is a mistake, write to ${SUPPORT_EMAIL}.`,
   offline: 'No connection. Try again when you are online.',
   busy: 'Too many requests. Wait a moment and try again.',
 };
@@ -149,22 +150,13 @@ onSyncChange(() => {
   void refresh(s.code);
 });
 
-/** Chooses or changes a username, turning sync on if it is off. Returns what went wrong, if anything. */
+/** Chooses or changes a username. Needs sync to be on. Returns what went wrong, if anything. */
 export async function chooseUsername(username: string): Promise<string | null> {
   const sync = syncState();
-  if (sync?.deleting) return 'Your synced copy is still being deleted. Try again when you are online.';
-  const code = sync?.code ?? newCode();
+  if (!sync) return NEEDS_SYNC;
+  if (sync.deleting) return 'Your synced copy is still being deleted. Try again when you are online.';
   try {
-    // The name first, so sync isn't turned on for a name that turns out to be taken.
-    const me = await ask(code, { username });
-    if (!sync) {
-      const wrong = await turnOnSync(code);
-      if (wrong) {
-        void post('/api/profile', await profileId(code), {}, 'DELETE').catch(() => {});
-        return wrong;
-      }
-    }
-    save(code, me);
+    save(sync.code, await ask(sync.code, { username }));
     return null;
   } catch (e) {
     return words((e as Error).message);

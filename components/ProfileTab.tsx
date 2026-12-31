@@ -30,7 +30,7 @@ function Tile({ value, of, label, full }: { value: string; of?: string; label: s
 }
 
 /** Your own figures, under the window on its page (design/profile/profile.html). They leave the device only for someone on the leaderboard. */
-export function ProfileTab({ progress, onJoined }: { progress: ProgressState; onJoined: () => void }) {
+export function ProfileTab({ progress, onJoined, onOpenSync }: { progress: ProgressState; onJoined: () => void; onOpenSync: () => void }) {
   const me = useMyProfile();
   const [sheet, setSheet] = useState<'name' | 'join' | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -82,7 +82,7 @@ export function ProfileTab({ progress, onJoined }: { progress: ProgressState; on
           {problem && <p role="status" className="text-[13px] text-diff-bad">{problem}</p>}
         </div>
       )}
-      <UsernameSheets open={sheet} onClose={() => setSheet(null)} onJoined={onJoined} />
+      <UsernameSheets open={sheet} onClose={() => setSheet(null)} onJoined={onJoined} onOpenSync={onOpenSync} />
     </div>
   );
 }

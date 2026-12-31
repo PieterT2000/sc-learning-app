@@ -10,7 +10,6 @@ export interface Me {
   /** On the leaderboard. */
   public: boolean;
   /** When the username can next be changed, if not now. */
-  renameFrom: string | null;
   publicId: string;
 }
 

@@ -60,7 +60,7 @@ function Person({ row, onHide }: { row: BoardRow; onHide: () => void }) {
 }
 
 /** This week's top 50, with your own place above it (design/profile/profile.html). */
-export function Leaderboard({ onOpenProfile }: { onOpenProfile: () => void }) {
+export function Leaderboard({ onOpenProfile, onOpenSync }: { onOpenProfile: () => void; onOpenSync: () => void }) {
   const me = useMyProfile();
   const [board, setBoard] = useState<Board | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -166,7 +166,7 @@ export function Leaderboard({ onOpenProfile }: { onOpenProfile: () => void }) {
           />
         )}
       </PageSheet>
-      <UsernameSheets open={sheet} onClose={() => setSheet(null)} />
+      <UsernameSheets open={sheet} onClose={() => setSheet(null)} onOpenSync={onOpenSync} />
     </div>
   );
 }

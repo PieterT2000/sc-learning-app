@@ -65,7 +65,7 @@ async function main() {
   }) as unknown as typeof fetch;
 
   const { chooseUsername, loadBoard, myProfile, myScore, reportName, setOnLeaderboard, weekPoints } = await import('./myProfile');
-  const { deleteSyncedCopy, joinSync, profileId, syncNow, syncState, turnOffSync } = await import('./sync');
+  const { deleteSyncedCopy, joinSync, profileId, syncNow, syncState, turnOffSync, turnOnSync } = await import('./sync');
   const { parseScore, ukWeek } = await import('./leaderboard');
   const { allowedUsername } = await import('./blockedWords');
   const { claim, join, listNames, readBoard, readMe, removeName, report, saveScore, unban } = await import('./profileStore');
@@ -99,18 +99,20 @@ async function main() {
   for (const good of ['SteadyLamp', 'Lydia_R', 'Berea17', 'Class_of_99', 'Dickens', 'Essex_Girl', 'Cockburn', 'Scunny', 'Hancock', 'Assurance', 'Peacock7']) assert.ok(allowedUsername(good), good);
   for (const bad of ['FuckYou', 'f_u_c_k', 'sh1tty', 'big_ass', 'xx_dick_xx', 'admin', 'Catechesis_App', 'd1ck', 'n4zi88']) assert.ok(!allowedUsername(bad), bad);
 
-  // Choosing a name turns sync on; a name that is taken doesn't.
+  // Choosing a name needs sync to be on.
   const phone: Device = new Map();
+  assert.match((await on(phone, () => chooseUsername('SteadyLamp')))!, /turn on account sync/);
+  assert.equal(on(phone, syncState), null, 'and does not turn it on');
+  assert.equal(sent.length, 0);
+  on(phone, () => recordAnswer(1, 'gold'));
+  assert.equal(await on(phone, turnOnSync), null);
   assert.match((await on(phone, () => chooseUsername('a b')))!, /3 to 20/);
   assert.match((await on(phone, () => chooseUsername('big_ass')))!, /isn’t allowed/);
-  assert.equal(on(phone, syncState), null);
-  on(phone, () => recordAnswer(1, 'gold'));
   assert.equal(await on(phone, () => chooseUsername('SteadyLamp')), null);
-  assert.ok(on(phone, syncState));
   assert.equal(on(phone, myProfile)!.username, 'SteadyLamp');
   const other: Device = new Map();
+  await on(other, turnOnSync);
   assert.equal(await on(other, () => chooseUsername('steadyLAMP')), 'That username is taken.');
-  assert.equal(on(other, syncState), null, 'sync stays off');
 
   // The server can't tell whose copy is whose, and the code is never sent.
   const code = on(phone, () => syncState()!.code);
@@ -123,11 +125,9 @@ async function main() {
   assert.deepEqual((await Promise.all([claim(db, x, 'Berea17'), claim(db, y, 'BEREA17')])).sort(), ['ok', 'taken']);
   assert.equal(await claim(db, y, 'Berea18'), 'ok');
 
-  // Changing it: a first change at any time, then once a week. The old name is free again.
+  // Changing it, as often as they like. The old name is free again.
   assert.equal(await on(phone, () => chooseUsername('SteadyLight')), null);
-  assert.match((await on(phone, () => chooseUsername('SteadyLantern')))!, /once a week/);
-  assert.ok(on(phone, myProfile)!.renameFrom);
-  assert.equal(await claim(db, id, 'SteadyLantern', new Date(Date.now() + 8 * 864e5)), 'ok');
+  assert.equal(await on(phone, () => chooseUsername('SteadyLantern')), null);
   assert.equal(await claim(db, '3'.repeat(64), 'SteadyLight'), 'ok');
 
   // Another device with the same code gets the name.
@@ -197,7 +197,7 @@ async function main() {
   assert.deepEqual([on(phone, myProfile)!.status, on(phone, myProfile)!.public], ['removed', false]);
   assert.ok(on(phone, loadProgress).questions[1], 'progress is untouched');
   assert.equal(await on(phone, () => chooseUsername('steadylantern')), 'That username is taken.');
-  assert.equal(await on(phone, () => chooseUsername('NewLamp')), null, 'at once, although the last change was today');
+  assert.equal(await on(phone, () => chooseUsername('NewLamp')), null);
   assert.equal(on(phone, myProfile)!.public, false, 'joining again is a new choice');
 
   // Banning, and that deleting doesn't lift it.
@@ -218,6 +218,7 @@ async function main() {
 
   // Deleting the copy deletes the name, once there is a connection. Turning sync off keeps it.
   const tablet: Device = new Map();
+  await on(tablet, turnOnSync);
   assert.equal(await on(tablet, () => chooseUsername('TabletName')), null);
   const tabletId = await profileId(on(tablet, () => syncState()!.code));
   const tabletCode = on(tablet, () => syncState()!.code);

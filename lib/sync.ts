@@ -237,10 +237,10 @@ export function syncNow(): Promise<void> {
 
 const BLOCKED = 'This browser is not saving anything for this site, so sync can’t be turned on.';
 
-/** Turns sync on with a new code (one made already, if a username was chosen with it). Returns what went wrong, if anything. */
-export async function turnOnSync(code = newCode()): Promise<string | null> {
+/** Turns sync on with a new code. Returns what went wrong, if anything. */
+export async function turnOnSync(): Promise<string | null> {
   if (!canSync()) return words(null);
-  if (!save({ code, joined: false })) return BLOCKED;
+  if (!save({ code: newCode(), joined: false })) return BLOCKED;
   await syncNow();
   return null;
 }

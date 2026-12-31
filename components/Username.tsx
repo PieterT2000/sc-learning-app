@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore, type FormEvent, type ReactNode } from 'react';
 import { validUsername, type Me } from '@/lib/leaderboard';
-import { chooseUsername, myProfile, myProfileSnapshot, onMyProfileChange, setOnLeaderboard } from '@/lib/myProfile';
+import { chooseUsername, myProfile, NEEDS_SYNC, myProfileSnapshot, onMyProfileChange, setOnLeaderboard } from '@/lib/myProfile';
 import { SUPPORT_EMAIL } from '@/lib/support';
 import { syncState } from '@/lib/sync';
 import { Sheet } from './SettingsSheet';
@@ -27,11 +27,10 @@ export function PageSheet({ open, onClose, title, children }: { open: boolean; o
 }
 
 /** Choosing a username, or changing it. */
-function UsernameForm({ me, onDone }: { me: Me | null; onDone: () => void }) {
+function UsernameForm({ me, onDone, onOpenSync }: { me: Me | null; onDone: () => void; onOpenSync: () => void }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const wait = me?.username ? me.renameFrom : null;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -40,10 +39,11 @@ function UsernameForm({ me, onDone }: { me: Me | null; onDone: () => void }) {
     setProblem(wrong);
     if (!wrong) onDone();
   };
-  if (wait) {
+  if (!syncState()) {
     return (
       <p className="mt-2 text-[15px] text-ink">
-        You can change your username once a week. You can next change it on {new Date(wait).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })}.
+        {NEEDS_SYNC}
+        <button onClick={onOpenSync} className={`${textButton} mt-1 block`}>Sync across devices</button>
       </p>
     );
   }
@@ -70,13 +70,8 @@ function UsernameForm({ me, onDone }: { me: Me | null; onDone: () => void }) {
         className="mt-3 block h-[50px] w-full rounded-[14px] border-[1.5px] border-line bg-white px-3.5 text-[17px] text-ink placeholder:text-muted/60"
       />
       <p id="username-note" role="status" className={`mt-1.5 min-h-[20px] text-[13px] ${problem || badLetters ? 'text-diff-bad' : 'text-muted'}`}>
-        {problem ?? (badLetters ? 'Use only letters, numbers and underscores.' : me?.username ? 'You can change it once a week.' : '')}
+        {problem ?? (badLetters ? 'Use only letters, numbers and underscores.' : '')}
       </p>
-      {!syncState() && (
-        <p className="mt-1 text-[13px] text-muted">
-          This also turns on sync, because your username belongs to your sync code. Nobody else sees it unless you join the leaderboard.
-        </p>
-      )}
       <button disabled={busy || !validUsername(name) || name === me?.username} className={bigButton}>
         {busy ? 'Saving…' : 'Save username'}
       </button>
@@ -128,12 +123,12 @@ function JoinForm({ username, onDone }: { username: string; onDone: () => void }
 }
 
 /** The two sheets, for whichever tab opens them. */
-export function UsernameSheets({ open, onClose, onJoined }: { open: 'name' | 'join' | null; onClose: () => void; onJoined?: () => void }) {
+export function UsernameSheets({ open, onClose, onJoined, onOpenSync }: { open: 'name' | 'join' | null; onClose: () => void; onJoined?: () => void; onOpenSync: () => void }) {
   const me = useMyProfile();
   return (
     <>
       <PageSheet open={open === 'name'} onClose={onClose} title={me?.username ? 'Change your username' : 'Choose a username'}>
-        {open === 'name' && <UsernameForm me={me} onDone={onClose} />}
+        {open === 'name' && <UsernameForm me={me} onDone={onClose} onOpenSync={onOpenSync} />}
       </PageSheet>
       <PageSheet open={open === 'join'} onClose={onClose} title="Join the leaderboard">
         {open === 'join' && me?.username && (
@@ -157,12 +152,11 @@ export function UsernameRow({ me, onChoose }: { me: Me | null; onChoose: () => v
       <div role="status" className="mb-4 rounded-[14px] bg-diff-bad-bg px-4 py-3.5 text-[15px] leading-normal text-ink">
         {me.status === 'banned' ? (
           <>
-            You can&rsquo;t have a username or join the leaderboard, because yours broke the rules on names. Your progress is not affected. If you think
-            this is a mistake, write to {SUPPORT_EMAIL}.
+            You can&rsquo;t have a username at the moment. Your progress is not affected. If you think this is a mistake, write to {SUPPORT_EMAIL}.
           </>
         ) : (
           <>
-            Your username was removed because it broke the rules on names. Your progress is not affected.
+            Your username was removed. Your progress is not affected.
             <button onClick={onChoose} className={`${textButton} mt-1 block`}>Choose another username</button>
           </>
         )}

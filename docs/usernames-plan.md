@@ -14,8 +14,8 @@ This replaces two earlier decisions: that leaderboards would exist only inside g
 | --- | --- |
 | Where it lives | Tabs under the window on the window's page: Questions, Profile, Leaderboard |
 | Profile | For everyone, worked out on the device, no sync needed |
-| Username | A display name only. Choosing one turns sync on. The sync code is still the only way in |
-| Name rules | Unique whatever the capitals; 3 to 20 letters, numbers or underscores; checked against a blocked-word list; can be changed once a week, and the first change can be made at any time, to fix a slip |
+| Username | A display name only. Sync must be on to choose one. The sync code is still the only way in |
+| Name rules | Unique whatever the capitals; 3 to 20 letters, numbers or underscores; checked against a blocked-word list; can be changed at any time |
 | Going public | A separate switch, off until the person turns it on |
 | Who can join | 13 and over, asked not to use their real name |
 | Who can look | Anyone in the app |

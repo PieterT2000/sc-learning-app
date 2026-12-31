@@ -106,7 +106,7 @@ export function SyncPanel({ shown }: { shown: boolean }) {
       <p className="mt-3 text-[15px] text-ink">
         Keep your window and session history the same on your phone, tablet and computer. There is no account: you get a code to enter on each one.
       </p>
-      <button disabled={busy} onClick={() => run(() => turnOnSync())} className={`${button} border-accent bg-accent text-white`}>
+      <button disabled={busy} onClick={() => run(turnOnSync)} className={`${button} border-accent bg-accent text-white`}>
         Turn on sync
       </button>
       <form onSubmit={join} className="mt-5 border-t border-line pt-3">

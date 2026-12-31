@@ -9,31 +9,21 @@ import { ukWeek, validUsername, type Board, type BoardRow, type Me, type Score }
 import type { Db } from './syncStore';
 
 const DAY = 24 * 60 * 60_000;
-const RENAME_MS = 7 * DAY;
 const UNUSED_MS = 365 * DAY;
 const TOP = 50;
 
 const run = async (db: Db, sql: string, ...values: unknown[]) => (await db.prepare(sql).bind(...values).all()).results;
 
-type Row = { public_id: string; username: string | null; renamed_at: string | null; status: Me['status']; public: number };
-const toMe = (r: Row, now: Date): Me => {
-  const from = r.renamed_at ? Date.parse(r.renamed_at) + RENAME_MS : 0;
-  return {
-    username: r.username,
-    status: r.status,
-    public: !!r.public,
-    renameFrom: from > now.getTime() ? new Date(from).toISOString() : null,
-    publicId: r.public_id,
-  };
-};
+type Row = { public_id: string; username: string | null; status: Me['status']; public: number };
+const toMe = (r: Row): Me => ({ username: r.username, status: r.status, public: !!r.public, publicId: r.public_id });
 
 /** Someone's own username, noting that they are still using it; null if they have none. */
 export async function readMe(db: Db, id: string, now = new Date()): Promise<Me | null> {
   const [row] = await run(db, 'UPDATE profiles SET synced_at = ? WHERE id = ? RETURNING *', now.toISOString(), id);
-  return row ? toMe(row as unknown as Row, now) : null;
+  return row ? toMe(row as unknown as Row) : null;
 }
 
-export type ClaimResult = 'ok' | 'invalid' | 'not-allowed' | 'taken' | 'too-soon' | 'banned';
+export type ClaimResult = 'ok' | 'invalid' | 'not-allowed' | 'taken' | 'banned';
 
 /** Gives someone a username, or changes it. Each write is one statement, so two people can't get one name at the same moment. */
 export async function claim(db: Db, id: string, name: string, now = new Date()): Promise<ClaimResult> {
@@ -49,18 +39,15 @@ export async function claim(db: Db, id: string, name: string, now = new Date()):
     id, crypto.randomUUID(), name, key, at, key
   );
   if (added.length) return 'ok';
-  // Someone whose name was removed may choose another at once.
   const changed = await run(
     db,
-    `UPDATE OR IGNORE profiles SET username = ?, name_key = ?, renamed_at = CASE WHEN status = 'removed' THEN NULL ELSE ? END, status = NULL,
+    `UPDATE OR IGNORE profiles SET username = ?, name_key = ?, status = NULL,
        reports = 0, public_at = CASE WHEN public = 1 THEN ? ELSE NULL END, synced_at = ?
-     WHERE id = ? AND status IS NOT 'banned' AND (status = 'removed' OR renamed_at IS NULL OR renamed_at <= ?) AND ${free} RETURNING 1`,
-    name, key, at, at, at, id, new Date(now.getTime() - RENAME_MS).toISOString(), key
+     WHERE id = ? AND status IS NOT 'banned' AND ${free} RETURNING 1`,
+    name, key, at, at, id, key
   );
   if (changed.length) return 'ok';
-  const me = await readMe(db, id, now);
-  if (me?.status === 'banned') return 'banned';
-  return me?.renameFrom && me.status !== 'removed' ? 'too-soon' : 'taken';
+  return (await readMe(db, id, now))?.status === 'banned' ? 'banned' : 'taken';
 }
 
 /** Puts someone on the leaderboard. False if they have no username. */
@@ -157,7 +144,7 @@ export async function removeName(db: Db, publicId: string, name: string, ban: bo
   await run(db, 'INSERT INTO blocked_names (name_key, at) SELECT name_key, ? FROM profiles WHERE public_id = ? AND username = ? ON CONFLICT DO NOTHING', at, publicId, name);
   const rows = await run(
     db,
-    `UPDATE profiles SET username = NULL, name_key = NULL, renamed_at = NULL, reports = 0, ${NOT_PUBLIC}, status = ?, last_name = ?, banned_at = ? WHERE public_id = ? AND username = ? RETURNING 1`,
+    `UPDATE profiles SET username = NULL, name_key = NULL, reports = 0, ${NOT_PUBLIC}, status = ?, last_name = ?, banned_at = ? WHERE public_id = ? AND username = ? RETURNING 1`,
     ban ? 'banned' : 'removed', ban ? name : null, ban ? at : null, publicId, name
   );
   return rows.length > 0;

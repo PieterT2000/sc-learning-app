@@ -341,6 +341,10 @@ export default function Home() {
             setSettingsPage(null);
             setView('settings');
           }, 'forward')}
+          onOpenSync={() => goTo(() => {
+            setSettingsPage('sync');
+            setView('settings');
+          }, 'forward')}
           onOpenQuestion={openCatechismAt}
         />
       )}

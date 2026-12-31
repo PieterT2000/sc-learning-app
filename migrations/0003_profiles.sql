@@ -4,7 +4,6 @@ CREATE TABLE profiles (
   public_id TEXT NOT NULL UNIQUE,
   username TEXT,
   name_key TEXT UNIQUE, -- the username in lower case
-  renamed_at TEXT, -- missing until the first change
   status TEXT, -- 'removed': must choose another name; 'banned': may not have one
   last_name TEXT, -- the banned name
   banned_at TEXT,

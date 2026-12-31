@@ -82,9 +82,9 @@ export function PrivacyPolicy() {
 
       <Section title="If you add a username">
         <p>
-          A username is optional. It is kept with{' '}
-          <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> beside a value made from your sync code. We can read the
-          username. It does not tell us which synced copy is yours, and nobody else sees it unless you join the leaderboard.
+          A username is optional. It is stored in{' '}
+          <a className={link} href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a> beside a value made from your sync code. We cannot tell which
+          synced copy is yours, and nobody else sees your username unless you join the leaderboard.
         </p>
       </Section>
 

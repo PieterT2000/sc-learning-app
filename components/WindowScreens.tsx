@@ -198,6 +198,7 @@ export function WindowScreens({
   onOpenCategories,
   onOpenCatechism,
   onOpenSettings,
+  onOpenSync,
   glint,
   landing = false,
   onOpenQuestion,
@@ -216,6 +217,8 @@ export function WindowScreens({
   onOpenCategories: () => void;
   onOpenCatechism: () => void;
   onOpenSettings: () => void;
+  /** Opens Sync across devices, in Settings. */
+  onOpenSync: () => void;
   /** The Catechism page, opened at this question. */
   onOpenQuestion: (id: number) => void;
 }) {
@@ -994,9 +997,9 @@ export function WindowScreens({
         <div key="window-profile" className="lg:col-span-2 lg:col-start-2 lg:row-span-2 lg:row-start-2 lg:mx-auto lg:w-full lg:max-w-[540px]">
           {caption && <p className="mt-2.5 text-center text-[13px] leading-snug text-muted lg:hidden">{caption}</p>}
           {tab === 'profile' ? (
-            <ProfileTab progress={progress} onJoined={() => setTab('leaderboard')} />
+            <ProfileTab progress={progress} onJoined={() => setTab('leaderboard')} onOpenSync={onOpenSync} />
           ) : (
-            <Leaderboard onOpenProfile={() => setTab('profile')} />
+            <Leaderboard onOpenProfile={() => setTab('profile')} onOpenSync={onOpenSync} />
           )}
         </div>
       ) : (
