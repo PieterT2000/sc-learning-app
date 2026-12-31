@@ -4,8 +4,8 @@
  * been answered to (see lib/scoring.ts); a weaker later attempt doesn't take
  * that away, but is flagged.
  *
- * Streak figures are recorded but not shown: the streak and badge UI is hidden
- * until it's properly designed.
+ * The saved streak is only part of what the Profile tab shows: lib/profile.ts
+ * also works it out from the sessions.
  */
 import seedQuestions from './seed.json';
 import { DEFAULT_FEEDBACK_LEVEL, migrateFeedbackLevel, type FeedbackLevel } from './feedbackLevels';
@@ -86,7 +86,7 @@ export function todayKey(date: Date = new Date()): string {
 }
 
 /** Whole calendar days from a to b (both YYYY-MM-DD). */
-function daysBetween(a: string, b: string): number {
+export function daysBetween(a: string, b: string): number {
   const msPerDay = 24 * 60 * 60 * 1000;
   return Math.round((Date.parse(b) - Date.parse(a)) / msPerDay);
 }

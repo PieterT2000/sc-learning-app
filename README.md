@@ -111,7 +111,7 @@ Feedback is in fixed sentences. Silver quotes the words that differed, with thei
 
 ### Progress
 
-Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays.
+Progress is kept in the browser's `localStorage` (`lib/progressStore.ts`). Each question keeps the best grade it has reached and the date of its first attempt, which ▶ on the window's page replays. The Profile tab under the window shows figures worked out from this and the session history (`lib/profile.ts`); they stay on the device.
 
 Sync is optional and off by default. A random code links devices (`lib/sync.ts`): each one encrypts its progress with the code and keeps a shared copy in Cloudflare D1 through `/api/sync`. The code is never sent, so the server can't read the copy.
 

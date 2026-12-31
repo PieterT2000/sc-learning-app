@@ -29,7 +29,8 @@ Still to build:
 
 ### Streaks, badges, groups and leaderboards
 
-- [ ] Show streaks and badges (finished sessions are already counted in `localStorage`)
+- [ ] Usernames, a leaderboard and the page for reviewing names ([plan](usernames-plan.md)). The Profile tab, which shows the daily streak, is built.
+- [ ] Badges ([idea](ideas.md))
 - [ ] Groups joined by invite code
 - [ ] Leaderboards per group
 
